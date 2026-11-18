@@ -197,7 +197,10 @@ Google ──► e-mail @conciliadorcontabil.com.br verificado + hd do domínio?
    Situação: `ATIVA`, `emailVerificado = sim`.
 4. Link expirado, usado ou inválido: mensagem clara e orientação para pedir novo convite.
 
-Mecanismo técnico (criar a credencial com o hash do Better Auth) será fixado e testado na implementação.
+Mecanismo (18/11/2026): token de 256 bits; o banco guarda o SHA-256. Ao aceitar, a senha é gravada com o hash
+configurado no Better Auth (`$context.password.hash`) em `conta_acesso` (provedor `credential`), o convite é marcado
+como usado numa única atualização condicional (uso único mesmo com envios simultâneos) e a pessoa entra pelo
+`signInEmail`. Convidar agente exige `pessoas.cadastrar_agente`; vale a proteção 4 sobre o perfil da pessoa.
 
 ### 4.2 Login e senha
 
@@ -283,7 +286,8 @@ Antes de integrar: revisão do **auditor** (autenticação, permissões, isolame
    (18/11/2026). "Novo contato" = cliente ATIVO com `cnpjInformado` e sem `aprovadoEm`; "Conferido" preenche
    `aprovadoPorId`/`aprovadoEm`. Aprovar cliente com CNPJ novo cria a empresa (situação EM_IMPLANTACAO) se o
    aprovador tiver `organizacoes.cadastrar`. Páginas com streaming mostram o 403 no conteúdo (status HTTP 200).
-5. Convite (envio pelo Mailpit, tela de criar senha).
+5. ✅ Convite (envio pelo Mailpit, tela de criar senha), testado ponta a ponta lendo o e-mail no Mailpit
+   (18/11/2026). O botão "Enviar convite" fica na tela da pessoa (passo 6).
 6. Estrutura da área de atendimento + organizações + pessoas (lista, busca, formulário).
 7. Equipes, perfis (matriz), regras de associação, classificações.
 8. Testes de segurança e integração, auditor, testador, documentação.
