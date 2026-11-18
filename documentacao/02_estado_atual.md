@@ -18,10 +18,12 @@ Atualizado em 18/11/2026. Lido no **início** de toda sessão e reescrito no **f
 
 ## Próximo passo
 
-1. **Etapa 1 – Cadastros e acesso** (documentação central, seções 3, 4 e 18): criar a especificação
-   `documentacao/modulos/01_cadastros_e_acesso.md`, depois modelos Prisma de organizações, departamentos, domínios,
-   pessoas, equipes e perfis; dados fictícios (semente); login; telas de cadastro com busca; testes de permissão.
-   Antes, decidir a biblioteca de autenticação (Auth.js ou alternativa) e registrar.
+1. **Etapa 1 – Cadastros e acesso**: especificação escrita em `documentacao/modulos/01_cadastros_e_acesso.md`,
+   **aguardando aprovação do usuário**. Depois, construir na ordem da seção 8 da especificação.
+   Decisões da etapa: Better Auth só o núcleo (D-023), convite com senha (D-024), sem duplo fator (D-025),
+   perfis configuráveis com proteção contra elevação de privilégio (D-026), login Google com primeiro acesso e
+   aprovação (D-027), administrador inicial fulvio@conciliadorcontabil.com.br (D-028).
+2. Usuário: criar as credenciais OAuth do Google e colar em `aplicacao/.env` (especificação, seção 9).
 
 ## Pendências conhecidas
 

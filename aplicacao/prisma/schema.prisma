@@ -1,6 +1,7 @@
 // Esquema do banco – Sistema de Chamados do Conciliador Contábil.
-// Nomes de modelos e campos em português (D-013). Tabelas em snake_case via @@map.
+// Nomes de modelos e campos em português (D-013). Tabelas em snake_case via @@map; colunas com o nome do campo.
 // Depois de alterar: npm run banco:migrar -- --name <descricao>
+// Especificação: documentacao/modulos/01_cadastros_e_acesso.md
 
 generator client {
   provider = "prisma-client"
@@ -9,4 +10,426 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ─── Enumerações ─────────────────────────────────────────────────────────────
+
+enum TipoOrganizacao {
+  EMPRESA
+  DEPARTAMENTO
+}
+
+enum SituacaoOrganizacao {
+  ATIVO
+  EM_IMPLANTACAO
+  BLOQUEADO
+  INATIVO
+}
+
+enum TipoPessoa {
+  AGENTE
+  CLIENTE
+}
+
+enum SituacaoAcesso {
+  SEM_ACESSO
+  CONVIDADA
+  PRIMEIRO_ACESSO
+  AGUARDANDO_APROVACAO
+  ATIVA
+  BLOQUEADA
+  RECUSADA
+}
+
+enum EscopoChamadosCliente {
+  PROPRIOS
+  ORGANIZACAO
+}
+
+enum TipoEmail {
+  PESSOAL
+  PROFISSIONAL
+  CUSTOMER_SUCCESS
+}
+
+enum TipoTelefone {
+  CELULAR
+  COMERCIAL
+  WHATSAPP
+  OUTRO
+}
+
+enum EventoAcesso {
+  PERFIL_CRIADO
+  PERFIL_ALTERADO
+  PERFIL_EXCLUIDO
+  PESSOA_PERFIL_ALTERADO
+  PESSOA_BLOQUEADA
+  PESSOA_DESBLOQUEADA
+  CONVITE_ENVIADO
+  CONVITE_ACEITO
+  SENHA_REDEFINIDA
+  PRIMEIRO_ACESSO_CONCLUIDO
+  ACESSO_ATIVADO_GOOGLE
+  PESSOA_APROVADA
+  PESSOA_RECUSADA
+}
+
+// ─── Organizações ────────────────────────────────────────────────────────────
+
+model Organizacao {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tipo                TipoOrganizacao
+  organizacaoPaiId    String?             @db.Uuid
+  nomeFantasia        String
+  razaoSocial         String?
+  cnpjCpf             String?             @unique
+  ramoAtividade       String?
+  inscricaoEstadual   String?
+  inscricaoMunicipal  String?
+  emailPrincipal      String?
+  telefonePrincipal   String?
+  telefoneSecundario  String?
+  cep                 String?
+  logradouro          String?
+  numero              String?
+  complemento         String?
+  bairro              String?
+  cidade              String?
+  uf                  String?             @db.Char(2)
+  situacao            SituacaoOrganizacao @default(ATIVO)
+  classificacaoId     String?             @db.Uuid
+  observacoesInternas String?
+
+  // Campos adicionais do Conciliador (colunas fixas; vêm da migração)
+  bancoDados             String?
+  bancoDados2            String?
+  layoutSistemaContabil  String?
+  cnpjCpfEmpresaContabil String?
+  extratoAutomatico      Boolean?
+  pacoteConhecimento     String?
+  csResponsavelId        String?  @db.Uuid
+  vendedorResponsavel    String?
+
+  codigoReferencia          String?
+  codigoReferenciaAdicional String?
+  criadoEm                  DateTime  @default(now())
+  atualizadoEm              DateTime  @updatedAt
+  excluidoEm                DateTime?
+
+  organizacaoPai   Organizacao?         @relation("Departamentos", fields: [organizacaoPaiId], references: [id])
+  departamentos    Organizacao[]        @relation("Departamentos")
+  classificacao    Classificacao?       @relation(fields: [classificacaoId], references: [id])
+  csResponsavel    Pessoa?              @relation("CsResponsavel", fields: [csResponsavelId], references: [id])
+  dominios         DominioOrganizacao[]
+  vinculos         VinculoOrganizacao[]
+  regrasAssociacao RegraAssociacao[]
+
+  @@index([organizacaoPaiId])
+  @@map("organizacao")
+}
+
+model DominioOrganizacao {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dominio       String   @unique
+  organizacaoId String   @db.Uuid
+  criadoEm      DateTime @default(now())
+
+  organizacao Organizacao @relation(fields: [organizacaoId], references: [id], onDelete: Cascade)
+
+  @@index([organizacaoId])
+  @@map("dominio_organizacao")
+}
+
+model Classificacao {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome     String   @unique
+  ativa    Boolean  @default(true)
+  criadoEm DateTime @default(now())
+
+  organizacoes     Organizacao[]
+  pessoas          Pessoa[]
+  regrasAssociacao RegraAssociacao[]
+
+  @@map("classificacao")
+}
+
+model RegraAssociacao {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dominio         String   @unique
+  organizacaoId   String   @db.Uuid
+  perfilAcessoId  String?  @db.Uuid
+  classificacaoId String?  @db.Uuid
+  criadoEm        DateTime @default(now())
+  atualizadoEm    DateTime @updatedAt
+
+  organizacao   Organizacao    @relation(fields: [organizacaoId], references: [id])
+  perfilAcesso  PerfilAcesso?  @relation(fields: [perfilAcessoId], references: [id])
+  classificacao Classificacao? @relation(fields: [classificacaoId], references: [id])
+
+  @@map("regra_associacao")
+}
+
+// ─── Pessoas (tabela "user" do Better Auth renomeada) ───────────────────────
+
+model Pessoa {
+  id                        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome                      String
+  // E-mail de login, minúsculo. Vazio para quem nunca terá acesso.
+  email                     String?        @unique
+  emailVerificado           Boolean        @default(false)
+  imagem                    String?
+  // Vazios só enquanto PRIMEIRO_ACESSO / AGUARDANDO_APROVACAO / RECUSADA (restrição no banco).
+  tipo                      TipoPessoa?
+  perfilAcessoId            String?        @db.Uuid
+  situacaoAcesso            SituacaoAcesso @default(SEM_ACESSO)
+  cpf                       String?
+  cargo                     String?
+  superiorId                String?        @db.Uuid
+  classificacaoId           String?        @db.Uuid
+  codigoReferencia          String?
+  codigoReferenciaAdicional String?
+
+  // Primeiro acesso e aprovação (D-027)
+  perfilSolicitadoId String?   @db.Uuid
+  empresaInformada   String?
+  cnpjInformado      String?
+  aprovadoPorId      String?   @db.Uuid
+  aprovadoEm         DateTime?
+  motivoRecusa       String?
+
+  fusoHorario  String    @default("America/Sao_Paulo")
+  observacoes  String?
+  criadoEm     DateTime  @default(now())
+  atualizadoEm DateTime  @updatedAt
+  excluidoEm   DateTime?
+
+  perfilAcesso     PerfilAcesso?  @relation("PerfilDaPessoa", fields: [perfilAcessoId], references: [id])
+  perfilSolicitado PerfilAcesso?  @relation("PerfilSolicitado", fields: [perfilSolicitadoId], references: [id])
+  superior         Pessoa?        @relation("Superior", fields: [superiorId], references: [id])
+  subordinados     Pessoa[]       @relation("Superior")
+  aprovadoPor      Pessoa?        @relation("AprovadoPor", fields: [aprovadoPorId], references: [id])
+  aprovados        Pessoa[]       @relation("AprovadoPor")
+  classificacao    Classificacao? @relation(fields: [classificacaoId], references: [id])
+
+  vinculos           VinculoOrganizacao[]
+  emails             EmailPessoa[]
+  telefones          TelefonePessoa[]
+  equipes            MembroEquipe[]
+  sessoes            Sessao[]
+  contas             ContaAcesso[]
+  convites           Convite[]            @relation("ConvitesRecebidos")
+  convitesEnviados   Convite[]            @relation("ConvitesEnviados")
+  organizacoesCs     Organizacao[]        @relation("CsResponsavel")
+  historicoComoAutor HistoricoAcesso[]    @relation("HistoricoAutor")
+  historicoComoAlvo  HistoricoAcesso[]    @relation("HistoricoPessoaAlvo")
+
+  @@index([perfilAcessoId])
+  @@index([situacaoAcesso])
+  @@map("pessoa")
+}
+
+model VinculoOrganizacao {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pessoaId      String   @db.Uuid
+  organizacaoId String   @db.Uuid
+  // Cliente Gestor vê os chamados desta organização (escopo vem do perfil).
+  gestor        Boolean  @default(false)
+  criadoEm      DateTime @default(now())
+
+  pessoa      Pessoa      @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
+  organizacao Organizacao @relation(fields: [organizacaoId], references: [id], onDelete: Cascade)
+
+  @@unique([pessoaId, organizacaoId])
+  @@index([organizacaoId])
+  @@map("vinculo_organizacao")
+}
+
+model EmailPessoa {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pessoaId  String    @db.Uuid
+  email     String
+  tipo      TipoEmail @default(PROFISSIONAL)
+  principal Boolean   @default(false)
+
+  pessoa Pessoa @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
+
+  @@unique([pessoaId, email])
+  @@index([email])
+  @@map("email_pessoa")
+}
+
+model TelefonePessoa {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pessoaId      String       @db.Uuid
+  tipo          TipoTelefone @default(CELULAR)
+  numero        String
+  aceitaContato Boolean      @default(false)
+
+  pessoa Pessoa @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
+
+  @@index([pessoaId])
+  @@map("telefone_pessoa")
+}
+
+// ─── Equipes ─────────────────────────────────────────────────────────────────
+
+model Equipe {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome      String   @unique
+  descricao String?
+  ativa     Boolean  @default(true)
+  criadoEm  DateTime @default(now())
+
+  membros MembroEquipe[]
+
+  @@map("equipe")
+}
+
+model MembroEquipe {
+  pessoaId String   @db.Uuid
+  equipeId String   @db.Uuid
+  criadoEm DateTime @default(now())
+
+  pessoa Pessoa @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
+  equipe Equipe @relation(fields: [equipeId], references: [id], onDelete: Cascade)
+
+  @@id([pessoaId, equipeId])
+  @@index([equipeId])
+  @@map("membro_equipe")
+}
+
+// ─── Perfis e permissões (D-026) ─────────────────────────────────────────────
+
+model PerfilAcesso {
+  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome                  String                 @unique
+  tipo                  TipoPessoa
+  descricao             String?
+  // Perfil de sistema (Administradores): não pode ser editado nem excluído.
+  sistema               Boolean                @default(false)
+  escopoChamadosCliente EscopoChamadosCliente?
+  padrao                Boolean                @default(false)
+  criadoEm              DateTime               @default(now())
+  atualizadoEm          DateTime               @updatedAt
+
+  permissoes       PermissaoPerfil[]
+  pessoas          Pessoa[]          @relation("PerfilDaPessoa")
+  solicitacoes     Pessoa[]          @relation("PerfilSolicitado")
+  regrasAssociacao RegraAssociacao[]
+  historico        HistoricoAcesso[] @relation("HistoricoPerfilAlvo")
+
+  @@map("perfil_acesso")
+}
+
+model PermissaoPerfil {
+  perfilAcessoId String @db.Uuid
+  // Chave do catálogo em src/modulos/permissoes/catalogo.ts
+  chave          String
+
+  perfilAcesso PerfilAcesso @relation(fields: [perfilAcessoId], references: [id], onDelete: Cascade)
+
+  @@id([perfilAcessoId, chave])
+  @@map("permissao_perfil")
+}
+
+// ─── Convite (D-024): guarda só o hash do token ─────────────────────────────
+
+model Convite {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pessoaId     String    @db.Uuid
+  tokenHash    String    @unique
+  expiraEm     DateTime
+  usadoEm      DateTime?
+  invalidadoEm DateTime?
+  criadoPorId  String?   @db.Uuid
+  criadoEm     DateTime  @default(now())
+
+  pessoa    Pessoa  @relation("ConvitesRecebidos", fields: [pessoaId], references: [id], onDelete: Cascade)
+  criadoPor Pessoa? @relation("ConvitesEnviados", fields: [criadoPorId], references: [id])
+
+  @@index([pessoaId])
+  @@map("convite")
+}
+
+// ─── Histórico imutável (gatilho no banco recusa UPDATE e DELETE) ───────────
+
+model HistoricoAcesso {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  evento       EventoAcesso
+  autorId      String?      @db.Uuid
+  pessoaAlvoId String?      @db.Uuid
+  perfilAlvoId String?      @db.Uuid
+  antes        Json?
+  depois       Json?
+  criadoEm     DateTime     @default(now())
+
+  autor      Pessoa?       @relation("HistoricoAutor", fields: [autorId], references: [id], onDelete: Restrict)
+  pessoaAlvo Pessoa?       @relation("HistoricoPessoaAlvo", fields: [pessoaAlvoId], references: [id], onDelete: Restrict)
+  perfilAlvo PerfilAcesso? @relation("HistoricoPerfilAlvo", fields: [perfilAlvoId], references: [id], onDelete: SetNull)
+
+  @@index([pessoaAlvoId])
+  @@index([criadoEm])
+  @@map("historico_acesso")
+}
+
+// ─── Tabelas do Better Auth renomeadas (D-023) ──────────────────────────────
+
+model Sessao {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  expiraEm      DateTime
+  token         String   @unique
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+  enderecoIp    String?
+  agenteUsuario String?
+  pessoaId      String   @db.Uuid
+
+  pessoa Pessoa @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
+
+  @@index([pessoaId])
+  @@map("sessao")
+}
+
+model ContaAcesso {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idContaProvedor        String
+  provedor               String
+  pessoaId               String    @db.Uuid
+  tokenAcesso            String?
+  tokenRenovacao         String?
+  tokenIdentidade        String?
+  tokenAcessoExpiraEm    DateTime?
+  tokenRenovacaoExpiraEm DateTime?
+  escopo                 String?
+  senha                  String?
+  criadoEm               DateTime  @default(now())
+  atualizadoEm           DateTime  @updatedAt
+
+  pessoa Pessoa @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
+
+  @@unique([provedor, idContaProvedor])
+  @@index([pessoaId])
+  @@map("conta_acesso")
+}
+
+model Verificacao {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  identificador String
+  valor         String
+  expiraEm      DateTime
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  @@index([identificador])
+  @@map("verificacao")
+}
+
+model LimiteTentativas {
+  id              String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chave           String @unique
+  contagem        Int
+  ultimaTentativa BigInt
+
+  @@map("limite_tentativas")
 }

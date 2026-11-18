@@ -30,6 +30,64 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-031 – tsx para scripts e testes de integração em banco separado
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Decisão:** Dependência de desenvolvimento tsx 4.23.15 roda inicialização e semente (com --conditions=react-server para o server-only). npm test roda só unitários; npm run test:integracao roda *.integracao.test.ts no banco chamados_teste, criado e migrado automaticamente. Testes de integração usam dados com sufixo aleatório em vez de apagar tabelas.
+- **Motivo:** Scripts precisam do cliente único de src/lib/banco.ts fora do Next; testes de integração não podem tocar o banco de desenvolvimento nem exigir exclusões em massa.
+- **Impacto:** package.json, vitest.config.mts, src/testes/.
+
+### D-030 – Esquema da Etapa 1: escolhas de implementação
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Decisão:** Colunas com o nome do campo Prisma (tabelas em snake_case). E-mail, tipo e perfil da pessoa são opcionais no esquema; restrição no banco exige tipo e perfil fora de PRIMEIRO_ACESSO, AGUARDANDO_APROVACAO e RECUSADA. Convite em tabela própria (convite, só hash do token). Histórico imutável por gatilho que recusa UPDATE, DELETE e TRUNCATE. Função sem_acento() IMMUTABLE para busca. Índices de busca por expressão ficam de fora até haver volume (o Prisma os trataria como divergência).
+- **Motivo:** Pessoas sem login não têm e-mail; quem entra pelo Google ainda não tem perfil; as regras críticas ficam no banco além do servidor (D-012).
+- **Impacto:** prisma/schema.prisma e migração 20261118172646_cadastros_e_acesso.
+
+### D-029 – CNPJ alfanumérico aceito desde já
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Decisão:** Validador e banco aceitam CNPJ numérico e alfanumérico (IN RFB 2.229/2024: 12 posições com letras ou dígitos + 2 dígitos verificadores, valor do caractere = ASCII − 48). Guardado sem pontuação e em maiúsculas; restrição organizacao_cnpj_cpf_formato no banco.
+- **Motivo:** A Receita emite CNPJ alfanumérico desde julho de 2026; recusar esse formato impediria cadastrar empresas novas.
+- **Impacto:** src/modulos/documentos/cnpj-cpf.ts e migração 20261118180000_cnpj_alfanumerico.
+
+### D-028 – Administrador inicial: fulvio@conciliadorcontabil.com.br
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Decisão:** A pessoa com e-mail definido em ADMINISTRADOR_INICIAL_EMAIL (fulvio@conciliadorcontabil.com.br) é criada pela semente/inicialização com o perfil Administradores e situação ATIVA, sem passar por aprovação. Só é criada se não existir; nunca rebaixa nem altera quem já existe.
+- **Motivo:** Pedido do usuário; garante que o sistema nasce com alguém capaz de aprovar os demais.
+- **Impacto:** Semente, inicialização em produção, .env.exemplo.
+
+### D-027 – Login com Google e primeiro acesso de agentes e clientes
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Contexto:** Pedido do usuário. Substitui em parte D-024 (acesso só por convite).
+- **Decisão:** Login com Google (provedor social do núcleo do Better Auth) para todos, além do convite com senha para quem não tem Google. Quem entra pelo Google com e-mail @conciliadorcontabil.com.br verificado e conta do Google Workspace do domínio (declaração hd) vira AGENTE: no primeiro acesso escolhe o cargo (perfil de agente desejado, exceto Administradores) e fica AGUARDANDO_APROVACAO até um administrador aprovar (podendo trocar o perfil). Qualquer outro e-mail vira CLIENTE: no primeiro acesso informa nome da empresa e CNPJ (validado). CNPJ já cadastrado: vínculo imediato como cliente comum (só os próprios chamados; Cliente Gestor só por promoção de um agente) e a equipe vê o novo contato na fila de aprovações. CNPJ não cadastrado: AGUARDANDO_APROVACAO até um agente cadastrar a empresa e aprovar. Aprovar pessoas é a permissão pessoas.aprovar (de fábrica só em Administradores, para agentes; Administradores e N2 para clientes), sujeita às proteções de D-026. Vincular Google a uma conta com senha do mesmo e-mail só com e-mail verificado pelo Google.
+- **Motivo:** Entrada sem atrito para quem tem Google, sem abrir mão de aprovação humana para agentes e para empresas desconhecidas.
+- **Impacto:** D-024, especificação 01 (fluxos, telas, testes), Better Auth (socialProviders.google), credenciais Google no .env.
+
+### D-026 – Perfis de acesso configuráveis, com proteção contra elevação de privilégio
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Contexto:** O usuário escolheu perfis configuráveis como no Movidesk. Substitui a regra de D-012 de que só o Administrador altera perfis.
+- **Decisão:** Perfis são registros editáveis (tipo Agente ou Cliente) que marcam permissões de um catálogo fixo definido no código; o catálogo só muda com alteração de código e teste. Perfil de cliente define também o escopo de visualização (só os próprios chamados ou os da organização). Proteções obrigatórias no servidor: (1) gerenciar perfis é uma permissão própria; (2) ninguém concede permissão que não tem; (3) ninguém altera o próprio perfil nem o perfil que está usando; (4) o perfil de sistema Administradores não pode ser editado nem excluído e precisa ter ao menos uma pessoa ativa; (5) toda alteração de perfil e de vínculo pessoa-perfil fica registrada em histórico imutável.
+- **Motivo:** Flexibilidade pedida pelo usuário sem repetir a falha do Movidesk, onde perfis não administrativos podiam elevar os próprios privilégios.
+- **Impacto:** Etapa 1 (perfis, permissões), D-012, testes de segurança.
+
+### D-025 – Duplo fator não obrigatório e fora da Etapa 1
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Contexto:** D-023 previa o plugin twoFactor (TOTP).
+- **Decisão:** Duplo fator não é obrigatório para ninguém e não será construído na Etapa 1. Poderá entrar depois como opção da pessoa, com decisão própria. O plugin twoFactor do Better Auth não é instalado agora.
+- **Motivo:** Escolha do usuário.
+- **Impacto:** D-023 (parte do 2FA), documentação central seção 12.
+
+### D-024 – Acesso de clientes só por convite
+- **Data:** 18/11/2026 · **Situação:** Substituída em parte por D-027 (o convite com senha continua para quem não usa Google)
+- **Decisão:** Cliente não se cadastra sozinho. Um agente com permissão cadastra a pessoa e envia convite por e-mail; o link (uso único, validade de 72 h) leva à tela de criar senha. Regras de associação por domínio servem para sugerir a organização ao cadastrar e para chamados abertos por e-mail (Etapa 4), não para criar acesso.
+- **Motivo:** Escolha do usuário: controle de quem entra no portal.
+- **Impacto:** Etapa 1 (convite, tela de definir senha), documentação central 4.3.
+
+### D-023 – Autenticação com Better Auth (núcleo apenas)
+- **Data:** 18/11/2026 · **Situação:** Vigente (a parte do duplo fator foi substituída por D-025)
+- **Contexto:** Etapa 1 precisa de login. Comparadas em 18/11/2026: Auth.js (só correções de segurança desde set/2025, v5 em beta), Lucia/Arctic/Oslo (descontinuados), solução própria, Keycloak/Zitadel/Authentik (pesados), Clerk/Auth0/WorkOS (pagos, dados fora, contra D-007).
+- **Decisão:** Better Auth (MIT), versão exata fixada, com adaptador Prisma e sessões no PostgreSQL. Só o núcleo: e-mail e senha, recuperação de senha, limite de tentativas e plugin twoFactor (TOTP). Login social Google/Microsoft só quando decidido. NÃO usar plugins organization, magic-link, email-otp, oidcProvider, mcp, sso nem api-key. Perfis, permissões e isolamento entre empresas são código nosso no servidor (D-012). Tabelas renomeadas para português (D-013). Telemetria desligada explicitamente (config + BETTER_AUTH_TELEMETRY=0). Atualizar só de forma deliberada; npm audit de produção no sessao.ps1; auditor revisa o login antes de integrar.
+- **Motivo:** Única opção ativa, auto-hospedada e compatível com Next 16/Prisma 7 que cobre os requisitos; as falhas de 2026 concentraram-se em plugins que não serão usados e estão corrigidas na versão atual.
+- **Impacto:** Etapa 1 (login, sessões), aplicacao/src/lib, prisma/schema.prisma, automacao/sessao.ps1.
+
 ### D-022 – Skills oficiais do Prisma instaladas de forma seletiva
 - **Data:** 18/11/2026 · **Situação:** Vigente
 - **Contexto:** O prisma init baixa 11 skills de IA (github prisma/skills) em .agents, .claude e .windsurf de aplicacao/. Foram removidas na Etapa 0 sem consulta; o usuário pediu para aproveitar as úteis.
@@ -111,7 +169,7 @@ Modelo:
 - **Impacto:** todo o código da `aplicacao/`.
 
 ### D-012 – Segurança de perfis e histórico
-- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Data:** 18/11/2026 · **Situação:** Vigente (a regra "só o Administrador altera perfis" foi substituída por D-026)
 - **Contexto:** o Movidesk permite que N2/CS/Financeiro alterem perfis de acesso; o Frappe permitia editar
   comentários de outros e registros de atividade.
 - **Decisão:** só o Administrador altera perfis de acesso; agente edita apenas as próprias notas (Supervisor e

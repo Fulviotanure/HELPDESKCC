@@ -3,6 +3,9 @@
 Uma linha por sessão, a mais recente no topo. Preenchido por `automacao/sessao.ps1 fim -Resumo "..."`.
 
 <!-- NOVAS SESSÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
+- **18/11/2026** – Etapa 1: login Google, primeiro acesso de agente e cliente, admin inicial: Especificação 01 revista: login Google, primeiro acesso (agente escolhe cargo e aguarda admin; cliente informa empresa e CNPJ), fila de aprovações, admin inicial (D-027, D-028) (4 arquivos alterados)
+- **18/11/2026** – Etapa 1: especificação de cadastros e acesso: Especificação da Etapa 1 (cadastros e acesso) escrita para aprovação; decisões D-024 convite, D-025 sem 2FA, D-026 perfis configuráveis (4 arquivos alterados)
+- **18/11/2026** – Comparar bibliotecas de autenticação para a Etapa 1: Autenticação escolhida: Better Auth, núcleo + TOTP (D-023); sessao.ps1 passa a rodar npm audit de produção (3 arquivos alterados)
 - **18/11/2026** – Reinstalar skills úteis do Prisma na raiz e primeiro commit: Skills prisma-cli e prisma-client-api instaladas em .claude/skills (D-022); primeiro commit do projeto (33 arquivos alterados)
 - **18/11/2026** – Etapa 0 - Fundação: git, Next.js, Docker local, Prisma, testes: Etapa 0 concluída: Next.js 16 + Prisma 7 + Vitest em aplicacao/, Docker local (PostgreSQL, Redis, Mailpit), tema da identidade visual, /api/saude, git iniciado (D-020, D-021) (39 arquivos alterados)
 - **18/11/2026** – Q-02: identidade visual com as cores do Conciliador Contábil: Q-02 respondida: paleta índigo #2B117C + verde #28DB89 medida no logo oficial, modo claro/escuro com contraste WCAG conferido, prévia visual e logos salvos (D-019) (10 arquivos alterados)

@@ -73,8 +73,10 @@ novo nasce em português, com as regras do negócio no servidor e só com o que 
 
 Regras de segurança derivadas:
 
-- **Só o Administrador altera perfis de acesso.** No Movidesk, CS, Financeiro/ADM e N2 podiam alterar perfis — o
-  que permite elevar os próprios privilégios. **Não replicar.**
+- **Perfis configuráveis com proteção contra elevação de privilégio (D-026):** a tabela acima é a configuração
+  inicial; perfis podem ser criados e editados por quem tem a permissão "gerenciar perfis", mas ninguém concede
+  permissão que não tem, ninguém altera o próprio perfil, e o perfil Administradores é protegido. No Movidesk, CS,
+  Financeiro/ADM e N2 podiam elevar os próprios privilégios — **não replicar.**
 - N1 só cadastra pessoas com perfil Cliente; N2 e acima cadastram Cliente e Agente.
 - Agente **edita ou exclui somente os próprios comentários/notas**; Supervisor e Administrador podem editar os de
   outros. Autoria nunca muda depois de criada.
@@ -122,8 +124,10 @@ O sistema novo pode separar em tabelas, mas precisa cobrir:
 
 ### 4.3 Regras de associação (Confirmado)
 
-Domínio do e-mail → organização, perfil de acesso e classificação, aplicados ao cliente cadastrado por e-mail ou
-pelo link de cadastro.
+Domínio do e-mail → organização, perfil de acesso e classificação. Usadas para **sugerir** a organização no
+cadastro feito pelo agente e para chamados abertos por e-mail (Etapa 4). Acesso: login com Google (agente se o
+e-mail for `@conciliadorcontabil.com.br`, com aprovação do admin; cliente nos demais casos, informando empresa e
+CNPJ no primeiro acesso) ou convite com senha enviado por um agente (D-024, D-027).
 
 ### 4.4 Busca (Confirmado)
 
@@ -275,7 +279,7 @@ segunda 08h; 24 h em "Aguardando cliente" → prazo empurrado pelo tempo pausado
 - **Entrada**: e-mail para a caixa de suporte abre chamado; resposta ao e-mail cai na linha do tempo do chamado
   certo; CC vira observador.
 - **Saída**: notificações transacionais.
-- Agentes usam endereço `@conciliadorcontabil.com`; clientes têm domínios variados.
+- Agentes usam endereço `@conciliadorcontabil.com.br` (Google Workspace, D-027); clientes têm domínios variados.
 - Em aberto: provedor da caixa de suporte, domínio do sistema, provedor de envio (Resend, Amazon SES ou SMTP).
 
 ### 10.2 Gatilhos (Proposto)
@@ -311,9 +315,9 @@ WhatsApp (Proposto, fase posterior): aviso de resposta e abertura por bot (Evolu
 
 ## 12. Autenticação e segurança
 
-- Login com e-mail e senha; recuperação por link temporário; **duplo fator (TOTP)** disponível (Confirmado no
-  Movidesk).
-- SSO Google/Microsoft (Proposto).
+- Login com Google e com e-mail e senha (Better Auth, D-023, D-027); recuperação por link temporário; senha só para
+  quem recebe convite (D-024). Duplo fator: não obrigatório e fora da Etapa 1 (D-025).
+- Administrador inicial: `fulvio@conciliadorcontabil.com.br` (D-028). Login Microsoft: não previsto.
 - Limite de tentativas de login; sessão com expiração.
 - Isolamento por organização em **toda** consulta de cliente (testado automaticamente: cliente A tentando abrir
   chamado de B → 403/404).

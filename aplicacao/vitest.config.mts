@@ -1,10 +1,39 @@
+import "dotenv/config";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// Testes unitários ficam junto do código (*.test.ts). Testes de ponta a ponta: ../testes/.
+// Mesmo servidor do .env, banco "chamados_teste" (igual a src/testes/banco-teste.ts).
+const bancoTeste = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/chamados");
+bancoTeste.pathname = "/chamados_teste";
+
+const serverOnlyVazio = fileURLToPath(new URL("./src/testes/server-only-vazio.ts", import.meta.url));
+
+// Unitários: *.test.ts junto do código (sem banco).
+// Integração: *.integracao.test.ts contra o banco chamados_teste (precisa do Docker local).
+// Ponta a ponta: ../testes/.
 export default defineConfig({
-  resolve: { tsconfigPaths: true }, // aliases "@/..." do tsconfig.json
+  resolve: { tsconfigPaths: true, alias: { "server-only": serverOnlyVazio } },
   test: {
     environment: "node",
-    include: ["src/**/*.test.{ts,tsx}"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unitario",
+          include: ["src/**/*.test.{ts,tsx}"],
+          exclude: ["src/**/*.integracao.test.{ts,tsx}"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "integracao",
+          include: ["src/**/*.integracao.test.{ts,tsx}"],
+          globalSetup: ["./src/testes/preparar-banco-teste.ts"],
+          env: { DATABASE_URL: bancoTeste.toString() },
+          fileParallelism: false,
+        },
+      },
+    ],
   },
 });

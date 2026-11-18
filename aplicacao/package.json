@@ -8,17 +8,21 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:observar": "vitest",
+    "test": "vitest run --project unitario",
+    "test:observar": "vitest --project unitario",
     "postinstall": "prisma generate",
     "banco:migrar": "prisma migrate dev",
     "banco:aplicar": "prisma migrate deploy",
     "banco:gerar": "prisma generate",
-    "banco:estudio": "prisma studio"
+    "banco:estudio": "prisma studio",
+    "banco:inicializar": "tsx --conditions=react-server prisma/inicializar.ts",
+    "banco:semente": "tsx --conditions=react-server prisma/semente.ts",
+    "test:integracao": "vitest run --project integracao"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "better-auth": "1.7.25",
     "next": "16.4.6",
     "pg": "8.23.1",
     "react": "19.3.0",
@@ -36,6 +40,7 @@
     "eslint-config-next": "16.4.6",
     "prisma": "7.10.1",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
     "typescript": "^5",
     "vitest": "5.1.1"
   },

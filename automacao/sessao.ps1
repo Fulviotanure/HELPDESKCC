@@ -191,6 +191,24 @@ function Rodar-Testes {
     return $ok
 }
 
+function Auditar-Dependencias {
+    # npm audit só das dependências de produção (D-023). Alta/crítica = falha; moderada/baixa = aviso.
+    $pkg = Join-Path $Raiz 'aplicacao\package.json'
+    if ($PularTestes) { Escrever-Aviso 'auditoria de dependências pulada (-PularTestes)'; return $true }
+    if (-not (Test-Path $pkg)) { return $true }
+    Push-Location (Join-Path $Raiz 'aplicacao')
+    try { $saida = & npm audit --omit=dev --json 2>$null | Out-String } finally { Pop-Location }
+    try { $v = ($saida | ConvertFrom-Json).metadata.vulnerabilities }
+    catch { Escrever-Aviso 'npm audit não respondeu (sem internet?): auditoria não feita'; return $true }
+    if (-not $v) { Escrever-Aviso 'npm audit sem resultado legível: auditoria não feita'; return $true }
+    $graves = [int]$v.high + [int]$v.critical
+    $leves = [int]$v.moderate + [int]$v.low
+    if ($graves -gt 0) { Escrever-Falha "dependências de produção com $graves falha(s) alta(s)/crítica(s): rode 'npm audit --omit=dev' em aplicacao/"; return $false }
+    if ($leves -gt 0) { Escrever-Aviso "dependências de produção com $leves falha(s) moderada(s)/baixa(s)" }
+    else { Escrever-Ok 'npm audit (produção): nenhuma vulnerabilidade' }
+    return $true
+}
+
 # ---------------------------------------------------------------- etapas
 function Etapa-Inicio {
     $existente = Ler-Sessao
@@ -220,6 +238,7 @@ function Etapa-Meio {
     $null = Verificar-Estrutura
     Escrever-Titulo 'Testes'
     $null = Rodar-Testes
+    $null = Auditar-Dependencias
     Escrever-Titulo 'Lembretes'
     $mexeuCodigo = $alt | Where-Object { $_.FullName -notlike "$Doc*" }
     $mexeuDecisoes = $alt | Where-Object { $_.FullName -eq $ArqDecisoes }
@@ -248,6 +267,7 @@ function Etapa-Fim {
 
     Escrever-Titulo 'Testes'
     if (-not (Rodar-Testes)) { $pendencias.Add('testes falhando') }
+    if (-not (Auditar-Dependencias)) { $pendencias.Add('vulnerabilidade alta/crítica em dependência de produção') }
 
     if (-not $Resumo) { $pendencias.Add('informar -Resumo "uma linha do que foi feito"') }
 
