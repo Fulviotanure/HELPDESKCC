@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { banco } from "@/lib/banco";
 import { listarFila } from "@/modulos/acesso/aprovacoes";
 import { exigirAlgumaPermissao, type PessoaLogada } from "@/modulos/acesso/sessao";
@@ -23,7 +24,7 @@ async function perfisAtribuiveis(autor: PessoaLogada) {
 
 function Secao({ titulo, vazio, children }: { titulo: string; vazio: boolean; children: ReactNode }) {
   return (
-    <section className="mt-8">
+    <section className="mb-8">
       <h2 className="text-lg font-semibold">{titulo}</h2>
       {vazio ? (
         <p className="mt-2 text-sm text-texto-secundario">Nada aguardando.</p>
@@ -117,8 +118,8 @@ async function Fila() {
 
 export default function PaginaAprovacoes() {
   return (
-    <main className="p-8">
-      <h1 className="text-2xl font-semibold">Aprovações de acesso</h1>
+    <main>
+      <Cabecalho titulo="Aprovações de acesso" />
       <Suspense fallback={<p className="mt-4 text-sm text-texto-secundario">Carregando…</p>}>
         <Fila />
       </Suspense>

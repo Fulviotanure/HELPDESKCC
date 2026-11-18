@@ -17,6 +17,20 @@ export function temPermissao(permissoes: ReadonlySet<string>, chave: ChavePermis
   return permissoes.has(chave);
 }
 
+export interface AutorDaAcao {
+  id: string;
+  situacaoAcesso: string;
+  tipo: string | null;
+  permissoes: ReadonlySet<string>;
+}
+
+/** Usada no início de toda função de serviço: agente ativo com a permissão, senão ErroPermissao. */
+export function garantirPermissao(autor: AutorDaAcao, chave: ChavePermissao): void {
+  if (autor.situacaoAcesso !== "ATIVA" || autor.tipo !== "AGENTE" || !autor.permissoes.has(chave)) {
+    throw new ErroPermissao();
+  }
+}
+
 /** Permissões pedidas que o autor não possui (proteções 2, 4 e 8). Vazio = pode conceder. */
 export function permissoesQueNaoPodeConceder(
   permissoesDoAutor: ReadonlySet<string>,
@@ -37,6 +51,23 @@ export function validarChavesDoPerfil(tipo: TipoPerfil, chaves: Iterable<string>
     throw new ErroPermissao("Perfil de cliente não recebe permissões de agente.");
   }
   return unicas as ChavePermissao[];
+}
+
+/**
+ * Pode o autor gerenciar (editar, trocar perfil, bloquear, excluir) esta pessoa? Só se ele tiver todas as permissões
+ * do perfil atual dela — impede, por exemplo, um N2 de rebaixar ou bloquear um administrador. Ninguém se gerencia.
+ */
+export function motivoParaNaoGerenciarPessoa(params: {
+  autorId: string;
+  permissoesDoAutor: ReadonlySet<string>;
+  pessoaAlvoId: string;
+  permissoesDoPerfilAtual: Iterable<string>;
+}): string | null {
+  if (params.autorId === params.pessoaAlvoId) return "Ninguém altera o próprio acesso.";
+  if (permissoesQueNaoPodeConceder(params.permissoesDoAutor, params.permissoesDoPerfilAtual).length > 0) {
+    return "Esta pessoa tem permissões que você não possui.";
+  }
+  return null;
 }
 
 export interface PerfilParaAtribuir {

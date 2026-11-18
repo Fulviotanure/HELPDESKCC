@@ -288,7 +288,10 @@ Antes de integrar: revisão do **auditor** (autenticação, permissões, isolame
    aprovador tiver `organizacoes.cadastrar`. Páginas com streaming mostram o 403 no conteúdo (status HTTP 200).
 5. ✅ Convite (envio pelo Mailpit, tela de criar senha), testado ponta a ponta lendo o e-mail no Mailpit
    (18/11/2026). O botão "Enviar convite" fica na tela da pessoa (passo 6).
-6. Estrutura da área de atendimento + organizações + pessoas (lista, busca, formulário).
+6. ✅ Estrutura da área de atendimento + organizações + pessoas (lista, busca, formulário) (18/11/2026). Regra
+   extra D-033 (gerenciar pessoa exige ter as permissões dela). Na organização, Domínios, Departamentos e Pessoas
+   ficam em cartões abaixo do cadastro (que tem as abas Dados, Endereço, Conciliador). Superior e fuso horário
+   da pessoa ainda sem tela.
 7. Equipes, perfis (matriz), regras de associação, classificações.
 8. Testes de segurança e integração, auditor, testador, documentação.
 

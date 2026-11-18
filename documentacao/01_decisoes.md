@@ -30,6 +30,12 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-033 – Gerenciar pessoa exige ter as permissões dela
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Decisão:** Além das proteções da D-026, só gerencia uma pessoa (editar dados, trocar perfil, bloquear, excluir, contatos, vínculos, equipes, convite) quem tem a permissão de cadastro do tipo dela (pessoas.cadastrar_agente ou pessoas.cadastrar_cliente) E todas as permissões do perfil atual dela; ninguém gerencia a si mesmo. Trocar o e-mail de login desfaz o vínculo com o Google, encerra as sessões e invalida convites pendentes. Exclusão de pessoa é lógica e encerra as sessões.
+- **Motivo:** Sem essa regra um N2 poderia rebaixar, bloquear ou trocar o e-mail de um administrador e tomar a conta dele.
+- **Impacto:** src/modulos/permissoes/regras.ts (motivoParaNaoGerenciarPessoa) e src/modulos/pessoas/servico.ts.
+
 ### D-032 – Login: detalhes de implementação do Better Auth
 - **Data:** 18/11/2026 · **Situação:** Vigente
 - **Decisão:** Login com senha, 'esqueci a senha' e Google chamados pelo cliente do Better Auth no navegador (rotas HTTP), não por server actions, porque o limite de tentativas só vale nas rotas HTTP. Pessoa SEM_ACESSO ou CONVIDADA que entra pelo Google (e-mail verificado pelo Google) vira ATIVA e mantém perfil e vínculos; por senha não entra. Link de redefinição de senha só é enviado a quem está ATIVA e já tem senha. Vínculo implícito do Google sem exigir e-mail local verificado (requireLocalEmailVerified=false), seguro porque não há cadastro público. 403 via forbidden() (experimental.authInterrupts do Next 16). E-mail por nodemailer 10.3.1 (SMTP; Mailpit local).
