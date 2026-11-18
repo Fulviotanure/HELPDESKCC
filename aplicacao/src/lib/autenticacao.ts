@@ -4,7 +4,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { banco } from "@/lib/banco";
 import { enviarEmail } from "@/lib/email";
-import { decidirCriacaoSessao, type OrigemSessao } from "@/modulos/acesso/entrada";
+import { antesDeCriarSessao } from "@/modulos/acesso/ganchos";
 
 /**
  * Better Auth – só o núcleo + Google (D-023, D-027). Nenhum plugin de organização, magic link, OTP, SSO etc.
@@ -15,12 +15,6 @@ import { decidirCriacaoSessao, type OrigemSessao } from "@/modulos/acesso/entrad
 const SETE_DIAS = 60 * 60 * 24 * 7;
 
 const googleConfigurado = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-
-function origemDaRequisicao(caminho: string | undefined): OrigemSessao {
-  if (caminho === "/callback/:id") return "google";
-  if (caminho === "/sign-in/email") return "senha";
-  return "outra";
-}
 
 export const autenticacao = betterAuth({
   appName: "Central de Chamados – Conciliador Contábil",
@@ -173,40 +167,9 @@ export const autenticacao = betterAuth({
     },
     session: {
       create: {
-        before: async (sessao, contexto) => {
-          const pessoa = await banco.pessoa.findUnique({
-            where: { id: sessao.userId },
-            select: { situacaoAcesso: true, tipo: true, excluidoEm: true },
-          });
-          if (!pessoa) return false;
-          const decisao = decidirCriacaoSessao(
-            { situacaoAcesso: pessoa.situacaoAcesso, tipo: pessoa.tipo, excluida: Boolean(pessoa.excluidoEm) },
-            origemDaRequisicao(contexto?.path),
-          );
-          if (!decisao.permitir) return false;
-          if (decisao.ativarPeloGoogle) {
-            await banco.$transaction([
-              banco.pessoa.update({
-                where: { id: sessao.userId },
-                data: { situacaoAcesso: "ATIVA", emailVerificado: true },
-              }),
-              banco.convite.updateMany({
-                where: { pessoaId: sessao.userId, usadoEm: null, invalidadoEm: null },
-                data: { invalidadoEm: new Date() },
-              }),
-              banco.historicoAcesso.create({
-                data: {
-                  evento: "ACESSO_ATIVADO_GOOGLE",
-                  pessoaAlvoId: sessao.userId,
-                  autorId: sessao.userId,
-                  antes: { situacaoAcesso: pessoa.situacaoAcesso },
-                  depois: { situacaoAcesso: "ATIVA" },
-                },
-              }),
-            ]);
-          }
-          return { data: sessao };
-        },
+        // Bloqueada/excluída não entra; SEM_ACESSO/CONVIDADA só pelo Google (src/modulos/acesso/ganchos.ts).
+        before: async (sessao, contexto) =>
+          (await antesDeCriarSessao(sessao.userId, contexto?.path)) ? { data: sessao } : false,
       },
     },
   },
