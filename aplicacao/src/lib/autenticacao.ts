@@ -1,10 +1,11 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { banco } from "@/lib/banco";
 import { enviarEmail } from "@/lib/email";
-import { antesDeCriarSessao } from "@/modulos/acesso/ganchos";
+import { antesDeCriarSessao, origemDoCaminho } from "@/modulos/acesso/ganchos";
 
 /**
  * Better Auth – só o núcleo + Google (D-023, D-027). Nenhum plugin de organização, magic link, OTP, SSO etc.
@@ -14,11 +15,19 @@ import { antesDeCriarSessao } from "@/modulos/acesso/ganchos";
 
 const SETE_DIAS = 60 * 60 * 24 * 7;
 
+/** URL pública da aplicação. Em produção é obrigatória (links de convite e de redefinição dependem dela). */
+export function urlBase(): string {
+  const url = process.env.BETTER_AUTH_URL;
+  if (url) return url.replace(/\/$/, "");
+  if (process.env.NODE_ENV === "production") throw new Error("BETTER_AUTH_URL não definida.");
+  return "http://localhost:3000";
+}
+
 const googleConfigurado = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
 export const autenticacao = betterAuth({
   appName: "Central de Chamados – Conciliador Contábil",
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL: urlBase(),
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(banco, { provider: "postgresql" }),
   telemetry: { enabled: false },
@@ -116,13 +125,14 @@ export const autenticacao = betterAuth({
         select: { situacaoAcesso: true, excluidoEm: true, contas: { where: { provedor: "credential" }, select: { id: true } } },
       });
       if (!pessoa || pessoa.excluidoEm || pessoa.situacaoAcesso !== "ATIVA" || pessoa.contas.length === 0) return;
-      await enviarEmail({
+      // Sem aguardar o envio: o tempo de resposta não pode revelar se o e-mail existe.
+      void enviarEmail({
         para: user.email,
         assunto: "Redefinição de senha – Central de Chamados",
         texto:
           `Olá, ${user.name}.\n\nPara criar uma nova senha, acesse o link abaixo (válido por 1 hora, uso único):\n${url}\n\n` +
           "Se você não pediu a redefinição, ignore este e-mail.",
-      });
+      }).catch((erro) => console.error("Falha ao enviar e-mail de redefinição", erro));
     },
     onPasswordReset: async ({ user }) => {
       await banco.historicoAcesso.create({ data: { evento: "SENHA_REDEFINIDA", pessoaAlvoId: user.id, autorId: user.id } });
@@ -168,8 +178,14 @@ export const autenticacao = betterAuth({
     session: {
       create: {
         // Bloqueada/excluída não entra; SEM_ACESSO/CONVIDADA só pelo Google (src/modulos/acesso/ganchos.ts).
-        before: async (sessao, contexto) =>
-          (await antesDeCriarSessao(sessao.userId, contexto?.path)) ? { data: sessao } : false,
+        before: async (sessao, contexto) => {
+          if (await antesDeCriarSessao(sessao.userId, contexto?.path)) return { data: sessao };
+          // No login por senha, a recusa responde igual a senha errada: não revela que a conta existe (critério 3).
+          if (origemDoCaminho(contexto?.path) === "senha") {
+            throw new APIError("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
+          }
+          return false;
+        },
       },
     },
   },

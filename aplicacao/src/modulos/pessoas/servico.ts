@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import type { SituacaoAcesso, TipoEmail, TipoPessoa, TipoTelefone } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
+import { enviarEmail } from "@/lib/email";
 import { escaparLike, ITENS_POR_PAGINA } from "@/lib/busca";
 import { ErroValidacao } from "@/lib/erros";
 import { type ErrosCampos, emailValido, LeitorFormulario } from "@/lib/validacao";
@@ -141,10 +142,21 @@ async function carregarAlvo(id: string) {
 }
 
 type Alvo = Awaited<ReturnType<typeof carregarAlvo>>;
+type Transacao = Parameters<Parameters<typeof banco.$transaction>[0]>[0];
 
-/** Permissão de cadastro do tipo da pessoa + autor com todas as permissões do perfil atual dela. */
-function garantirGerencia(autor: AutorDaAcao, alvo: Alvo) {
+/** Quem está no primeiro acesso, aguardando ou recusado só passa pela fila de aprovações (D-027). */
+const SITUACOES_DA_FILA: readonly SituacaoAcesso[] = ["PRIMEIRO_ACESSO", "AGUARDANDO_APROVACAO", "RECUSADA"];
+
+/**
+ * Permissão de cadastro do tipo da pessoa + autor com todas as permissões do perfil atual dela (D-033).
+ * Pessoas da fila de aprovações não são gerenciadas aqui (só excluídas): senão trocar perfil + bloquear +
+ * desbloquear ativaria alguém sem aprovação.
+ */
+function garantirGerencia(autor: AutorDaAcao, alvo: Alvo, opcoes: { permitirFila?: boolean } = {}) {
   if (!alvo.tipo) throw new ErroValidacao("Esta pessoa ainda não concluiu o primeiro acesso.");
+  if (!opcoes.permitirFila && SITUACOES_DA_FILA.includes(alvo.situacaoAcesso)) {
+    throw new ErroValidacao("Esta pessoa está na fila de aprovações: aprove ou recuse por lá.");
+  }
   garantirPermissao(autor, chaveCadastro(alvo.tipo));
   const motivo = motivoParaNaoGerenciarPessoa({
     autorId: autor.id,
@@ -155,13 +167,24 @@ function garantirGerencia(autor: AutorDaAcao, alvo: Alvo) {
   if (motivo) throw new ErroPermissao(motivo);
 }
 
-/** Proteção 5: o perfil de sistema (Administradores) nunca fica sem pessoa ativa. */
-async function garantirOutroAdministradorAtivo(alvo: Alvo) {
-  if (!alvo.perfilAcesso?.sistema || alvo.situacaoAcesso !== "ATIVA") return;
-  const outros = await banco.pessoa.count({
-    where: { id: { not: alvo.id }, perfilAcessoId: alvo.perfilAcessoId, situacaoAcesso: "ATIVA", excluidoEm: null },
+/**
+ * Executa a alteração numa transação. Se a pessoa é do perfil de sistema (Administradores), trava a contagem de
+ * administradores ativos (proteção 5) para que duas alterações simultâneas não deixem o perfil sem ninguém.
+ */
+async function alterarProtegendoAdministradores(alvo: Alvo, operacoes: (tx: Transacao) => Promise<unknown>) {
+  await banco.$transaction(async (tx) => {
+    if (alvo.perfilAcesso?.sistema) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('administradores_ativos'))::text`;
+      const atual = await tx.pessoa.findUnique({ where: { id: alvo.id }, select: { situacaoAcesso: true, excluidoEm: true } });
+      if (atual?.situacaoAcesso === "ATIVA" && !atual.excluidoEm) {
+        const outros = await tx.pessoa.count({
+          where: { id: { not: alvo.id }, perfilAcessoId: alvo.perfilAcessoId, situacaoAcesso: "ATIVA", excluidoEm: null },
+        });
+        if (outros === 0) throw new ErroValidacao("Administradores não pode ficar sem nenhuma pessoa ativa.");
+      }
+    }
+    await operacoes(tx);
   });
-  if (outros === 0) throw new ErroValidacao("Administradores não pode ficar sem nenhuma pessoa ativa.");
 }
 
 // ─── Cadastro ───────────────────────────────────────────────────────────────
@@ -250,24 +273,48 @@ export async function atualizarPessoa(autor: AutorDaAcao, id: string, dados: For
   if (!l.valido) return { erros: l.erros };
 
   const emailMudou = (valores.email ?? null) !== (alvo.email ?? null);
-  if (emailMudou && !valores.email && alvo.situacaoAcesso !== "SEM_ACESSO") {
-    return { erros: { email: "Quem tem acesso precisa de e-mail." } };
-  }
+  // Trocar o e-mail de login tira todo o acesso (senha, Google, sessões, convites): a pessoa volta a SEM_ACESSO e
+  // precisa de novo convite ou entrar pelo Google com o e-mail novo. Impede tomar a conta pelo "esqueci a senha".
+  const perdeAcesso = emailMudou && (alvo.situacaoAcesso === "ATIVA" || alvo.situacaoAcesso === "CONVIDADA");
   try {
     await banco.$transaction(async (tx) => {
-      await tx.pessoa.update({ where: { id }, data: { ...valores, ...(emailMudou ? { emailVerificado: false } : {}) } });
+      await tx.pessoa.update({
+        where: { id },
+        data: {
+          ...valores,
+          ...(emailMudou ? { emailVerificado: false } : {}),
+          ...(perdeAcesso ? { situacaoAcesso: "SEM_ACESSO" as const } : {}),
+        },
+      });
       if (emailMudou) {
-        // O login segue o e-mail: desfaz o vínculo com o Google e encerra as sessões do endereço antigo.
-        await tx.contaAcesso.deleteMany({ where: { pessoaId: id, provedor: { not: "credential" } } });
+        await tx.contaAcesso.deleteMany({ where: { pessoaId: id } });
         await tx.sessao.deleteMany({ where: { pessoaId: id } });
         await tx.convite.updateMany({ where: { pessoaId: id, usadoEm: null, invalidadoEm: null }, data: { invalidadoEm: new Date() } });
+        await tx.historicoAcesso.create({
+          data: {
+            evento: "EMAIL_LOGIN_ALTERADO",
+            autorId: autor.id,
+            pessoaAlvoId: id,
+            antes: { email: alvo.email, situacaoAcesso: alvo.situacaoAcesso },
+            depois: { email: valores.email, situacaoAcesso: perdeAcesso ? "SEM_ACESSO" : alvo.situacaoAcesso },
+          },
+        });
       }
     });
-    return { id };
   } catch (erro) {
     if (violouUnico(erro)) return { erros: { email: "Já existe uma pessoa com este e-mail." } };
     throw erro;
   }
+  if (emailMudou && alvo.email && perdeAcesso) {
+    void enviarEmail({
+      para: alvo.email,
+      assunto: "Seu e-mail de acesso foi alterado – Central de Chamados",
+      texto:
+        `Olá, ${alvo.nome}.\n\nA equipe do Conciliador Contábil trocou o e-mail de acesso da sua conta na Central de Chamados.\n` +
+        "Se você não reconhece essa mudança, fale com a equipe.",
+    }).catch((erro) => console.error("Falha ao avisar troca de e-mail", erro));
+  }
+  return { id };
 }
 
 // ─── Acesso: perfil, bloqueio, exclusão ─────────────────────────────────────
@@ -276,7 +323,9 @@ export async function atualizarPessoa(autor: AutorDaAcao, id: string, dados: For
 export async function alterarPerfilDaPessoa(autor: AutorDaAcao, id: string, perfilId: string): Promise<void> {
   const alvo = await carregarAlvo(id);
   garantirGerencia(autor, alvo);
-  const perfil = await banco.perfilAcesso.findUnique({ where: { id: perfilId }, include: { permissoes: true } });
+  const perfil = UUID.test(perfilId)
+    ? await banco.perfilAcesso.findUnique({ where: { id: perfilId }, include: { permissoes: true } })
+    : null;
   if (!perfil) throw new ErroValidacao("Perfil inválido.");
   if (perfil.tipo !== alvo.tipo) throw new ErroValidacao("O perfil precisa ser do mesmo tipo da pessoa (agente ou cliente).");
   if (perfil.id === alvo.perfilAcessoId) return;
@@ -287,11 +336,10 @@ export async function alterarPerfilDaPessoa(autor: AutorDaAcao, id: string, perf
     perfil: { sistema: perfil.sistema, tipo: perfil.tipo, permissoes: new Set(perfil.permissoes.map((p) => p.chave)) },
   });
   if (motivo) throw new ErroPermissao(motivo);
-  await garantirOutroAdministradorAtivo(alvo);
 
-  await banco.$transaction([
-    banco.pessoa.update({ where: { id }, data: { perfilAcessoId: perfil.id } }),
-    banco.historicoAcesso.create({
+  await alterarProtegendoAdministradores(alvo, async (tx) => {
+    await tx.pessoa.update({ where: { id }, data: { perfilAcessoId: perfil.id } });
+    await tx.historicoAcesso.create({
       data: {
         evento: "PESSOA_PERFIL_ALTERADO",
         autorId: autor.id,
@@ -300,8 +348,8 @@ export async function alterarPerfilDaPessoa(autor: AutorDaAcao, id: string, perf
         antes: { perfil: alvo.perfilAcesso?.nome ?? null },
         depois: { perfil: perfil.nome },
       },
-    }),
-  ]);
+    });
+  });
 }
 
 /** Bloqueia e encerra todas as sessões na hora (critério 4). */
@@ -309,23 +357,26 @@ export async function bloquearPessoa(autor: AutorDaAcao, id: string): Promise<vo
   const alvo = await carregarAlvo(id);
   garantirGerencia(autor, alvo);
   if (alvo.situacaoAcesso === "BLOQUEADA") return;
-  await garantirOutroAdministradorAtivo(alvo);
-  await banco.$transaction([
-    banco.pessoa.update({ where: { id }, data: { situacaoAcesso: "BLOQUEADA" } }),
-    banco.sessao.deleteMany({ where: { pessoaId: id } }),
-    banco.convite.updateMany({ where: { pessoaId: id, usadoEm: null, invalidadoEm: null }, data: { invalidadoEm: new Date() } }),
-    banco.historicoAcesso.create({
+  await alterarProtegendoAdministradores(alvo, async (tx) => {
+    await tx.pessoa.update({ where: { id }, data: { situacaoAcesso: "BLOQUEADA" } });
+    await tx.sessao.deleteMany({ where: { pessoaId: id } });
+    await tx.convite.updateMany({ where: { pessoaId: id, usadoEm: null, invalidadoEm: null }, data: { invalidadoEm: new Date() } });
+    await tx.historicoAcesso.create({
       data: { evento: "PESSOA_BLOQUEADA", autorId: autor.id, pessoaAlvoId: id, antes: { situacaoAcesso: alvo.situacaoAcesso } },
-    }),
-  ]);
+    });
+  });
 }
 
+/**
+ * Desbloqueia. Volta a ATIVA só quem já tem como entrar (senha ou Google); senão SEM_ACESSO (precisa de convite).
+ * Só chega aqui quem foi bloqueado fora da fila de aprovações (garantirGerencia).
+ */
 export async function desbloquearPessoa(autor: AutorDaAcao, id: string): Promise<void> {
   const alvo = await carregarAlvo(id);
   garantirGerencia(autor, alvo);
   if (alvo.situacaoAcesso !== "BLOQUEADA") throw new ErroValidacao("Esta pessoa não está bloqueada.");
   const contas = await banco.contaAcesso.count({ where: { pessoaId: id } });
-  const nova: SituacaoAcesso = contas > 0 ? "ATIVA" : "SEM_ACESSO";
+  const nova: SituacaoAcesso = contas > 0 && alvo.perfilAcessoId ? "ATIVA" : "SEM_ACESSO";
   await banco.$transaction([
     banco.pessoa.update({ where: { id }, data: { situacaoAcesso: nova } }),
     banco.historicoAcesso.create({
@@ -338,35 +389,67 @@ export async function desbloquearPessoa(autor: AutorDaAcao, id: string): Promise
 export async function excluirPessoa(autor: AutorDaAcao, id: string): Promise<void> {
   garantirPermissao(autor, "pessoas.excluir");
   const alvo = await carregarAlvo(id);
-  garantirGerencia(autor, alvo);
-  await garantirOutroAdministradorAtivo(alvo);
-  await banco.$transaction([
-    banco.pessoa.update({ where: { id }, data: { excluidoEm: new Date() } }),
-    banco.sessao.deleteMany({ where: { pessoaId: id } }),
-    banco.historicoAcesso.create({
+  garantirGerencia(autor, alvo, { permitirFila: true });
+  await alterarProtegendoAdministradores(alvo, async (tx) => {
+    await tx.pessoa.update({ where: { id }, data: { excluidoEm: new Date() } });
+    await tx.sessao.deleteMany({ where: { pessoaId: id } });
+    await tx.convite.updateMany({ where: { pessoaId: id, usadoEm: null, invalidadoEm: null }, data: { invalidadoEm: new Date() } });
+    await tx.historicoAcesso.create({
       data: { evento: "PESSOA_BLOQUEADA", autorId: autor.id, pessoaAlvoId: id, depois: { excluida: true } },
-    }),
-  ]);
+    });
+  });
 }
 
 // ─── Vínculos, contatos e equipes ───────────────────────────────────────────
 
+/** Vincula (ou muda o gestor do vínculo). Mudança de gestor altera o que o cliente vê: fica no histórico. */
 export async function vincularOrganizacao(autor: AutorDaAcao, pessoaId: string, organizacaoId: string, gestor: boolean) {
   const alvo = await carregarAlvo(pessoaId);
   garantirGerencia(autor, alvo);
-  const org = await banco.organizacao.findFirst({ where: { id: organizacaoId, excluidoEm: null } });
+  const org = UUID.test(organizacaoId)
+    ? await banco.organizacao.findFirst({ where: { id: organizacaoId, excluidoEm: null } })
+    : null;
   if (!org) throw new ErroValidacao("Organização não encontrada.");
-  await banco.vinculoOrganizacao.upsert({
-    where: { pessoaId_organizacaoId: { pessoaId, organizacaoId } },
-    create: { pessoaId, organizacaoId, gestor },
-    update: { gestor },
+  const anterior = await banco.vinculoOrganizacao.findUnique({ where: { pessoaId_organizacaoId: { pessoaId, organizacaoId } } });
+  await banco.$transaction(async (tx) => {
+    await tx.vinculoOrganizacao.upsert({
+      where: { pessoaId_organizacaoId: { pessoaId, organizacaoId } },
+      create: { pessoaId, organizacaoId, gestor },
+      update: { gestor },
+    });
+    if ((anterior?.gestor ?? false) !== gestor) {
+      await tx.historicoAcesso.create({
+        data: {
+          evento: "GESTOR_ALTERADO",
+          autorId: autor.id,
+          pessoaAlvoId: pessoaId,
+          antes: { organizacaoId, gestor: anterior?.gestor ?? null },
+          depois: { organizacaoId, organizacao: org.nomeFantasia, gestor },
+        },
+      });
+    }
   });
 }
 
 export async function desvincularOrganizacao(autor: AutorDaAcao, pessoaId: string, organizacaoId: string) {
   const alvo = await carregarAlvo(pessoaId);
   garantirGerencia(autor, alvo);
-  await banco.vinculoOrganizacao.deleteMany({ where: { pessoaId, organizacaoId } });
+  const anterior = await banco.vinculoOrganizacao.findFirst({ where: { pessoaId, organizacaoId } });
+  if (!anterior) return;
+  await banco.$transaction(async (tx) => {
+    await tx.vinculoOrganizacao.delete({ where: { id: anterior.id } });
+    if (anterior.gestor) {
+      await tx.historicoAcesso.create({
+        data: {
+          evento: "GESTOR_ALTERADO",
+          autorId: autor.id,
+          pessoaAlvoId: pessoaId,
+          antes: { organizacaoId, gestor: true },
+          depois: { organizacaoId, desvinculado: true },
+        },
+      });
+    }
+  });
 }
 
 export async function adicionarEmail(autor: AutorDaAcao, pessoaId: string, emailBruto: string, tipo: TipoEmail) {

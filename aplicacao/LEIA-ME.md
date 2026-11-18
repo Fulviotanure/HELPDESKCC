@@ -44,14 +44,34 @@ O Prisma 7 não gera o cliente sozinho depois de `banco:migrar`: rode `npm run b
 
 | Caminho | Conteúdo |
 | --- | --- |
-| `src/app/` | Rotas e telas. Previstos: `(atendente)/`, `(portal)/`. API em `src/app/api/` (`/api/saude` já existe) |
-| `src/modulos/` | Regras de negócio por domínio: `chamados/` (já com `numero.ts`), `organizacoes/`, `pessoas/`, `sla/`, `pesquisa/`, `notificacoes/`, `anexos/`, `permissoes/` |
-| `src/componentes/` | Componentes de interface reutilizáveis |
-| `src/lib/` | Infraestrutura compartilhada: `banco.ts` (cliente Prisma único); depois fila, e-mail, armazenamento |
+| `src/app/(publico)/` | Telas sem login: `/entrar`, `/esqueci-senha`, `/redefinir-senha`, `/convite/<token>` |
+| `src/app/primeiro-acesso/`, `acesso-em-analise/`, `acesso-nao-aprovado/` | Telas de quem entrou pelo Google e ainda não tem acesso liberado (D-027) |
+| `src/app/atendimento/` | Área dos agentes (barra lateral): organizações, pessoas, aprovações, configurações. Ações de servidor em `acoes.ts` de cada pasta |
+| `src/app/portal/` | Área dos clientes (provisória até a Etapa 3) |
+| `src/app/api/` | `/api/saude` e `/api/auth/*` (Better Auth) |
+| `src/proxy.ts` | Triagem otimista: sem cookie de sessão, áreas logadas vão para `/entrar` |
+| `src/modulos/acesso/` | Sessão (`sessao.ts`: `exigirArea`, `exigirPermissao`), regras de entrada, Google, primeiro acesso, aprovações, convite, inicialização |
+| `src/modulos/permissoes/` | Catálogo de permissões, perfis de fábrica, regras das proteções, serviço de perfis |
+| `src/modulos/organizacoes/`, `pessoas/`, `configuracoes/` | Serviços de cadastro (toda função confere a permissão de novo) |
+| `src/modulos/documentos/` | CNPJ (numérico e alfanumérico, D-029) e CPF |
+| `src/modulos/chamados/` | `numero.ts` (D-017); o resto na Etapa 2 |
+| `src/componentes/` | Componentes de interface (formulários, abas, paginação, barra lateral) |
+| `src/lib/` | `banco.ts` (cliente Prisma único), `autenticacao.ts` (Better Auth), `email.ts`, `validacao.ts`, `acao.ts`, `busca.ts` |
+| `src/testes/` | Apoio aos testes (banco de teste, substituto do `server-only`) |
 | `src/generated/` | Cliente gerado pelo Prisma — não editar, não versionar |
 | `prisma/` | `schema.prisma`, `migrations/` (restrições e gatilhos escritos à mão no fim de cada SQL), `inicializar.ts`, `semente.ts` |
-| `src/testes/` | Apoio aos testes (banco de teste, substituto do `server-only`) |
 | `public/marca/` | Logos (cópia de `documentacao/referencias/marca/`) |
+
+## Variáveis do .env
+
+Ver `.env.exemplo`. Além do banco: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`
+(sem elas o botão do Google não aparece), `ADMINISTRADOR_INICIAL_EMAIL` (D-028), `SENHA_DEMONSTRACAO` (semente),
+`SMTP_*` e `EMAIL_REMETENTE`. E-mails locais chegam no Mailpit: http://localhost:8025.
+
+## Regra de ouro do acesso
+
+Toda página e toda ação de área logada chama `exigirArea` ou `exigirPermissao` (`src/modulos/acesso/sessao.ts`), e o
+serviço chamado confere a permissão de novo (`garantirPermissao`). Esconder botão não é proteção.
 
 Cores e fontes: `src/app/globals.css` espelha `documentacao/04_identidade_visual.md`. Classes Tailwind com os
 nomes dos tokens: `bg-fundo`, `bg-superficie`, `text-texto`, `text-texto-secundario`, `bg-primaria`, `bg-destaque`,

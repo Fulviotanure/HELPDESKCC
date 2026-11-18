@@ -1,10 +1,10 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { autenticacao } from "@/lib/autenticacao";
+import { autenticacao, urlBase } from "@/lib/autenticacao";
 import { banco } from "@/lib/banco";
 import { enviarEmail } from "@/lib/email";
 import { ErroValidacao } from "@/lib/erros";
-import { ErroPermissao, motivoParaNaoAtribuirPerfil } from "@/modulos/permissoes/regras";
+import { ErroPermissao, garantirPermissao, motivoParaNaoGerenciarPessoa } from "@/modulos/permissoes/regras";
 import type { PessoaLogada } from "./sessao";
 
 /**
@@ -20,7 +20,8 @@ export function hashDoToken(token: string): string {
 }
 
 export async function enviarConvite(autor: PessoaLogada, pessoaId: string): Promise<void> {
-  if (autor.situacaoAcesso !== "ATIVA" || !autor.permissoes.has("pessoas.convidar")) throw new ErroPermissao();
+  garantirPermissao(autor, "pessoas.convidar");
+  if (!/^[0-9a-f-]{36}$/i.test(pessoaId)) throw new ErroValidacao("Pessoa não encontrada.");
   const pessoa = await banco.pessoa.findUnique({
     where: { id: pessoaId },
     include: { perfilAcesso: { include: { permissoes: true } } },
@@ -31,44 +32,43 @@ export async function enviarConvite(autor: PessoaLogada, pessoaId: string): Prom
   if (pessoa.situacaoAcesso !== "SEM_ACESSO" && pessoa.situacaoAcesso !== "CONVIDADA") {
     throw new ErroValidacao("Esta pessoa já tem acesso ou está em outra situação.");
   }
-  if (pessoa.tipo === "AGENTE" && !autor.permissoes.has("pessoas.cadastrar_agente")) {
-    throw new ErroPermissao("Seu perfil não permite convidar agentes.");
-  }
-  // Convidar é dar acesso com o perfil atual: vale a proteção 4.
-  const motivo = motivoParaNaoAtribuirPerfil({
+  // Convidar é dar acesso com o perfil atual: exige gerenciar a pessoa (D-033 e proteção 4).
+  garantirPermissao(autor, pessoa.tipo === "AGENTE" ? "pessoas.cadastrar_agente" : "pessoas.cadastrar_cliente");
+  const motivo = motivoParaNaoGerenciarPessoa({
     autorId: autor.id,
     permissoesDoAutor: autor.permissoes,
     pessoaAlvoId: pessoa.id,
-    perfil: {
-      sistema: pessoa.perfilAcesso.sistema,
-      tipo: pessoa.perfilAcesso.tipo,
-      permissoes: new Set(pessoa.perfilAcesso.permissoes.map((p) => p.chave)),
-    },
+    permissoesDoPerfilAtual: pessoa.perfilAcesso.permissoes.map((p) => p.chave),
   });
   if (motivo) throw new ErroPermissao(motivo);
 
   const token = randomBytes(32).toString("base64url");
   const agora = new Date();
-  await banco.$transaction([
-    banco.convite.updateMany({
+  await banco.$transaction(async (tx) => {
+    // Condicional: se um aceite terminou no meio do caminho (pessoa já ATIVA), o reenvio não a devolve a CONVIDADA.
+    const marcada = await tx.pessoa.updateMany({
+      where: { id: pessoa.id, excluidoEm: null, situacaoAcesso: { in: ["SEM_ACESSO", "CONVIDADA"] } },
+      data: { situacaoAcesso: "CONVIDADA" },
+    });
+    if (marcada.count !== 1) throw new ErroValidacao("Esta pessoa já tem acesso ou está em outra situação.");
+    await tx.convite.updateMany({
       where: { pessoaId: pessoa.id, usadoEm: null, invalidadoEm: null },
       data: { invalidadoEm: agora },
-    }),
-    banco.convite.create({
+    });
+    await tx.convite.create({
       data: {
         pessoaId: pessoa.id,
         tokenHash: hashDoToken(token),
         expiraEm: new Date(agora.getTime() + VALIDADE_CONVITE_HORAS * 3600 * 1000),
         criadoPorId: autor.id,
       },
-    }),
-    banco.pessoa.update({ where: { id: pessoa.id }, data: { situacaoAcesso: "CONVIDADA" } }),
-    banco.historicoAcesso.create({
+    });
+    await tx.historicoAcesso.create({
       data: { evento: "CONVITE_ENVIADO", autorId: autor.id, pessoaAlvoId: pessoa.id, antes: { situacaoAcesso: pessoa.situacaoAcesso } },
-    }),
-  ]);
+    });
+  });
 
-  const url = `${process.env.BETTER_AUTH_URL ?? "http://localhost:3000"}/convite/${token}`;
+  const url = `${urlBase()}/convite/${token}`;
   await enviarEmail({
     para: pessoa.email,
     assunto: "Seu acesso à Central de Chamados – Conciliador Contábil",
@@ -104,6 +104,8 @@ export async function consultarConvite(token: string): Promise<ConsultaConvite> 
 /** Aceita o convite: cria a senha e ativa a pessoa. Devolve o e-mail para o login em seguida. */
 export async function aceitarConvite(token: string, senha: string): Promise<string> {
   if (senha.length < 10 || senha.length > 128) throw new ErroValidacao("A senha precisa ter de 10 a 128 caracteres.");
+  // Confere o token antes de calcular o hash da senha (caro): token inválido não gasta processamento.
+  if (!(await consultarConvite(token)).valido) throw new ErroValidacao("Este convite é inválido, já foi usado ou expirou.");
   const contexto = await autenticacao.$context;
   const hashSenha = await contexto.password.hash(senha);
   const agora = new Date();

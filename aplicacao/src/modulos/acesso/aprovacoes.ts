@@ -9,6 +9,12 @@ import type { PessoaLogada } from "./sessao";
  * Cada função confere a permissão de novo, mesmo que a página já tenha conferido (D-012).
  */
 
+const UUID = /^[0-9a-f-]{36}$/i;
+
+function idValido(id: string) {
+  if (!UUID.test(id)) throw new ErroValidacao("Solicitação não encontrada.");
+}
+
 function exigir(autor: PessoaLogada, chave: string) {
   if (autor.situacaoAcesso !== "ATIVA" || autor.tipo !== "AGENTE" || !autor.permissoes.has(chave)) {
     throw new ErroPermissao();
@@ -28,8 +34,9 @@ const camposFila = {
 } as const;
 
 export async function listarFila(autor: PessoaLogada) {
-  const podeAgente = autor.permissoes.has("pessoas.aprovar_agente");
-  const podeCliente = autor.permissoes.has("pessoas.aprovar_cliente");
+  const ativo = autor.situacaoAcesso === "ATIVA" && autor.tipo === "AGENTE";
+  const podeAgente = ativo && autor.permissoes.has("pessoas.aprovar_agente");
+  const podeCliente = ativo && autor.permissoes.has("pessoas.aprovar_cliente");
   if (!podeAgente && !podeCliente) throw new ErroPermissao();
 
   const [agentes, clientes, novosContatos] = await Promise.all([
@@ -81,12 +88,14 @@ export async function listarFila(autor: PessoaLogada) {
 }
 
 async function permissoesDoPerfil(perfilId: string) {
+  if (!UUID.test(perfilId)) throw new ErroValidacao("Perfil não encontrado.");
   const perfil = await banco.perfilAcesso.findUnique({ where: { id: perfilId }, include: { permissoes: true } });
   if (!perfil) throw new ErroValidacao("Perfil não encontrado.");
   return { ...perfil, conjunto: new Set(perfil.permissoes.map((p) => p.chave)) };
 }
 
 async function pessoaAguardando(pessoaId: string, tipo: "AGENTE" | "CLIENTE") {
+  idValido(pessoaId);
   const pessoa = await banco.pessoa.findUnique({ where: { id: pessoaId } });
   if (!pessoa || pessoa.excluidoEm || pessoa.tipo !== tipo || pessoa.situacaoAcesso !== "AGUARDANDO_APROVACAO") {
     throw new ErroValidacao("Esta solicitação não está mais aguardando aprovação.");
@@ -147,6 +156,14 @@ export async function aprovarCliente(autor: PessoaLogada, pessoaId: string): Pro
   let empresa = await banco.organizacao.findFirst({
     where: { tipo: "EMPRESA", cnpjCpf: pessoa.cnpjInformado, excluidoEm: null },
   });
+  if (!empresa) {
+    const excluida = await banco.organizacao.findFirst({ where: { cnpjCpf: pessoa.cnpjInformado, excluidoEm: { not: null } } });
+    if (excluida) {
+      throw new ErroValidacao(
+        `A empresa com este CNPJ (${excluida.nomeFantasia}) foi excluída. Restaure o cadastro dela antes de aprovar ou recuse a solicitação.`,
+      );
+    }
+  }
   const criarEmpresa = !empresa;
   if (criarEmpresa && !autor.permissoes.has("organizacoes.cadastrar")) {
     throw new ErroPermissao("A empresa ainda não está cadastrada e seu perfil não permite cadastrar organizações.");
@@ -191,8 +208,16 @@ export async function aprovarCliente(autor: PessoaLogada, pessoaId: string): Pro
 /** Marca como conferido um cliente que entrou sozinho com CNPJ já cadastrado. */
 export async function conferirContato(autor: PessoaLogada, pessoaId: string): Promise<void> {
   exigir(autor, "pessoas.aprovar_cliente");
+  idValido(pessoaId);
   const pessoa = await banco.pessoa.findUnique({ where: { id: pessoaId } });
-  if (!pessoa || pessoa.tipo !== "CLIENTE" || pessoa.situacaoAcesso !== "ATIVA" || pessoa.aprovadoEm) {
+  if (
+    !pessoa ||
+    pessoa.excluidoEm ||
+    pessoa.tipo !== "CLIENTE" ||
+    pessoa.situacaoAcesso !== "ATIVA" ||
+    !pessoa.cnpjInformado ||
+    pessoa.aprovadoEm
+  ) {
     throw new ErroValidacao("Este contato não está aguardando conferência.");
   }
   await banco.$transaction([
@@ -207,6 +232,7 @@ export async function conferirContato(autor: PessoaLogada, pessoaId: string): Pr
 export async function recusar(autor: PessoaLogada, pessoaId: string, motivoBruto: string): Promise<void> {
   const motivo = motivoBruto.trim();
   if (motivo.length < 3 || motivo.length > 500) throw new ErroValidacao("Informe o motivo da recusa.");
+  idValido(pessoaId);
   const pessoa = await banco.pessoa.findUnique({ where: { id: pessoaId } });
   if (!pessoa || pessoa.excluidoEm) throw new ErroValidacao("Pessoa não encontrada.");
   exigir(autor, pessoa.tipo === "AGENTE" ? "pessoas.aprovar_agente" : "pessoas.aprovar_cliente");

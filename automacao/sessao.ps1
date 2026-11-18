@@ -188,6 +188,19 @@ function Rodar-Testes {
         try { & npm run $nome --silent; $codigo = $LASTEXITCODE } finally { Pop-Location }
         if ($codigo -eq 0) { Escrever-Ok "$nome passou" } else { Escrever-Falha "$nome falhou (código $codigo)"; $ok = $false }
     }
+    # Integração (D-031): precisa do PostgreSQL local. Sem ele, só avisa.
+    if ($scripts.PSObject.Properties.Name -contains 'test:integracao') {
+        $bancoNoAr = $false
+        try { $tcp = [System.Net.Sockets.TcpClient]::new(); $bancoNoAr = $tcp.ConnectAsync('127.0.0.1', 5432).Wait(1500); $tcp.Dispose() } catch { }
+        if ($bancoNoAr) {
+            Escrever-Info 'npm run test:integracao ...'
+            Push-Location (Join-Path $Raiz 'aplicacao')
+            try { & npm run test:integracao --silent; $codigo = $LASTEXITCODE } finally { Pop-Location }
+            if ($codigo -eq 0) { Escrever-Ok 'test:integracao passou' } else { Escrever-Falha "test:integracao falhou (código $codigo)"; $ok = $false }
+        } else {
+            Escrever-Aviso 'test:integracao pulado: PostgreSQL local fora do ar (docker compose -f infraestrutura/local/docker-compose.yml up -d)'
+        }
+    }
     return $ok
 }
 

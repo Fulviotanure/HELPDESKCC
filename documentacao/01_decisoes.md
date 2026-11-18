@@ -30,6 +30,12 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-034 – Correções da revisão de segurança da Etapa 1
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Decisão:** Pessoas em PRIMEIRO_ACESSO, AGUARDANDO_APROVACAO ou RECUSADA só passam pela fila de aprovações (não se troca perfil, bloqueia, desbloqueia ou vincula por fora; só excluir). Trocar o e-mail de login apaga senha, Google, sessões e convites, volta a pessoa para SEM_ACESSO, avisa o endereço antigo e grava EMAIL_LOGIN_ALTERADO. Agente que entra pelo Google precisa ter, a cada login, id_token com e-mail do domínio verificado e hd. Mudança de gestor grava GESTOR_ALTERADO. Bloquear, excluir ou trocar perfil de administrador usa trava no banco (pg_advisory_xact_lock) para Administradores nunca ficar sem pessoa ativa. Login por senha recusado pelo gancho responde igual a senha errada; e-mail de redefinição é enviado sem aguardar. Reenvio de convite é condicional (não volta ATIVA para CONVIDADA). Aceite de convite confere o token antes de calcular o hash. BETTER_AUTH_URL obrigatória em produção. Cabeçalhos X-Frame-Options DENY, frame-ancestors none, Referrer-Policy same-origin e nosniff.
+- **Motivo:** Achados do auditor (A1, M1, M3, B1-B4, B6, B8, B9) e do testador (D1-D6) na revisão independente.
+- **Impacto:** pessoas/servico.ts, acesso/ganchos.ts, aprovacoes.ts, convite.ts, lib/autenticacao.ts, next.config.ts; migração eventos_email_gestor; testes bordas e auditoria.
+
 ### D-033 – Gerenciar pessoa exige ter as permissões dela
 - **Data:** 18/11/2026 · **Situação:** Vigente
 - **Decisão:** Além das proteções da D-026, só gerencia uma pessoa (editar dados, trocar perfil, bloquear, excluir, contatos, vínculos, equipes, convite) quem tem a permissão de cadastro do tipo dela (pessoas.cadastrar_agente ou pessoas.cadastrar_cliente) E todas as permissões do perfil atual dela; ninguém gerencia a si mesmo. Trocar o e-mail de login desfaz o vínculo com o Google, encerra as sessões e invalida convites pendentes. Exclusão de pessoa é lógica e encerra as sessões.

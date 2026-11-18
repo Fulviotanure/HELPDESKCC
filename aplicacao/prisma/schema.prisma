@@ -73,6 +73,8 @@ enum EventoAcesso {
   ACESSO_ATIVADO_GOOGLE
   PESSOA_APROVADA
   PESSOA_RECUSADA
+  EMAIL_LOGIN_ALTERADO
+  GESTOR_ALTERADO
 }
 
 // ─── Organizações ────────────────────────────────────────────────────────────

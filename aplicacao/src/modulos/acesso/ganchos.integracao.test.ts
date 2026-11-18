@@ -23,7 +23,7 @@ const empresa = () =>
   });
 
 describe("entrada pelo Google de quem já estava cadastrado (critério 17)", () => {
-  it("SEM_ACESSO vira ATIVA, mantém perfil e vínculos e perde convites pendentes", async () => {
+  it("CONVIDADA vira ATIVA, mantém perfil e vínculos e perde convites pendentes", async () => {
     const org = await empresa();
     const pessoa = await banco.pessoa.create({
       data: {
