@@ -33,7 +33,8 @@ import {
   acaoVincular,
 } from "../acoes";
 import { FormularioPessoa } from "../FormularioPessoa";
-import { BotaoComRetorno, FormularioPerfil } from "./PainelAcesso";
+import { BotaoComRetorno } from "@/componentes/BotaoComRetorno";
+import { FormularioPerfil } from "./PainelAcesso";
 
 export const metadata: Metadata = { title: "Pessoa" };
 

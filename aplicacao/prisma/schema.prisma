@@ -317,7 +317,6 @@ model PerfilAcesso {
   pessoas          Pessoa[]          @relation("PerfilDaPessoa")
   solicitacoes     Pessoa[]          @relation("PerfilSolicitado")
   regrasAssociacao RegraAssociacao[]
-  historico        HistoricoAcesso[] @relation("HistoricoPerfilAlvo")
 
   @@map("perfil_acesso")
 }
@@ -359,14 +358,14 @@ model HistoricoAcesso {
   evento       EventoAcesso
   autorId      String?      @db.Uuid
   pessoaAlvoId String?      @db.Uuid
+  // Sem chave estrangeira: o histórico sobrevive à exclusão do perfil (o nome fica em antes/depois).
   perfilAlvoId String?      @db.Uuid
   antes        Json?
   depois       Json?
   criadoEm     DateTime     @default(now())
 
-  autor      Pessoa?       @relation("HistoricoAutor", fields: [autorId], references: [id], onDelete: Restrict)
-  pessoaAlvo Pessoa?       @relation("HistoricoPessoaAlvo", fields: [pessoaAlvoId], references: [id], onDelete: Restrict)
-  perfilAlvo PerfilAcesso? @relation("HistoricoPerfilAlvo", fields: [perfilAlvoId], references: [id], onDelete: SetNull)
+  autor      Pessoa? @relation("HistoricoAutor", fields: [autorId], references: [id], onDelete: Restrict)
+  pessoaAlvo Pessoa? @relation("HistoricoPessoaAlvo", fields: [pessoaAlvoId], references: [id], onDelete: Restrict)
 
   @@index([pessoaAlvoId])
   @@index([criadoEm])

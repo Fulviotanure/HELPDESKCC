@@ -292,7 +292,10 @@ Antes de integrar: revisão do **auditor** (autenticação, permissões, isolame
    extra D-033 (gerenciar pessoa exige ter as permissões dela). Na organização, Domínios, Departamentos e Pessoas
    ficam em cartões abaixo do cadastro (que tem as abas Dados, Endereço, Conciliador). Superior e fuso horário
    da pessoa ainda sem tela.
-7. Equipes, perfis (matriz), regras de associação, classificações.
+7. ✅ Equipes, perfis (matriz), regras de associação, classificações (18/11/2026). Ninguém edita ou exclui
+   perfil com permissões que não possui nem o próprio perfil. Perfil usado por pessoa, pedido de cargo ou regra
+   não é excluído. Regra de associação só sugere perfil de cliente. Classificação em uso é desativada, não
+   apagada. `historico_acesso.perfilAlvoId` sem chave estrangeira, para o histórico sobreviver à exclusão do perfil.
 8. Testes de segurança e integração, auditor, testador, documentação.
 
 ## 9. Pré-requisito do usuário: credenciais do Google
