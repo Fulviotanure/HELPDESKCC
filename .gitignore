@@ -1,0 +1,18 @@
+# Segredos (nunca versionar)
+.env
+.env.*
+!.env.exemplo
+*.local.json
+
+# Dependências e gerados
+node_modules/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Estado local de sessão e índices de ferramentas
+automacao/.sessao_atual.json
+.codegraph/
+.aicache/
+.serena/

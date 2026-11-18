@@ -1,0 +1,5 @@
+# Quebras de linha: LF em todo o repositório (padrão do Node/Next), independente do sistema
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

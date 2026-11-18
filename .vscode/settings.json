@@ -1,0 +1,35 @@
+{
+  "mcp": {
+    "servers": {
+      "context7": {
+        "command": "C:\\windows\\system32\\cmd.exe",
+        "args": [
+          "/c",
+          "C:\\Program Files\\nodejs\\npx.cmd",
+          "-y",
+          "@context7/mcp-server"
+        ],
+        "type": "stdio",
+        "env": {}
+      },
+      "codegraph": {
+        "command": "C:\\windows\\system32\\cmd.exe",
+        "args": [
+          "/c",
+          "C:\\Users\\fulvi\\AppData\\Roaming\\npm\\codegraph.cmd",
+          "mcp"
+        ],
+        "type": "stdio"
+      },
+      "token-cache": {
+        "command": "C:\\Program Files\\nodejs\\node.exe",
+        "args": [
+          "c:\\Users\\fulvi\\.vscode\\extensions\\ai-token-optimizer.ai-token-optimize-claude-0.1.1\\dist\\cache-server.js",
+          "c:\\Users\\fulvi\\Desktop\\PROJETOS\\SISTEMA DE CHAMADOS"
+        ],
+        "type": "stdio"
+      }
+    }
+  },
+  "python.terminal.useEnvFile": true
+}

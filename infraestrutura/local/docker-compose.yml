@@ -1,0 +1,55 @@
+# Ambiente local de desenvolvimento – Sistema de Chamados
+# Subir:   docker compose -f infraestrutura/local/docker-compose.yml up -d
+# Parar:   docker compose -f infraestrutura/local/docker-compose.yml stop
+# Portas presas a 127.0.0.1: nada fica exposto na rede.
+# Credenciais abaixo são só do ambiente local (dados fictícios). Produção usa outro arquivo e segredos próprios.
+name: chamados-local
+
+services:
+  banco:
+    image: postgres:16.10-alpine
+    container_name: chamados-banco
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chamados
+      POSTGRES_USER: chamados
+      POSTGRES_PASSWORD: ${POSTGRES_SENHA:-chamados_local}
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:${POSTGRES_PORTA:-5432}:5432"
+    volumes:
+      - dados-banco:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chamados -d chamados"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  fila:
+    image: redis:7.4-alpine
+    container_name: chamados-fila
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORTA:-6379}:6379"
+    volumes:
+      - dados-fila:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  email:
+    image: axllent/mailpit:v1.27
+    container_name: chamados-email
+    restart: unless-stopped
+    environment:
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # caixa de entrada web: http://localhost:8025
+
+volumes:
+  dados-banco:
+  dados-fila:

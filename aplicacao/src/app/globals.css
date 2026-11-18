@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+/*
+ * Identidade visual (D-019) – fonte única: documentacao/04_identidade_visual.md.
+ * Mudou uma cor? Altere lá e aqui, juntos.
+ * Cada token: light-dark(<claro>, <escuro>). O tema segue o sistema operacional;
+ * data-tema="claro" | "escuro" no <html> força um dos dois.
+ */
+:root {
+  color-scheme: light dark;
+
+  --fundo: light-dark(#f6f5fa, #110d1f);
+  --superficie: light-dark(#ffffff, #1a1530);
+  --superficie-elevada: light-dark(#ffffff, #231d3d);
+  --superficie-marca: light-dark(#2b117c, #1a1530);
+  --borda: light-dark(#e4e2ec, #2f2850);
+  --texto: light-dark(#1c1830, #f2f0fa);
+  --texto-secundario: light-dark(#625e73, #a9a3c0);
+  --texto-desabilitado: light-dark(#9a96a8, #6b6585);
+  --primaria: light-dark(#2b117c, #6b52cc);
+  --primaria-texto: #ffffff;
+  --primaria-hover: light-dark(#3b1f9e, #5b3fc0);
+  --destaque: #28db89;
+  --destaque-texto: light-dark(#1f0b5c, #140640);
+  --link: light-dark(#4526a6, #b3a5ec);
+  --selecao: light-dark(#e6e0f7, #2f2850);
+  --foco: #28db89;
+  --sucesso: light-dark(#11784b, #4ade9a);
+  --aviso: light-dark(#b45309, #fbbf24);
+  --erro: light-dark(#c81e1e, #f87171);
+  --info: light-dark(#1d5fd1, #60a5fa);
+}
+
+:root[data-tema="claro"] {
+  color-scheme: light;
+}
+
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+}
+
+/* Expõe os tokens como classes do Tailwind: bg-fundo, text-texto, bg-primaria, border-borda... */
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-superficie-elevada: var(--superficie-elevada);
+  --color-superficie-marca: var(--superficie-marca);
+  --color-borda: var(--borda);
+  --color-texto: var(--texto);
+  --color-texto-secundario: var(--texto-secundario);
+  --color-texto-desabilitado: var(--texto-desabilitado);
+  --color-primaria: var(--primaria);
+  --color-primaria-texto: var(--primaria-texto);
+  --color-primaria-hover: var(--primaria-hover);
+  --color-destaque: var(--destaque);
+  --color-destaque-texto: var(--destaque-texto);
+  --color-link: var(--link);
+  --color-selecao: var(--selecao);
+  --color-foco: var(--foco);
+  --color-sucesso: var(--sucesso);
+  --color-aviso: var(--aviso);
+  --color-erro: var(--erro);
+  --color-info: var(--info);
+
+  --color-indigo-marca: #2b117c;
+  --color-verde-marca: #28db89;
+
+  --font-sans: var(--fonte-inter), ui-sans-serif, system-ui, sans-serif;
+  --radius-campo: 8px;
+  --radius-cartao: 12px;
+}
+
+body {
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}

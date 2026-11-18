@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prévia da paleta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  .claro {
+    --fundo:#F6F5FA; --superficie:#FFFFFF; --superficie-marca:#2B117C; --borda:#E4E2EC;
+    --texto:#1C1830; --texto-secundario:#625E73; --primaria:#2B117C; --primaria-texto:#FFFFFF;
+    --destaque:#28DB89; --destaque-texto:#1F0B5C; --link:#4526A6; --selecao:#E6E0F7;
+    --menu-texto:#CBBFEF; --menu-ativo:#3B1F9E;
+    --sucesso:#11784B; --sucesso-fundo:#D1FAE5; --aviso:#B45309; --aviso-fundo:#FEF3C7;
+    --erro:#C81E1E; --erro-fundo:#FEE2E2; --info:#1D5FD1; --info-fundo:#DBEAFE;
+    --indigo-fundo:#E6E0F7; --indigo-texto:#3B1F9E; --neutro-fundo:#EEEDF3;
+    --nota-fundo:#FFF8E1; --nota-borda:#F5C451;
+  }
+  .escuro {
+    --fundo:#110D1F; --superficie:#1A1530; --superficie-marca:#1A1530; --borda:#2F2850;
+    --texto:#F2F0FA; --texto-secundario:#A9A3C0; --primaria:#6B52CC; --primaria-texto:#FFFFFF;
+    --destaque:#28DB89; --destaque-texto:#140640; --link:#B3A5EC; --selecao:#2F2850;
+    --menu-texto:#A9A3C0; --menu-ativo:#2F2850;
+    --sucesso:#4ADE9A; --sucesso-fundo:rgba(74,222,154,.15); --aviso:#FBBF24; --aviso-fundo:rgba(251,191,36,.15);
+    --erro:#F87171; --erro-fundo:rgba(248,113,113,.15); --info:#60A5FA; --info-fundo:rgba(96,165,250,.15);
+    --indigo-fundo:rgba(167,151,227,.18); --indigo-texto:#CBBFEF; --neutro-fundo:rgba(169,163,192,.15);
+    --nota-fundo:#2E2510; --nota-borda:#8A6A1F;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter,system-ui,sans-serif; background:#ECEAF3; color:#1C1830; }
+  h1 { font-size:20px; margin:24px 16px 4px; }
+  p.sub { margin:0 16px 16px; color:#625E73; font-size:14px; }
+  .temas { display:grid; grid-template-columns:1fr; gap:16px; padding:0 16px 24px; max-width:1100px; }
+  .tela { background:var(--fundo); color:var(--texto); border-radius:12px; overflow:hidden; display:grid;
+          grid-template-columns:200px 1fr; min-height:520px; border:1px solid var(--borda); }
+  .lateral { background:var(--superficie-marca); padding:16px 12px; border-right:1px solid var(--borda); }
+  .lateral img { width:150px; display:block; margin:0 0 20px 4px; }
+  .lateral a { display:block; padding:8px 10px; border-radius:8px; color:var(--menu-texto); text-decoration:none; font-size:14px; margin-bottom:2px; }
+  .lateral a.ativo { background:var(--menu-ativo); color:#FFFFFF; font-weight:600; }
+  .escuro .lateral a.ativo { color:var(--texto); box-shadow:inset 3px 0 0 #28DB89; }
+  .principal { padding:20px; min-width:0; }
+  .topo { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .topo h2 { margin:0; font-size:20px; }
+  .botoes { display:flex; gap:8px; flex-wrap:wrap; }
+  .btn { border:0; border-radius:8px; padding:9px 14px; font:600 14px Inter,sans-serif; cursor:pointer; }
+  .btn-primaria { background:var(--primaria); color:var(--primaria-texto); }
+  .btn-destaque { background:var(--destaque); color:var(--destaque-texto); }
+  .btn-secundaria { background:transparent; color:var(--texto); border:1px solid var(--borda); }
+  .cartao { background:var(--superficie); border:1px solid var(--borda); border-radius:12px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; color:var(--texto-secundario); font-weight:600; padding:10px 12px; border-bottom:1px solid var(--borda); white-space:nowrap; }
+  td { padding:10px 12px; border-bottom:1px solid var(--borda); white-space:nowrap; }
+  tr.sel td { background:var(--selecao); }
+  th:first-child, td.faixa { padding:0; width:4px; min-width:4px; }
+  .num { color:var(--link); font-weight:600; font-variant-numeric:tabular-nums; }
+  .selo { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; }
+  .s-novo { background:var(--indigo-fundo); color:var(--indigo-texto); }
+  .s-atend { background:var(--info-fundo); color:var(--info); }
+  .s-aguard { background:var(--aviso-fundo); color:var(--aviso); }
+  .s-resolv { background:var(--sucesso-fundo); color:var(--sucesso); }
+  .s-fech { background:var(--neutro-fundo); color:var(--texto-secundario); }
+  .sla { font-variant-numeric:tabular-nums; font-weight:600; }
+  .nota { margin-top:16px; background:var(--nota-fundo); border:1px solid var(--nota-borda); border-radius:12px; padding:12px 14px; font-size:13px; }
+  .nota b { display:block; margin-bottom:4px; }
+  .amostras { display:flex; flex-wrap:wrap; gap:8px; padding:0 16px 32px; }
+  .amostra { width:120px; border-radius:10px; overflow:hidden; border:1px solid #E4E2EC; background:#fff; font-size:12px; }
+  .amostra div:first-child { height:56px; }
+  .amostra div:last-child { padding:6px 8px; }
+  @media (max-width:720px) { .tela { grid-template-columns:1fr; } .lateral { display:none; } }
+</style>
+</head>
+<body>
+<h1>Prévia da paleta – Sistema de Chamados</h1>
+<p class="sub">Cores do logo do Conciliador (índigo #2B117C e verde #28DB89) aplicadas à tela de chamados. Dados fictícios.</p>
+
+<div class="amostras">
+  <div class="amostra"><div style="background:#2B117C"></div><div><b>Índigo</b><br>#2B117C</div></div>
+  <div class="amostra"><div style="background:#28DB89"></div><div><b>Verde</b><br>#28DB89</div></div>
+  <div class="amostra"><div style="background:#4526A6"></div><div>Índigo 600<br>#4526A6</div></div>
+  <div class="amostra"><div style="background:#E6E0F7"></div><div>Índigo 100<br>#E6E0F7</div></div>
+  <div class="amostra"><div style="background:#F6F5FA"></div><div>Fundo claro<br>#F6F5FA</div></div>
+  <div class="amostra"><div style="background:#1C1830"></div><div>Texto<br>#1C1830</div></div>
+  <div class="amostra"><div style="background:#110D1F"></div><div>Fundo escuro<br>#110D1F</div></div>
+  <div class="amostra"><div style="background:#1A1530"></div><div>Superfície escura<br>#1A1530</div></div>
+</div>
+
+<div class="temas">
+  <template id="modelo">
+    <aside class="lateral">
+      <img alt="Conciliador Contábil">
+      <a class="ativo" href="#">Meus chamados</a>
+      <a href="#">Não atribuídos</a>
+      <a href="#">Minha equipe</a>
+      <a href="#">Aguardando cliente</a>
+      <a href="#">Em risco de SLA</a>
+      <a href="#">Organizações</a>
+      <a href="#">Relatórios</a>
+    </aside>
+    <main class="principal">
+      <div class="topo">
+        <h2>Meus chamados</h2>
+        <div class="botoes">
+          <button class="btn btn-secundaria">Filtros</button>
+          <button class="btn btn-primaria">Assumir selecionados</button>
+          <button class="btn btn-destaque">+ Abrir chamado</button>
+        </div>
+      </div>
+      <div class="cartao">
+        <table>
+          <thead><tr><th></th><th>Nº</th><th>Assunto</th><th>Organização</th><th>Status</th><th>SLA</th></tr></thead>
+          <tbody>
+            <tr><td class="faixa" style="background:#C81E1E"></td><td class="num">#48211</td><td>Divergência de saldo – outubro</td><td>Escritório Alfa</td><td><span class="selo s-novo">Novo</span></td><td class="sla" style="color:var(--erro)">vencido</td></tr>
+            <tr class="sel"><td class="faixa" style="background:#EA580C"></td><td class="num">#48207</td><td>Falha na leitura do OFX</td><td>Contábil Beta</td><td><span class="selo s-atend">Em atendimento</span></td><td class="sla" style="color:#EA580C">1h20</td></tr>
+            <tr><td class="faixa" style="background:#1D5FD1"></td><td class="num">#48199</td><td>Regra de rateio do plano de contas</td><td>Gama Assessoria</td><td><span class="selo s-aguard">Aguardando cliente</span></td><td class="sla" style="color:var(--texto-secundario)">pausado</td></tr>
+            <tr><td class="faixa" style="background:#9A96A8"></td><td class="num">#48190</td><td>Dúvida sobre treinamento</td><td>Delta Contadores</td><td><span class="selo s-resolv">Resolvido</span></td><td class="sla" style="color:var(--sucesso)">no prazo</td></tr>
+            <tr><td class="faixa" style="background:#9A96A8"></td><td class="num">#48172</td><td>Acesso de novo usuário</td><td>Escritório Alfa</td><td><span class="selo s-fech">Fechado</span></td><td class="sla" style="color:var(--texto-secundario)">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="nota"><b>🔒 Nota interna</b>Conta 1.1.01.02 sem contrapartida; aguardando validação do N2.</div>
+    </main>
+  </template>
+  <section class="tela claro" data-logo="logo_horizontal_branco_verde.png"></section>
+  <section class="tela escuro" data-logo="logo_horizontal_branco_verde.png"></section>
+</div>
+<script>
+  const modelo = document.getElementById('modelo');
+  document.querySelectorAll('.tela').forEach(t => {
+    t.appendChild(modelo.content.cloneNode(true));
+    t.querySelector('img').src = t.dataset.logo;
+  });
+</script>
+</body>
+</html>

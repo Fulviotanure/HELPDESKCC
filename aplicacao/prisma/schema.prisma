@@ -1,0 +1,12 @@
+// Esquema do banco – Sistema de Chamados do Conciliador Contábil.
+// Nomes de modelos e campos em português (D-013). Tabelas em snake_case via @@map.
+// Depois de alterar: npm run banco:migrar -- --name <descricao>
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
