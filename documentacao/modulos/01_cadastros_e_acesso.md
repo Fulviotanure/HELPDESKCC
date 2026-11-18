@@ -1,6 +1,6 @@
 # Módulo 01 – Cadastros e Acesso (Etapa 1)
 
-Situação: **aprovada em 18/11/2026, em construção** (andamento na seção 8). Requisitos de origem: documentação central, seções 3, 4 e
+Situação: **construída e revisada em 18/11/2026** (seção 8); duas decisões do usuário pendentes. Requisitos de origem: documentação central, seções 3, 4 e
 12. Decisões: D-012, D-013, D-023 a D-031.
 
 ## 1. Objetivo
@@ -296,7 +296,9 @@ Antes de integrar: revisão do **auditor** (autenticação, permissões, isolame
    perfil com permissões que não possui nem o próprio perfil. Perfil usado por pessoa, pedido de cargo ou regra
    não é excluído. Regra de associação só sugere perfil de cliente. Classificação em uso é desativada, não
    apagada. `historico_acesso.perfilAlvoId` sem chave estrangeira, para o histórico sobreviver à exclusão do perfil.
-8. Testes de segurança e integração, auditor, testador, documentação.
+8. ✅ Testes de segurança e integração, auditor, testador, documentação (18/11/2026). Achados corrigidos em
+   D-034; 38 testes unitários e 91 de integração. Ficam para decisão do usuário: domínio obrigatório para agente e
+   vínculo imediato do cliente só com domínio da empresa (ver `02_estado_atual.md`).
 
 ## 9. Pré-requisito do usuário: credenciais do Google
 

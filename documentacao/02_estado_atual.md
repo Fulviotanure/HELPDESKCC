@@ -4,31 +4,41 @@ Atualizado em 18/11/2026. Lido no **início** de toda sessão e reescrito no **f
 
 ## Onde estamos
 
-- **Etapa 0 – Fundação concluída** (18/11/2026):
-  - `aplicacao/`: Next.js 16.4.6 + TypeScript + Tailwind 4 com o tema da identidade visual (claro/escuro), Prisma
-    7.10.1 com migração inicial (`pg_trgm`, `unaccent`), `GET /api/saude` (200 com banco, 503 sem banco — testado),
-    módulo `chamados/numero.ts` (D-017) com 5 testes.
-  - `infraestrutura/local/`: PostgreSQL 16, Redis 7.4 e Mailpit em Docker, rodando.
-  - Verificado: `typecheck`, `lint`, `test` e `build` de produção sem erros.
-  - Git na raiz (branch `main`, sem remoto), primeiro commit feito em 18/11/2026. `.env`, `node_modules` e código
-    gerado ficam fora (conferido).
-- Decisões da etapa: D-020 (versões) e D-021 (login → Etapa 1, armazenamento S3 → Etapa 4).
-- Skills oficiais do Prisma `prisma-cli` e `prisma-client-api` em `.claude/skills/` (D-022).
-- Identidade visual (D-019) e numeração (D-017) definidas. Docker Desktop reinstalado (WSL 2).
+- **Etapa 0 – Fundação concluída** (18/11/2026).
+- **Etapa 1 – Cadastros e acesso: construída e revisada** (18/11/2026), passos 1 a 8 da especificação
+  `documentacao/modulos/01_cadastros_e_acesso.md`, um commit por passo:
+  - Esquema completo (organizações, pessoas, equipes, perfis, convite, histórico imutável, tabelas do Better Auth),
+    inicialização com o administrador inicial e semente fictícia (`npm run banco:semente`).
+  - Login com senha (convite) e Google (Better Auth, só núcleo); primeiro acesso de agente e cliente; fila de
+    aprovações; telas de organizações, pessoas, equipes, perfis (matriz), regras de associação e classificações.
+  - Revisão do **auditor** e do **testador**: achados corrigidos (D-034). Testes: 38 unitários e 91 de integração
+    passando; os 18 critérios de aceite têm teste automatizado.
+  - Decisões da etapa: D-023 a D-034.
+- Servidor local: `npm run dev` em `aplicacao/` → <http://localhost:3000>. Contas fictícias
+  `admin@`, `supervisor@`, `n2@`, `cs@`, `financeiro@`, `n1@conciliadorcontabil.exemplo` e clientes `@alfa.exemplo`
+  etc.; senha em `SENHA_DEMONSTRACAO` no `.env`. E-mails no Mailpit: <http://localhost:8025>.
 
 ## Próximo passo
 
-1. **Etapa 1 – Cadastros e acesso**: especificação escrita em `documentacao/modulos/01_cadastros_e_acesso.md`,
-   **aguardando aprovação do usuário**. Depois, construir na ordem da seção 8 da especificação.
-   Decisões da etapa: Better Auth só o núcleo (D-023), convite com senha (D-024), sem duplo fator (D-025),
-   perfis configuráveis com proteção contra elevação de privilégio (D-026), login Google com primeiro acesso e
-   aprovação (D-027), administrador inicial fulvio@conciliadorcontabil.com.br (D-028).
-2. Usuário: criar as credenciais OAuth do Google e colar em `aplicacao/.env` (especificação, seção 9).
+1. **Usuário decide** (perguntado em 18/11/2026, sem resposta ainda):
+   - Agente cadastrado/convidado com e-mail de fora do domínio: exigir @conciliadorcontabil.com.br para tipo AGENTE
+     (recomendado) ou exigir `pessoas.aprovar_agente` para criar agente. Hoje um N2 pode cadastrar um Gmail como
+     agente e convidá-lo com senha (pelo Google ele já é barrado: D-034).
+   - Cliente com CNPJ existente no primeiro acesso: entrar na hora só se o domínio do e-mail for da empresa
+     (recomendado) e, nos outros casos, aguardar aprovação. Hoje entra na hora como cliente comum (D-027).
+2. **Usuário:** criar as credenciais OAuth do Google e colar em `aplicacao/.env` (especificação, seção 9); depois
+   testar o login Google de ponta a ponta (ainda não testado com o Google real).
+3. Depois disso: Etapa 2 – Chamados e painel do atendente (escrever a especificação antes).
 
 ## Pendências conhecidas
 
+- Implantação (Etapa 6): configurar `advanced.ipAddress` (proxy confiável) no limite de tentativas e considerar
+  limite por e-mail; tirar UPDATE/DELETE/TRUNCATE do usuário da aplicação em `historico_acesso`; plano de reversão
+  das migrações.
+- Sem tela para restaurar organização excluída (aprovar cliente com CNPJ de empresa excluída só dá mensagem).
+- Inicialização recria o administrador inicial se o e-mail dele for trocado e `banco:inicializar` rodar de novo.
+- Busca monta lista de ids sem limite (rever com volume real); equipes adicionam membro sem conferir D-033.
+- Sem teste ponta a ponta das páginas; `SENHA_REDEFINIDA` sem teste automático.
+- Superior e fuso horário da pessoa sem tela.
 - Logo em SVG e símbolo isolado (favicon ainda é o padrão do Next) — pedir ao marketing.
-- `npm audit`: 0 vulnerabilidades nas dependências de produção; avisos restantes só em ferramentas de
-  desenvolvimento (ESLint 9 marcado como obsoleto pelo próprio npm).
 - Q-03 (e-mail) e demais questões da seção 17 ainda abertas.
-- Terminal do VS Code precisa ser reiniciado para enxergar o comando `docker` (instalação por usuário).

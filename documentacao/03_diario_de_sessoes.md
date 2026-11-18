@@ -3,6 +3,7 @@
 Uma linha por sessão, a mais recente no topo. Preenchido por `automacao/sessao.ps1 fim -Resumo "..."`.
 
 <!-- NOVAS SESSÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
+- **18/11/2026** – Construir a Etapa 1 (cadastros e acesso) conforme especificação aprovada: Etapa 1 construída (passos 1-8): esquema, permissões, Better Auth + Google, primeiro acesso e aprovações, convite, organizações, pessoas, perfis, equipes, regras e classificações; revisão do auditor e do testador corrigida (D-034); 38 testes unitários e 91 de integração. Pendentes: duas decisões do usuário e credenciais do Google. (142 arquivos alterados)
 - **18/11/2026** – Etapa 1: login Google, primeiro acesso de agente e cliente, admin inicial: Especificação 01 revista: login Google, primeiro acesso (agente escolhe cargo e aguarda admin; cliente informa empresa e CNPJ), fila de aprovações, admin inicial (D-027, D-028) (4 arquivos alterados)
 - **18/11/2026** – Etapa 1: especificação de cadastros e acesso: Especificação da Etapa 1 (cadastros e acesso) escrita para aprovação; decisões D-024 convite, D-025 sem 2FA, D-026 perfis configuráveis (4 arquivos alterados)
 - **18/11/2026** – Comparar bibliotecas de autenticação para a Etapa 1: Autenticação escolhida: Better Auth, núcleo + TOTP (D-023); sessao.ps1 passa a rodar npm audit de produção (3 arquivos alterados)
