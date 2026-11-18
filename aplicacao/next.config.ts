@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // forbidden() → src/app/forbidden.tsx (403) nas páginas e ações sem permissão.
+  experimental: { authInterrupts: true },
   turbopack: {
     rules: {
       "*.css": {

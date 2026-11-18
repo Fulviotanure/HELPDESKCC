@@ -220,7 +220,7 @@ Mecanismo técnico (criar a credencial com o hash do Better Auth) será fixado e
 
 | Rota | Quem | Conteúdo |
 | --- | --- | --- |
-| `/entrar`, `/esqueci-senha`, `/redefinir-senha/<token>`, `/convite/<token>` | Público | Cartão central com logo (padrão da página inicial atual) |
+| `/entrar`, `/esqueci-senha`, `/redefinir-senha?token=`, `/convite/<token>` | Público | Cartão central com logo (padrão da página inicial atual) |
 | `/primeiro-acesso` | Pessoa em `PRIMEIRO_ACESSO` | Agente: seleção do cargo. Cliente: nome da empresa e CNPJ |
 | `/acesso-em-analise`, `/acesso-nao-aprovado` | Pessoa aguardando ou recusada | Mensagem e botão "Sair" |
 | `/atendimento/pessoas/aprovacoes` | `pessoas.aprovar_cliente` ou `pessoas.aprovar_agente` | Fila: agentes aguardando, clientes com CNPJ novo e novos contatos vinculados (para conferência); aprovar, trocar perfil, recusar com motivo, criar a empresa a partir do CNPJ informado |
@@ -275,7 +275,10 @@ Antes de integrar: revisão do **auditor** (autenticação, permissões, isolame
 1. ✅ Esquema Prisma + migração + semente + inicialização (18/11/2026).
 2. ✅ Catálogo de permissões, perfis de fábrica e regras das proteções, com testes (18/11/2026). A função
    `exigirPermissao` depende da sessão e entra no passo 3.
-3. Better Auth (configuração, rotas, `proxy.ts`), login Google, telas de entrar/sair/esqueci a senha.
+3. ✅ Better Auth (configuração, rotas, `proxy.ts`), login Google, telas de entrar/sair/esqueci a senha,
+   `exigirArea`/`exigirPermissao` em `src/modulos/acesso/sessao.ts` (18/11/2026). Login, "esqueci a senha" e Google
+   passam pelas rotas HTTP do Better Auth (o limite de tentativas só vale nelas). Google testado só nas regras
+   (critério 13); o fluxo completo depende das credenciais (seção 9).
 4. Primeiro acesso, telas de espera e fila de aprovações; inicialização com o administrador inicial.
 5. Convite (envio pelo Mailpit, tela de criar senha).
 6. Estrutura da área de atendimento + organizações + pessoas (lista, busca, formulário).
