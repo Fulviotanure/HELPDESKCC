@@ -30,6 +30,12 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-032 – Login: detalhes de implementação do Better Auth
+- **Data:** 18/11/2026 · **Situação:** Vigente
+- **Decisão:** Login com senha, 'esqueci a senha' e Google chamados pelo cliente do Better Auth no navegador (rotas HTTP), não por server actions, porque o limite de tentativas só vale nas rotas HTTP. Pessoa SEM_ACESSO ou CONVIDADA que entra pelo Google (e-mail verificado pelo Google) vira ATIVA e mantém perfil e vínculos; por senha não entra. Link de redefinição de senha só é enviado a quem está ATIVA e já tem senha. Vínculo implícito do Google sem exigir e-mail local verificado (requireLocalEmailVerified=false), seguro porque não há cadastro público. 403 via forbidden() (experimental.authInterrupts do Next 16). E-mail por nodemailer 10.3.1 (SMTP; Mailpit local).
+- **Motivo:** Cumprir os critérios 3, 4 e 17 com as regras no servidor (D-012) e sem abrir caminho de autocadastro.
+- **Impacto:** src/lib/autenticacao.ts, src/modulos/acesso/, telas públicas, next.config.ts.
+
 ### D-031 – tsx para scripts e testes de integração em banco separado
 - **Data:** 18/11/2026 · **Situação:** Vigente
 - **Decisão:** Dependência de desenvolvimento tsx 4.23.15 roda inicialização e semente (com --conditions=react-server para o server-only). npm test roda só unitários; npm run test:integracao roda *.integracao.test.ts no banco chamados_teste, criado e migrado automaticamente. Testes de integração usam dados com sufixo aleatório em vez de apagar tabelas.

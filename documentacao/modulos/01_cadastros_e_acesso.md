@@ -279,7 +279,10 @@ Antes de integrar: revisão do **auditor** (autenticação, permissões, isolame
    `exigirArea`/`exigirPermissao` em `src/modulos/acesso/sessao.ts` (18/11/2026). Login, "esqueci a senha" e Google
    passam pelas rotas HTTP do Better Auth (o limite de tentativas só vale nelas). Google testado só nas regras
    (critério 13); o fluxo completo depende das credenciais (seção 9).
-4. Primeiro acesso, telas de espera e fila de aprovações; inicialização com o administrador inicial.
+4. ✅ Primeiro acesso, telas de espera e fila de aprovações; inicialização com o administrador inicial
+   (18/11/2026). "Novo contato" = cliente ATIVO com `cnpjInformado` e sem `aprovadoEm`; "Conferido" preenche
+   `aprovadoPorId`/`aprovadoEm`. Aprovar cliente com CNPJ novo cria a empresa (situação EM_IMPLANTACAO) se o
+   aprovador tiver `organizacoes.cadastrar`. Páginas com streaming mostram o 403 no conteúdo (status HTTP 200).
 5. Convite (envio pelo Mailpit, tela de criar senha).
 6. Estrutura da área de atendimento + organizações + pessoas (lista, busca, formulário).
 7. Equipes, perfis (matriz), regras de associação, classificações.
