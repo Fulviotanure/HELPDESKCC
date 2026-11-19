@@ -86,6 +86,12 @@ describe("campos adicionais", () => {
     await banco.chamadoValorCampo.create({ data: { chamadoId: chamado.id, campoId: id, valor: "A" } });
     await expect(atualizarCampo(adm, id, { nome: n, tipo: "TEXTO", opcoes: [], visivelCliente: true })).rejects.toThrow(/tipo não muda/);
     await expect(atualizarCampo(adm, id, { nome: `${n} novo`, tipo: "LISTA", opcoes: ["A", "B", "C"], visivelCliente: true })).resolves.toBeUndefined();
+
+    // Auditoria M3: campo interno já preenchido não passa a ser visível ao cliente.
+    const nomeInterno = nome("DB interno");
+    const interno = await criarCampo(adm, { nome: nomeInterno, tipo: "TEXTO", opcoes: [], visivelCliente: false });
+    await banco.chamadoValorCampo.create({ data: { chamadoId: chamado.id, campoId: interno, valor: "base-123" } });
+    await expect(atualizarCampo(adm, interno, { nome: nomeInterno, tipo: "TEXTO", opcoes: [], visivelCliente: true })).rejects.toThrow(/não pode passar a ser visível/);
   });
 
   it("ligar de novo atualiza o obrigatório", async () => {

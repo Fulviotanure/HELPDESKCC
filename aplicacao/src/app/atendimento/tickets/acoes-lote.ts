@@ -18,6 +18,9 @@ export interface PedidoLote {
 /** Ação em lote da lista de tickets (critério 11). A forma do pedido é conferida aqui; as regras, no serviço. */
 export async function acaoLote(ids: string[], pedido: PedidoLote): Promise<ResultadoLote | { erro: string }> {
   const autor = await exigirPermissao("chamados.editar");
+  // Argumentos de server action vêm do navegador: confere a forma antes de usar (auditoria B3).
+  if (!pedido || typeof pedido !== "object" || typeof pedido.tipo !== "string") return { erro: "Ação inválida." };
+  if (pedido.motivo !== undefined && typeof pedido.motivo !== "string") return { erro: "Motivo inválido." };
   let operacao: OperacaoLote;
   if (pedido.tipo === "assumir") operacao = { tipo: "assumir" };
   else if (pedido.tipo === "encaminhar") {

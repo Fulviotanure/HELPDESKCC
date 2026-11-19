@@ -127,11 +127,11 @@ export function ordenacao(coluna: ChaveColuna, desc: boolean): Prisma.ChamadoOrd
 const LIMITE_BUSCA = 2000;
 
 /** Busca por número (#123 ou 123), ou palavra no assunto, solicitante ou organização, sem diferenciar acento. */
-export async function whereDaBusca(busca: string | undefined): Promise<Prisma.ChamadoWhereInput> {
+export async function whereDaBusca(busca: string | undefined): Promise<{ where: Prisma.ChamadoWhereInput; cortada: boolean }> {
   const termo = busca?.trim().slice(0, 100);
-  if (!termo) return {};
+  if (!termo) return { where: {}, cortada: false };
   const numero = /^#?(\d{1,9})$/.exec(termo);
-  if (numero) return { numero: Number(numero[1]) };
+  if (numero) return { where: { numero: Number(numero[1]) }, cortada: false };
   const padrao = `%${escaparLike(termo)}%`;
   const linhas = await banco.$queryRaw<{ id: string }[]>`
     SELECT c.id FROM chamado c
@@ -142,7 +142,8 @@ export async function whereDaBusca(busca: string | undefined): Promise<Prisma.Ch
        OR sem_acento(o."nomeFantasia") LIKE sem_acento(${padrao})
     ORDER BY c."atualizadoEm" DESC
     LIMIT ${LIMITE_BUSCA}`;
-  return { id: { in: linhas.map((l) => l.id) } };
+  // Busca ampla demais: avisa na tela que só os mais recentes entraram (auditoria B8).
+  return { where: { id: { in: linhas.map((l) => l.id) } }, cortada: linhas.length >= LIMITE_BUSCA };
 }
 
 /** Campos lidos para a lista (todas as colunas do catálogo). */
@@ -195,7 +196,8 @@ export async function listarChamadosDaVisao(autor: AutorComPerfil, visaoId: stri
   const visao = await carregarVisao(visaoId);
   if (!visao) return null;
   const ctx = await contextoDe(autor);
-  const where: Prisma.ChamadoWhereInput = { AND: [await montarWhere(visao.filtro, ctx), await whereDaBusca(opcoes.busca)] };
+  const busca = await whereDaBusca(opcoes.busca);
+  const where: Prisma.ChamadoWhereInput = { AND: [await montarWhere(visao.filtro, ctx), busca.where] };
   const pedida = opcoes.ordenarPor ? validarOrdenacao(opcoes.ordenarPor) : null;
   const coluna = pedida && "ok" in pedida ? pedida.ok : (visao.ordenarPor as ChaveColuna);
   const desc = pedida && "ok" in pedida ? Boolean(opcoes.desc) : visao.ordemDescendente;
@@ -204,7 +206,7 @@ export async function listarChamadosDaVisao(autor: AutorComPerfil, visaoId: stri
     banco.chamado.count({ where }),
     banco.chamado.findMany({ where, orderBy: ordenacao(coluna, desc), select: SELECAO_LISTA, skip: (pagina - 1) * ITENS_POR_PAGINA, take: ITENS_POR_PAGINA }),
   ]);
-  return { visao, itens, total, pagina, coluna, desc, contexto: ctx };
+  return { visao, itens, total, pagina, coluna, desc, contexto: ctx, buscaCortada: busca.cortada };
 }
 
 /** Quantos tickets cada visão ativa traz para esta pessoa (contadores do menu). */

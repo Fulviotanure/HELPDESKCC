@@ -76,8 +76,12 @@ export async function concluirPrimeiroAcessoCliente(
 
   const empresa = await banco.organizacao.findFirst({
     where: { tipo: "EMPRESA", cnpjCpf: cnpj, excluidoEm: null },
-    select: { id: true, nomeFantasia: true },
+    select: { id: true, nomeFantasia: true, empresaDosAgentes: true },
   });
+  // A empresa dos agentes (o próprio Conciliador) não recebe clientes pelo primeiro acesso (auditoria da Etapa 2, M4).
+  if (empresa?.empresaDosAgentes) {
+    throw new ErroValidacao("Este CNPJ é do próprio Conciliador Contábil. Se você é da equipe, entre com o e-mail @conciliadorcontabil.com.br.");
+  }
 
   if (!empresa) {
     // CNPJ novo: aguarda um agente cadastrar a empresa.

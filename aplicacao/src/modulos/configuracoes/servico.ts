@@ -43,7 +43,8 @@ type Transacao = Parameters<Parameters<typeof banco.$transaction>[0]>[0];
  */
 async function incluirNosPerfisQueVeemTodas(tx: Transacao, equipeId: string) {
   const outras = await tx.equipe.findMany({ where: { ativa: true, id: { not: equipeId } }, select: { id: true } });
-  if (!outras.length) return;
+  // Com menos de 2 outras filas não dá para saber quem "vê todas" (auditoria B9).
+  if (outras.length < 2) return;
   const perfis = await tx.perfilAcesso.findMany({ where: { tipo: "AGENTE", sistema: false }, select: { id: true, filas: { select: { equipeId: true } } } });
   const todos = perfis.filter((p) => outras.every((o) => p.filas.some((f) => f.equipeId === o.id)));
   await tx.perfilFila.createMany({ data: todos.map((p) => ({ perfilAcessoId: p.id, equipeId })), skipDuplicates: true });

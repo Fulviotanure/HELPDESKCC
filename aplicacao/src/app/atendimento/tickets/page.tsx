@@ -96,7 +96,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/t
     pagina: lerPagina(sp.pagina),
   });
   if (!resultado) notFound();
-  const { visao, itens, total, pagina, coluna, desc } = resultado;
+  const { visao, itens, total, pagina, coluna, desc, buscaCortada } = resultado;
   const colunas = visao.colunas.filter((c): c is ChaveColuna => c in COLUNAS);
   const usaFila = visao.filtro.condicoes.some((c) => c.campo === "equipe" && c.valores.includes(FILA_ATUAL));
   const [fila, destinos] = await Promise.all([
@@ -151,6 +151,9 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/t
           Buscar
         </button>
       </form>
+      {buscaCortada && (
+        <p role="status" className="mb-3 text-sm text-aviso">A busca encontrou muitos tickets; só os 2.000 mais recentes entraram. Use um termo mais específico.</p>
+      )}
       <TabelaTickets
         colunas={cabecalhos}
         linhas={itens.map((c) => ({ id: c.id, numero: c.numero, versao: c.versao, celulas: colunas.map((col) => <Fragment key={col}>{celula(col, c, agora)}</Fragment>) }))}

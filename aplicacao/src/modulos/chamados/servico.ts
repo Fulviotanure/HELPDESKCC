@@ -169,7 +169,11 @@ async function idsDeTags(tx: Transacao, nomes: string[]): Promise<string[]> {
   return ids;
 }
 
-async function validarObservadores(ids: readonly string[], solicitanteId: string, erros: ErrosCampos): Promise<string[]> {
+/**
+ * Observadores: agentes livremente; cliente só se vinculado à empresa do chamado (auditoria da Etapa 2, M1 —
+ * no portal o observador lê a conversa).
+ */
+async function validarObservadores(ids: readonly string[], solicitanteId: string, organizacaoId: string | null, erros: ErrosCampos): Promise<string[]> {
   const unicos = [...new Set(ids)].filter((id) => id !== solicitanteId);
   if (unicos.length > LIMITES.observadoresPorChamado) {
     erros.observadorIds = `No máximo ${LIMITES.observadoresPorChamado} observadores.`;
@@ -179,8 +183,14 @@ async function validarObservadores(ids: readonly string[], solicitanteId: string
     erros.observadorIds = "Observador inválido.";
     return [];
   }
-  const existentes = await banco.pessoa.count({ where: { id: { in: unicos }, excluidoEm: null, tipo: { not: null } } });
-  if (existentes !== unicos.length) erros.observadorIds = "Observador inválido.";
+  const validos = await banco.pessoa.count({
+    where: {
+      id: { in: unicos },
+      excluidoEm: null,
+      OR: [{ tipo: "AGENTE" }, ...(organizacaoId ? [{ tipo: "CLIENTE" as const, vinculos: { some: { organizacaoId } } }] : [])],
+    },
+  });
+  if (validos !== unicos.length) erros.observadorIds = "Observador precisa ser agente ou cliente da empresa do ticket.";
   return unicos;
 }
 
@@ -229,6 +239,8 @@ export async function abrirChamado(autor: AutorDaAcao, dados: DadosAbertura): Pr
     : null;
   if (!solicitante || !solicitante.tipo) {
     erros.solicitanteId = "Escolha o solicitante.";
+  } else if (["BLOQUEADA", "RECUSADA", "AGUARDANDO_APROVACAO", "PRIMEIRO_ACESSO"].includes(solicitante.situacaoAcesso)) {
+    erros.solicitanteId = "Este solicitante está bloqueado ou com o acesso pendente.";
   } else if (solicitante.tipo === "AGENTE" && !interno) {
     erros.solicitanteId = "Agente só é solicitante de chamado interno.";
   } else {
@@ -252,7 +264,7 @@ export async function abrirChamado(autor: AutorDaAcao, dados: DadosAbertura): Pr
   if (!servico) erros.servicoId = "Escolha um serviço do catálogo.";
   else valores = validarCampos(await camposDoServico(banco, servico), dados.campos ?? {}, erros);
 
-  const observadores = solicitante ? await validarObservadores(dados.observadorIds ?? [], solicitante.id, erros) : [];
+  const observadores = solicitante ? await validarObservadores(dados.observadorIds ?? [], solicitante.id, organizacaoId, erros) : [];
   if (Object.keys(erros).length || !solicitante || !servico || !assunto || !descricao || "erro" in tags) return { erros };
 
   const fila = await banco.equipe.findUnique({ where: { nome: FILA_DE_ENTRADA } });
@@ -350,6 +362,8 @@ export async function editarNotaInterna(autor: AutorDaAcao, interacaoId: string,
   if (!texto) throw new ErroValidacao(`Escreva a nota (até ${LIMITES.mensagemMax} caracteres).`);
   exigirUuid(interacaoId, "Nota não encontrada.");
   await banco.$transaction(async (tx) => {
+    // Trava a nota: duas edições ao mesmo tempo não perdem a versão intermediária (auditoria B1).
+    await tx.$queryRaw`SELECT id FROM interacao WHERE id = ${interacaoId}::uuid FOR UPDATE`;
     const nota = await tx.interacao.findUnique({ where: { id: interacaoId } });
     if (!nota || nota.tipo !== "NOTA_INTERNA") throw new ErroValidacao("Nota não encontrada.");
     if (nota.autorId !== autor.id && !autor.permissoes.has("comentarios.editar_de_outros")) {
@@ -544,7 +558,7 @@ export async function alterarDados(autor: AutorDaAcao, chamadoId: string, altera
       if ("erro" in r) erros.tags = r.erro;
       else tags = r.tags;
     }
-    const observadores = alteracao.observadorIds !== undefined ? await validarObservadores(alteracao.observadorIds, c.solicitanteId, erros) : null;
+    const observadores = alteracao.observadorIds !== undefined ? await validarObservadores(alteracao.observadorIds, c.solicitanteId, c.organizacaoId, erros) : null;
 
     // Campos adicionais: valores atuais + alterados, conferidos contra o serviço final.
     let valores: { campoId: string; valor: string }[] | null = null;

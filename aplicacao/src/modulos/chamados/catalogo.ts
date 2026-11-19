@@ -173,6 +173,10 @@ export async function atualizarCampo(autor: AutorDaAcao, id: string, dados: Dado
   if (!atual) throw new ErroValidacao("Campo não encontrado.");
   const v = validarCampo(dados);
   if (v.tipo !== atual.tipo && atual._count.valores > 0) throw new ErroValidacao("O tipo não muda depois que o campo já foi preenchido em tickets.");
+  // Interno com valores gravados não vira visível: exporia de uma vez o histórico aos clientes (auditoria M3).
+  if (v.visivelCliente && !atual.visivelCliente && atual._count.valores > 0) {
+    throw new ErroValidacao("Campo interno já preenchido em tickets não pode passar a ser visível ao cliente. Crie um campo novo.");
+  }
   try {
     await banco.campoAdicional.update({ where: { id }, data: v });
   } catch (erro) {

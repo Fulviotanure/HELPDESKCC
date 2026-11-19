@@ -13,7 +13,7 @@ import {
   definirEmpresaDosAgentes,
   salvarOrganizacao,
 } from "@/modulos/organizacoes/servico";
-import { consultarCnpj } from "@/modulos/organizacoes/consulta-cnpj";
+import { consultarCnpj, dentroDoLimite } from "@/modulos/organizacoes/consulta-cnpj";
 
 export async function acaoSalvarOrganizacao(id: string | null, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
   const autor = await exigirPermissao("organizacoes.cadastrar");
@@ -54,7 +54,8 @@ export async function acaoExcluirDepartamento(departamentoId: string): Promise<v
 
 /** Consulta na Receita (BrasilAPI) para preencher o cadastro da empresa (D-042). Só quem cadastra empresas. */
 export async function acaoConsultarCnpj(cnpj: string) {
-  await exigirPermissao("organizacoes.cadastrar");
+  const pessoa = await exigirPermissao("organizacoes.cadastrar");
+  if (!dentroDoLimite(pessoa.id)) return { erro: "Muitas consultas seguidas. Espere um minuto." };
   const r = await consultarCnpj(String(cnpj ?? "").slice(0, 20));
   return "erro" in r ? { erro: r.erro } : { dados: { ...r.dados } as Record<string, string | null> };
 }

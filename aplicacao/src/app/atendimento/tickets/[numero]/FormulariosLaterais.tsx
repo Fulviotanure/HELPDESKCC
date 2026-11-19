@@ -96,7 +96,7 @@ export function FormDados({
         erro={e.urgencia}
       />
       <Campo rotulo="Assunto *" id="assunto" defaultValue={v("assunto", atual.assunto)} minLength={10} maxLength={150} required erro={e.assunto} />
-      <Campo rotulo="Tags (separadas por vírgula)" id="tags" defaultValue={v("tags", atual.tags)} erro={e.tags} />
+      <Campo rotulo="Tags (o cliente vê; separadas por vírgula)" id="tags" defaultValue={v("tags", atual.tags)} erro={e.tags} />
       <label className="block text-sm font-medium">
         Justificativa (o cliente vê)
         <textarea name="justificativa" rows={2} maxLength={5000} defaultValue={v("justificativa", atual.justificativa)} className={`${caixa} mt-1`} />

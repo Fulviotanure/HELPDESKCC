@@ -33,6 +33,7 @@ function validarIds(ids: unknown): string[] {
 }
 
 export async function executarEmLote(autor: AutorDaAcao, idsBrutos: unknown, operacao: OperacaoLote): Promise<ResultadoLote> {
+  garantirPermissao(autor, "chamados.ver_todos"); // auditoria B12
   garantirPermissao(autor, "chamados.editar");
   const ids = validarIds(idsBrutos);
   const numeros = new Map((await banco.chamado.findMany({ where: { id: { in: ids } }, select: { id: true, numero: true } })).map((c) => [c.id, c.numero]));
@@ -44,8 +45,13 @@ export async function executarEmLote(autor: AutorDaAcao, idsBrutos: unknown, ope
       else await alterarStatus(autor, id, operacao.status, { motivo: operacao.motivo });
       resultado.alterados++;
     } catch (erro) {
-      if (!(erro instanceof ErroValidacao) && !(erro instanceof ErroPermissao)) throw erro;
-      resultado.falhas.push({ numero: numeros.get(id) ?? null, motivo: erro.message });
+      // Erro inesperado num ticket não derruba o lote nem esconde o que já foi alterado (auditoria B2).
+      if (erro instanceof ErroValidacao || erro instanceof ErroPermissao) {
+        resultado.falhas.push({ numero: numeros.get(id) ?? null, motivo: erro.message });
+      } else {
+        console.error("Erro inesperado no lote", id, erro);
+        resultado.falhas.push({ numero: numeros.get(id) ?? null, motivo: "Erro interno; tente de novo." });
+      }
     }
   }
   return resultado;
@@ -62,6 +68,7 @@ const CABECALHO = ["Número", "Assunto", "Status", "Urgência", "Origem", "Solic
 
 /** CSV dos chamados escolhidos (só campos que o agente já vê na lista; nada de notas). Separador ";" (Excel pt-BR). */
 export async function exportarCsv(autor: AutorDaAcao, idsBrutos: unknown): Promise<string> {
+  garantirPermissao(autor, "chamados.ver_todos"); // auditoria B12
   garantirPermissao(autor, "chamados.exportar");
   const ids = validarIds(idsBrutos);
   const chamados = await banco.chamado.findMany({

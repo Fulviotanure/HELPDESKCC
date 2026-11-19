@@ -257,15 +257,60 @@ describe("vazamento para o cliente (critério 6)", () => {
     const { id } = await abrir({ campos: { [campoObrigatorioId]: "B", [campoInternoId]: "BASE_SECRETA" } });
     await registrarNotaInterna(n1, id, "NOTA_SECRETA cliente difícil");
     await responder(n1, id, "Resposta pública ao cliente");
-    const linha = await linhaDoTempoDoCliente(id);
+    const linha = await linhaDoTempoDoCliente(clienteId, id);
     const tudo = JSON.stringify(linha);
     expect(tudo).not.toContain("NOTA_SECRETA");
     expect(tudo).toContain("Resposta pública ao cliente");
-    const dados = await chamadoParaCliente(id);
+    const dados = await chamadoParaCliente(clienteId, id);
     expect(JSON.stringify(dados)).not.toContain("BASE_SECRETA");
     expect(dados?.campos).toEqual([expect.objectContaining({ valor: "B" })]);
     const interno = await abrir({ interno: true });
-    expect(await chamadoParaCliente(interno.id)).toBeNull();
-    expect(await linhaDoTempoDoCliente(interno.id)).toBeNull();
+    expect(await chamadoParaCliente(clienteId, interno.id)).toBeNull();
+    expect(await linhaDoTempoDoCliente(clienteId, interno.id)).toBeNull();
+  });
+
+  it("motivo de cancelamento e autor do evento não saem; só o rótulo do portal", async () => {
+    const { id } = await abrir();
+    await alterarStatus(n1, id, "CANCELADO", { motivo: "MOTIVO_INTERNO_SECRETO" });
+    const linha = await linhaDoTempoDoCliente(clienteId, id);
+    expect(JSON.stringify(linha)).not.toContain("MOTIVO_INTERNO_SECRETO");
+    expect(linha).toContainEqual(expect.objectContaining({ tipo: "status", rotulo: "Cancelado" }));
+    expect(linha?.find((i) => i.tipo === "status")).not.toHaveProperty("autor");
+  });
+});
+
+describe("posse na leitura do cliente (auditoria M2)", () => {
+  it("outro cliente da mesma empresa não vê; observador e gestor com escopo da empresa veem; id inválido = null", async () => {
+    const { id } = await abrir();
+    expect(await chamadoParaCliente(outroClienteId, id)).toBeNull();
+    expect(await chamadoParaCliente(outroClienteId, "nao-e-uuid")).toBeNull();
+
+    await alterarDados(n1, id, { observadorIds: [outroClienteId] });
+    expect(await chamadoParaCliente(outroClienteId, id)).not.toBeNull();
+
+    const gestor = await banco.pessoa.create({
+      data: {
+        nome: "Gestor",
+        email: `g-${randomUUID()}@cliente.exemplo`,
+        tipo: "CLIENTE",
+        perfilAcessoId: perfis.get("Clientes Gestores")!,
+        situacaoAcesso: "ATIVA",
+        vinculos: { create: { organizacaoId: orgId, gestor: true } },
+      },
+    });
+    expect(await chamadoParaCliente(gestor.id, id)).not.toBeNull();
+  });
+});
+
+describe("observadores (auditoria M1)", () => {
+  it("cliente de outra empresa não vira observador; agente pode", async () => {
+    const { id } = await abrir();
+    const outraOrg = await banco.organizacao.create({
+      data: { tipo: "EMPRESA", nomeFantasia: "Outra", razaoSocial: "Outra Ltda", cnpjCpf: completarCnpj(String(Math.floor(Math.random() * 1e8)).padStart(8, "0") + "0003") },
+    });
+    const deFora = await cliente([outraOrg.id]);
+    const r = await alterarDados(n1, id, { observadorIds: [deFora.id] });
+    expect("erros" in r && r.erros.observadorIds).toBeTruthy();
+    expect("versao" in (await alterarDados(n1, id, { observadorIds: [n2.id] }))).toBe(true);
   });
 });

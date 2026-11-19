@@ -1,13 +1,16 @@
 import "server-only";
+import type { StatusChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
 import { ROTULO_STATUS_PORTAL } from "./regras";
-import type { StatusChamado } from "@/generated/prisma/enums";
 
 /**
  * Única porta de leitura de um chamado para o cliente (critério 6). Lista fechada de campos (`select`), nunca
  * espalha o registro: nota interna, eventos internos, campos internos e chamados internos não saem daqui.
- * Quem pode ver qual chamado (solicitante, observador, gestor) é conferido pelo portal na Etapa 3.
+ * A posse é conferida aqui dentro (auditoria da Etapa 2, M2): solicitante, observador, ou gestor (perfil com escopo
+ * ORGANIZACAO e vínculo de gestor) da empresa do chamado. "Não existe" e "não é seu" têm a mesma resposta (null).
  */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface ChamadoParaCliente {
   numero: number;
@@ -27,11 +30,33 @@ export type ItemLinhaDoTempoCliente =
   | { tipo: "mensagem"; id: string; texto: string; autor: string; daEquipe: boolean; criadoEm: Date }
   | { tipo: "status"; id: string; rotulo: string; criadoEm: Date };
 
-export async function chamadoParaCliente(chamadoId: string): Promise<ChamadoParaCliente | null> {
+/** O cliente pode ver este chamado? (público, e ele é solicitante, observador ou gestor da empresa). */
+export async function clientePodeVer(clienteId: string, chamadoId: string): Promise<boolean> {
+  if (!UUID.test(clienteId) || !UUID.test(chamadoId)) return false;
+  const [cliente, chamado] = await Promise.all([
+    banco.pessoa.findFirst({
+      where: { id: clienteId, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
+      select: { perfilAcesso: { select: { escopoChamadosCliente: true } }, vinculos: { where: { gestor: true }, select: { organizacaoId: true } } },
+    }),
+    banco.chamado.findUnique({
+      where: { id: chamadoId },
+      select: { interno: true, solicitanteId: true, organizacaoId: true, observadores: { where: { pessoaId: clienteId }, select: { pessoaId: true } } },
+    }),
+  ]);
+  if (!cliente || !chamado || chamado.interno) return false;
+  if (chamado.solicitanteId === clienteId || chamado.observadores.length > 0) return true;
+  return (
+    cliente.perfilAcesso?.escopoChamadosCliente === "ORGANIZACAO" &&
+    chamado.organizacaoId !== null &&
+    cliente.vinculos.some((v) => v.organizacaoId === chamado.organizacaoId)
+  );
+}
+
+export async function chamadoParaCliente(clienteId: string, chamadoId: string): Promise<ChamadoParaCliente | null> {
+  if (!(await clientePodeVer(clienteId, chamadoId))) return null;
   const c = await banco.chamado.findUnique({
     where: { id: chamadoId },
     select: {
-      interno: true,
       numero: true,
       assunto: true,
       descricao: true,
@@ -45,7 +70,7 @@ export async function chamadoParaCliente(chamadoId: string): Promise<ChamadoPara
       valores: { where: { campo: { visivelCliente: true } }, select: { valor: true, campo: { select: { nome: true } } } },
     },
   });
-  if (!c || c.interno) return null;
+  if (!c) return null;
   return {
     numero: c.numero,
     assunto: c.assunto,
@@ -62,9 +87,8 @@ export async function chamadoParaCliente(chamadoId: string): Promise<ChamadoPara
 }
 
 /** Só mensagens públicas e mudanças de status (com o rótulo do portal, sem motivo nem autor do evento). */
-export async function linhaDoTempoDoCliente(chamadoId: string): Promise<ItemLinhaDoTempoCliente[] | null> {
-  const c = await banco.chamado.findUnique({ where: { id: chamadoId }, select: { interno: true } });
-  if (!c || c.interno) return null;
+export async function linhaDoTempoDoCliente(clienteId: string, chamadoId: string): Promise<ItemLinhaDoTempoCliente[] | null> {
+  if (!(await clientePodeVer(clienteId, chamadoId))) return null;
   const itens = await banco.interacao.findMany({
     where: { chamadoId, OR: [{ tipo: "MENSAGEM_PUBLICA" }, { tipo: "EVENTO", evento: "STATUS_ALTERADO" }] },
     orderBy: { criadoEm: "asc" },
