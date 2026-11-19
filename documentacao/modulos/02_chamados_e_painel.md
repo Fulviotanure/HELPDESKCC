@@ -312,8 +312,11 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
    (troca com o irmão), editar em linha, desativar/reativar; nome único entre irmãos; ciclo e 4º nível recusados
    (`src/modulos/chamados/arvore.ts`). Campos: tipo não muda depois de preenchido em ticket; lista com 1 a 50
    opções; ligar de novo ao mesmo serviço atualiza "obrigatório".
-5. Visões: validação do filtro, motor de consulta, visões de fábrica e tela de configuração (filtros, colunas,
-   arrastar para ordenar) (critérios 8–10).
+5. ✅ Visões: validação do filtro, motor de consulta, visões de fábrica e tela de configuração (filtros, colunas,
+   arrastar para ordenar) (critérios 8–10) (19/11/2026). Código em `src/modulos/chamados/visoes/`: `validacao.ts`
+   (lista fechada; até 20 condições e 200 valores), `consulta.ts` (filtro → `where` do Prisma; busca sem acento
+   limitada a 2.000 resultados; ordenação pedida inválida é ignorada), `servico.ts`. Visão de fábrica não é
+   excluída (só desativada) e tem "Restaurar padrão". Datas do filtro no fuso de Brasília.
 6. Lista de tickets: colunas configuradas, ordenação, busca, paginação, contadores no menu.
 7. Tela do ticket e abertura pelo agente.
 8. Ações em lote e exportação CSV (critérios 11–13).

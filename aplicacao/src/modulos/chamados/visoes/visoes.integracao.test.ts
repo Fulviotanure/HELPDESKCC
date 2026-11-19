@@ -1,0 +1,144 @@
+// Etapa 2, passo 5: configuração e consulta das visões (critérios 8, 9 e 10).
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { banco } from "@/lib/banco";
+import { ErroValidacao } from "@/lib/erros";
+import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
+import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
+import { ErroPermissao } from "@/modulos/permissoes/regras";
+import { abrirChamado, alterarStatus, encaminhar, responder } from "../servico";
+import { contarVisoes, listarChamadosDaVisao } from "./consulta";
+import { criarVisao, excluirVisao, restaurarPadrao } from "./servico";
+
+let adm: PessoaLogada;
+let n1: PessoaLogada;
+let agenteFila: PessoaLogada;
+let colega: PessoaLogada;
+let filaTeste = "";
+let clienteId = "";
+let servicoId = "";
+const visao = new Map<string, string>();
+
+async function pessoaAgente(perfilId: string, equipes: string[] = []) {
+  const p = await banco.pessoa.create({
+    data: {
+      nome: `Agente ${randomUUID().slice(0, 4)}`,
+      email: `ag-${randomUUID()}@conciliadorcontabil.com.br`,
+      tipo: "AGENTE",
+      perfilAcessoId: perfilId,
+      situacaoAcesso: "ATIVA",
+      equipes: { create: equipes.map((equipeId) => ({ equipeId })) },
+    },
+  });
+  return (await carregarPessoaLogada(p.id))!;
+}
+
+beforeAll(async () => {
+  await inicializarFabrica(banco, undefined);
+  const perfil = async (nome: string) => (await banco.perfilAcesso.findUniqueOrThrow({ where: { nome } })).id;
+  for (const v of await banco.visaoChamados.findMany({ where: { chaveFabrica: { not: null } } })) visao.set(v.chaveFabrica!, v.id);
+  adm = await pessoaAgente(await perfil("Administradores"));
+  n1 = await pessoaAgente(await perfil("Suporte – N1"), [(await banco.equipe.findUniqueOrThrow({ where: { nome: "Suporte – N1" } })).id]);
+
+  // Fila própria do teste, acompanhada só por um perfil próprio: os conjuntos esperados ficam isolados.
+  filaTeste = (await banco.equipe.create({ data: { nome: `Fila teste ${randomUUID().slice(0, 6)}` } })).id;
+  const perfilTeste = await banco.perfilAcesso.create({
+    data: {
+      nome: `Perfil visões ${randomUUID().slice(0, 6)}`,
+      tipo: "AGENTE",
+      permissoes: { create: ["chamados.ver_todos", "chamados.editar"].map((chave) => ({ chave })) },
+      filas: { create: { equipeId: filaTeste } },
+    },
+  });
+  agenteFila = await pessoaAgente(perfilTeste.id, [filaTeste]);
+  colega = await pessoaAgente(perfilTeste.id, [filaTeste]);
+
+  const org = await banco.organizacao.findFirstOrThrow({ where: { tipo: "EMPRESA", excluidoEm: null } });
+  clienteId = (
+    await banco.pessoa.create({
+      data: {
+        nome: "Cliente Visões",
+        email: `cv-${randomUUID()}@cliente.exemplo`,
+        tipo: "CLIENTE",
+        perfilAcessoId: await perfil("Clientes"),
+        situacaoAcesso: "ATIVA",
+        vinculos: { create: { organizacaoId: org.id } },
+      },
+    })
+  ).id;
+  servicoId = (await banco.servico.create({ data: { nome: `Serviço visões ${randomUUID().slice(0, 6)}` } })).id;
+});
+afterAll(() => banco.$disconnect());
+
+async function abrir(assunto = "Chamado da fila de teste") {
+  const r = await abrirChamado(n1, { solicitanteId: clienteId, servicoId, assunto, descricao: "x", origem: "TELEFONE" });
+  if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
+  return r;
+}
+
+const numeros = async (pessoa: PessoaLogada, chave: string, busca?: string) =>
+  ((await listarChamadosDaVisao(pessoa, visao.get(chave)!, { busca }))?.itens ?? []).map((c) => c.numero).sort((a, b) => a - b);
+
+describe("configuração das visões (critério 8)", () => {
+  it("só visoes.gerenciar cria; filtro inválido é recusado", async () => {
+    const dados = { nome: `Minha ${randomUUID().slice(0, 6)}`, filtros: { condicoes: [] }, colunas: ["numero"], ordenarPor: "numero", ordemDescendente: false };
+    await expect(criarVisao(n1, dados)).rejects.toThrow(ErroPermissao);
+    await expect(criarVisao(adm, { ...dados, filtros: { condicoes: [{ campo: "senha", valores: ["x"] }] } })).rejects.toThrow(ErroValidacao);
+    await expect(criarVisao(adm, { ...dados, colunas: ["numero", "inexistente"] })).rejects.toThrow(ErroValidacao);
+    const id = await criarVisao(adm, dados);
+    await expect(restaurarPadrao(adm, id)).rejects.toThrow(/de fábrica/);
+    await excluirVisao(adm, id);
+    await expect(excluirVisao(adm, visao.get("novos")!)).rejects.toThrow(/não é excluída/);
+  });
+});
+
+describe("visões de fábrica trazem exatamente o esperado (critério 9)", () => {
+  it("Novos por fila, Atribuídos/Aguardando/Concluídos do agente, Todos da fila", async () => {
+    const soFila = await abrir(); // → fila de teste, sem responsável
+    await encaminhar(n1, soFila.id, { equipeId: filaTeste });
+    const paraAgente = await abrir(); // → agente da fila: Novos + Atribuídos + Aguardando
+    await responder(n1, paraAgente.id, "Encaminhando.");
+    await encaminhar(n1, paraAgente.id, { equipeId: filaTeste, responsavelId: agenteFila.id });
+    const respondido = await abrir(); // agente já respondeu: sai de Novos e de Aguardando
+    await encaminhar(n1, respondido.id, { equipeId: filaTeste, responsavelId: agenteFila.id });
+    await responder(agenteFila, respondido.id, "Já vejo.");
+    const resolvido = await abrir();
+    await encaminhar(n1, resolvido.id, { equipeId: filaTeste, responsavelId: agenteFila.id });
+    await responder(agenteFila, resolvido.id, "Resolvido.", "RESOLVER");
+    const doColega = await abrir();
+    await encaminhar(n1, doColega.id, { equipeId: filaTeste, responsavelId: colega.id });
+    await responder(colega, doColega.id, "Comigo.");
+
+    expect(await numeros(agenteFila, "novos")).toEqual([soFila.numero, paraAgente.numero].sort((a, b) => a - b));
+    expect(await numeros(colega, "novos")).toEqual(await numeros(agenteFila, "novos")); // a fila vê os mesmos novos
+    expect(await numeros(agenteFila, "atribuidos")).toEqual([paraAgente.numero, respondido.numero]);
+    expect(await numeros(agenteFila, "aguardando-agente")).toEqual([paraAgente.numero]);
+    expect(await numeros(agenteFila, "concluidos")).toEqual([resolvido.numero]);
+    expect(await numeros(agenteFila, "todos")).toEqual([soFila.numero, paraAgente.numero, respondido.numero, resolvido.numero, doColega.numero]);
+    expect(await numeros(colega, "atribuidos")).toEqual([doColega.numero]);
+
+    // O N1 não acompanha a fila de teste: "Novos" e "Todos" dele não trazem estes chamados.
+    const doN1 = await numeros(n1, "todos");
+    expect(doN1).not.toContain(soFila.numero);
+
+    // Contadores do menu batem com a lista.
+    const contagens = await contarVisoes(agenteFila);
+    expect(contagens.get(visao.get("novos")!)).toBe(2);
+    expect(contagens.get(visao.get("todos")!)).toBe(5);
+  });
+
+  it("cancelado sai de Novos; busca por número e sem acento; ordenação pedida vale só na consulta", async () => {
+    const a = await abrir("Conciliação de saldo com ÁCENTO");
+    await encaminhar(n1, a.id, { equipeId: filaTeste });
+    await alterarStatus(n1, a.id, "CANCELADO", { motivo: "Duplicado do outro." });
+    expect(await numeros(agenteFila, "novos")).not.toContain(a.numero);
+    expect(await numeros(agenteFila, "todos", `#${a.numero}`)).toEqual([a.numero]);
+    expect(await numeros(agenteFila, "todos", "conciliacao de saldo com acento")).toEqual([a.numero]);
+
+    const crescente = await listarChamadosDaVisao(agenteFila, visao.get("todos")!, { ordenarPor: "numero", desc: false });
+    const lista = crescente!.itens.map((c) => c.numero);
+    expect(lista).toEqual([...lista].sort((x, y) => x - y));
+    const invalida = await listarChamadosDaVisao(agenteFila, visao.get("todos")!, { ordenarPor: "id; DROP TABLE chamado" });
+    expect(invalida!.coluna).toBe("atualizadoEm"); // ignora a pedida e usa a da visão
+  });
+});

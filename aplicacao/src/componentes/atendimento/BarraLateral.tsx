@@ -27,6 +27,7 @@ const CONFIGURACOES: ItemMenu[] = [
   { rotulo: "Classificações", href: "/atendimento/configuracoes/classificacoes", permissoes: ["catalogo.gerenciar"] },
   { rotulo: "Serviços", href: "/atendimento/configuracoes/servicos", permissoes: ["catalogo.gerenciar"] },
   { rotulo: "Campos adicionais", href: "/atendimento/configuracoes/campos", permissoes: ["catalogo.gerenciar"] },
+  { rotulo: "Visões de tickets", href: "/atendimento/configuracoes/visoes", permissoes: ["visoes.gerenciar"] },
 ];
 
 /**
