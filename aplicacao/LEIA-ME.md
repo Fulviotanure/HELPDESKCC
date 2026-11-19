@@ -46,17 +46,17 @@ O Prisma 7 não gera o cliente sozinho depois de `banco:migrar`: rode `npm run b
 | --- | --- |
 | `src/app/(publico)/` | Telas sem login: `/entrar`, `/esqueci-senha`, `/redefinir-senha`, `/convite/<token>` |
 | `src/app/primeiro-acesso/`, `acesso-em-analise/`, `acesso-nao-aprovado/` | Telas de quem entrou pelo Google e ainda não tem acesso liberado (D-027) |
-| `src/app/atendimento/` | Área dos agentes (barra lateral): organizações, pessoas, aprovações, configurações. Ações de servidor em `acoes.ts` de cada pasta |
+| `src/app/atendimento/` | Área dos agentes (barra lateral): Dashboard, `tickets/` (lista por visão, `[numero]`, `novo`, `exportar` CSV) e Configurações (empresas, agentes, clientes, aprovações, equipes, perfis, regras, classificações, serviços, campos, visões). Ações de servidor em `acoes*.ts` de cada pasta |
 | `src/app/portal/` | Área dos clientes (provisória até a Etapa 3) |
 | `src/app/api/` | `/api/saude` e `/api/auth/*` (Better Auth) |
 | `src/proxy.ts` | Triagem otimista: sem cookie de sessão, áreas logadas vão para `/entrar` |
 | `src/modulos/acesso/` | Sessão (`sessao.ts`: `exigirArea`, `exigirPermissao`), regras de entrada, Google, primeiro acesso, aprovações, convite, inicialização |
 | `src/modulos/permissoes/` | Catálogo de permissões, perfis de fábrica, regras das proteções, serviço de perfis |
-| `src/modulos/organizacoes/`, `pessoas/`, `configuracoes/` | Serviços de cadastro (toda função confere a permissão de novo) |
+| `src/modulos/organizacoes/`, `pessoas/`, `configuracoes/` | Serviços de cadastro (toda função confere a permissão de novo); consulta de CNPJ na BrasilAPI e empresa dos agentes (D-042) |
 | `src/modulos/documentos/` | CNPJ (numérico e alfanumérico, D-029) e CPF |
-| `src/modulos/chamados/` | `numero.ts` (D-017); o resto na Etapa 2 |
+| `src/modulos/chamados/` | `numero.ts` (D-017); Etapa 2: `regras.ts` (status, puro), `servico.ts` (abrir, responder, nota, encaminhar, status, dados — trava de linha + versão), `cliente.ts` (**única** leitura para o cliente), `leitura.ts` (tela do agente), `filas.ts` (D-038), `lote.ts` (lote e CSV), `catalogo.ts`/`arvore.ts` (serviços e campos), `visoes/` (filtro validado → consulta) |
 | `src/componentes/` | Componentes de interface (formulários, abas, paginação, barra lateral) |
-| `src/lib/` | `banco.ts` (cliente Prisma único), `autenticacao.ts` (Better Auth), `email.ts`, `validacao.ts`, `acao.ts`, `busca.ts` |
+| `src/lib/` | `banco.ts` (cliente Prisma único), `autenticacao.ts` (Better Auth), `email.ts`, `validacao.ts`, `acao.ts`, `busca.ts`, `datas.ts` (fuso de Brasília) |
 | `src/testes/` | Apoio aos testes (banco de teste, substituto do `server-only`) |
 | `src/generated/` | Cliente gerado pelo Prisma — não editar, não versionar |
 | `prisma/` | `schema.prisma`, `migrations/` (restrições e gatilhos escritos à mão no fim de cada SQL), `inicializar.ts`, `semente.ts` |

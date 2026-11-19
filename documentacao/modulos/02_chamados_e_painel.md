@@ -174,12 +174,9 @@ Dashboard
     Finalizados        40
     Todos                    ← todos os tickets da fila atual, de qualquer status
     + Novo ticket
-Organizações
-Pessoas
-Aprovações
-▸ Configurações              ← também abre/fecha
-    Equipes · Perfis de acesso · Regras de associação · Classificações · Serviços · Campos adicionais ·
-    Visões de tickets
+▸ Configurações              ← também abre/fecha (cadastros dentro dela: pedido de 19/11/2026)
+    Empresas · Agentes · Clientes · Aprovações · Equipes · Perfis de acesso · Regras de associação ·
+    Classificações · Serviços · Campos adicionais · Visões de tickets
 ─────────────
 Ana Administradora
 [ Suporte – N2  ▾ ]          ← fila atual; clicar abre as filas visíveis do perfil (seção 3.4.1)
