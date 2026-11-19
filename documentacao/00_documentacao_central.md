@@ -92,7 +92,8 @@ Um agente pode pertencer a várias equipes.
 - Todo chamado novo cai na equipe **Suporte – N1**; as demais equipes só recebem por **transferência**.
 - Atendente vê e edita **todos** os chamados (sem restrição por equipe): abre qualquer um por busca ou link.
 - **Filas** (D-038): fila = equipe; cada perfil define as filas que pode acompanhar ("Novos" da fila escolhida no
-  menu). O N1 define o serviço e encaminha para a fila de destino ou direto para um agente dela.
+  menu). O N1 define o serviço e encaminha para a fila de destino ou direto para um agente dela; "Novos" mostra o
+  que chegou à fila e ainda não teve resposta (D-039).
 - Atribuição automática dentro da equipe (rodízio ou por carga) respeitando a **disponibilidade** do agente:
   Ativo → Ausente → Indisponível (férias). O próprio agente troca sua disponibilidade.
 

@@ -30,8 +30,13 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
-### D-038 – Filas por perfil, Novos por fila e encaminhamento pelo N1
+### D-039 – Novos por chegada na fila, Aguardando agente por responsável e visão Todos
 - **Data:** 19/11/2026 · **Situação:** Vigente
+- **Decisão:** Novos = tickets que chegaram à fila (abertura ou encaminhamento, com ou sem responsável) e ainda não tiveram resposta pública de agente depois da chegada (campo novoNaFilaDesde); toda a equipe vê os mesmos novos, com o responsável na coluna. Aguardando agente = a última interação não é do responsável: marcado quando o cliente responde e quando o ticket ganha novo responsável (encaminhado pelo N1 ou assumido), limpo quando o responsável responde (campo aguardandoAgenteDesde). Nova visão de fábrica Todos: todos os tickets da fila atual em qualquer status; perfis que veem todas as filas têm a opção Todas as filas no seletor. Altera a definição de Novos de D-038 (que era 'sem responsável').
+- **Motivo:** Explicação do usuário em 19/11/2026: ticket encaminhado a uma pessoa do N2 deve aparecer nos Novos de todo o N2 e na fila de responder da pessoa, mesmo que a última mensagem seja do N1.
+
+### D-038 – Filas por perfil, Novos por fila e encaminhamento pelo N1
+- **Data:** 19/11/2026 · **Situação:** Vigente (definição de Novos substituída por D-039)
 - **Decisão:** Fila = equipe. Cada perfil de agente tem a lista de filas visíveis (perfil_fila), configurada na tela do perfil; Administradores veem todas. Fábrica: N1 → Suporte – N1; N2, Supervisor e Administradores → todas; CS → CS; Financeiro-ADM → Adm/Financeiro. A pessoa escolhe a fila atual no seletor embaixo do nome no menu lateral. A visão Novos = tickets da fila atual sem responsável e abertos; as demais visões de fábrica são só do próprio agente. A fila não restringe o acesso: qualquer agente abre qualquer ticket por busca ou link. Todo chamado entra em Suporte – N1; o N1 define o serviço e encaminha. Seletor de responsável agrupado por fila, cada agente sob cada equipe de que é membro: escolher só a fila manda para Novos dela (sem responsável); escolher a pessoa atribui (exige membro ativo da equipe). Atribuição automática fica para a Etapa 5; texto simples nesta etapa (editor rico depois).
 - **Motivo:** Respostas do usuário em 19/11/2026 às questões da especificação da Etapa 2.
 

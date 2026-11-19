@@ -1,7 +1,7 @@
 # Módulo 02 – Chamados e Painel do Atendente (Etapa 2)
 
 Situação: **especificação proposta em 19/11/2026; respostas do usuário incorporadas (seção 10), falta aprovação.** Requisitos de origem:
-documentação central, seções 3.3, 5, 6 e 18. Decisões: D-012, D-013, D-017, D-026, D-037, D-038.
+documentação central, seções 3.3, 5, 6 e 18. Decisões: D-012, D-013, D-017, D-026, D-037, D-038, D-039.
 
 Nas telas o chamado se chama **ticket** (pedido do usuário: menu "Tickets"); no código, no banco e em tudo que o
 cliente recebe (e-mail, portal) continua **chamado** (D-013, D-017: "Chamado #N").
@@ -57,7 +57,8 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 | `origem` | `PORTAL`, `EMAIL`, `WHATSAPP`, `TELEFONE`, `API`, `INTERNO` |
 | `interno` | Sim = aberto pela equipe, nunca aparece ao cliente |
 | `justificativa` | Texto visível ao cliente |
-| `aguardandoAgenteDesde` | Preenchido quando o **cliente** manda mensagem pública; limpo quando um agente responde publicamente |
+| `novoNaFilaDesde` | Preenchido quando o chamado **chega a uma fila** (abertura ou encaminhamento para outra equipe, com ou sem responsável); limpo na primeira resposta pública de um agente depois da chegada, ou ao resolver/cancelar (D-039) |
+| `aguardandoAgenteDesde` | "Aguardando resposta do responsável": preenchido quando o **cliente** manda mensagem pública e quando o chamado ganha **novo responsável** em `NOVO`/`EM_ATENDIMENTO` (a última interação não é dele); limpo quando **o responsável** responde publicamente (D-039) |
 | `primeiraRespostaEm`, `resolvidoEm`, `fechadoEm`, `canceladoEm` | Preenchidos pelas regras do servidor |
 | `versao` | Inteiro: edição com versão desatualizada é recusada ("alguém alterou este ticket, recarregue") |
 | `criadoEm`, `atualizadoEm`, `criadoPorId` | Auditoria |
@@ -101,7 +102,8 @@ marcada na tela do perfil por quem tem `perfis.gerenciar`. O perfil Administrado
 - **Fila atual** (`pessoa.filaAtualId`): escolhida no seletor embaixo do nome da pessoa, no menu lateral (mostra
   a fila atual, ex.: "Suporte – N2"; ao clicar abre a lista das filas visíveis do perfil). Padrão: a primeira fila
   visível de que a pessoa é membro; senão, a primeira visível. Fila que deixou de ser visível volta ao padrão.
-- A fila só decide **o que aparece em "Novos"**. **Não restringe o acesso ao ticket**: qualquer agente com
+  Perfis que veem todas as filas têm também a opção **"Todas as filas"**.
+- A fila só decide **o que aparece em "Novos" e "Todos"**. **Não restringe o acesso ao ticket**: qualquer agente com
   `chamados.ver_todos` abre qualquer chamado pela busca ou por link, em qualquer fila.
 
 ### 3.5 Campos adicionais por serviço
@@ -135,7 +137,7 @@ Qualquer status aberto ──(cancelar, com motivo)──► CANCELADO
 
 - **Assumir** (responsável = eu) ou **atribuir** um chamado `NOVO` o passa a `EM_ATENDIMENTO`.
 - **Resposta pública do agente**: `NOVO` → `EM_ATENDIMENTO`; grava `primeiraRespostaEm` se vazio; limpa
-  `aguardandoAgenteDesde`. O editor oferece "Responder", "Responder e aguardar cliente" e "Responder e resolver".
+  `novoNaFilaDesde`; se quem respondeu é o responsável, limpa `aguardandoAgenteDesde`. O editor oferece "Responder", "Responder e aguardar cliente" e "Responder e resolver".
 - **Mensagem do cliente** (função pronta e testada agora; usada pelo portal na Etapa 3 e pelo e-mail na Etapa 4):
   marca `aguardandoAgenteDesde`; em `AGUARDANDO_CLIENTE` volta a `EM_ATENDIMENTO`; em `RESOLVIDO` também reabre.
 - **Resolver** exige responsável. **Cancelar** exige motivo (vira evento). `FECHADO` e `CANCELADO` só aceitam nota
@@ -146,10 +148,14 @@ Qualquer status aberto ──(cancelar, com motivo)──► CANCELADO
   sob **cada** equipe de que é membro (quem está em duas áreas aparece nas duas). Todos os agentes são listados,
   independentemente das filas visíveis de quem encaminha.
   - Escolher **só a fila** (ex.: "Suporte – N2"): equipe = essa fila, responsável vazio → o ticket aparece em
-    "Novos" daquela fila (mesmo que alguém já o tivesse atendido).
-  - Escolher **uma pessoa** sob uma fila: equipe = essa fila, responsável = a pessoa (o servidor confere que ela é
-    agente ativo e membro da equipe) → o ticket vai para "Atribuídos a mim" dela; `NOVO` passa a `EM_ATENDIMENTO`.
-- **Assumir** (responsável = eu) mantém a fila do ticket.
+    "Novos" daquela fila, para toda a equipe (mesmo que alguém já o tivesse atendido).
+  - Escolher **uma pessoa** sob uma fila (D-039): equipe = essa fila, responsável = a pessoa (o servidor confere
+    que ela é agente ativo e membro da equipe). O ticket aparece **também em "Novos" da fila** (toda a equipe vê os
+    mesmos novos, agora com o responsável na coluna) **e** em "Atribuídos a mim" e **"Aguardando agente"** da
+    pessoa — mesmo que a última mensagem seja do N1, ela não é do novo responsável. Sai de "Novos" quando um
+    agente responde ao cliente; sai de "Aguardando agente" quando o responsável responde. `NOVO` passa a
+    `EM_ATENDIMENTO`.
+- **Assumir** (responsável = eu) mantém a fila do ticket e marca "aguardando agente" até o agente responder.
 - Toda mudança de status, responsável, equipe, serviço, urgência ou assunto gera `EVENTO` na linha do tempo.
 
 ## 5. Lista de tickets (D-037)
@@ -164,6 +170,7 @@ Dashboard
     Aguardando agente   3
     Concluídos          5
     Finalizados        40
+    Todos                    ← todos os tickets da fila atual, de qualquer status
     + Novo ticket
 Organizações
 Pessoas
@@ -188,14 +195,16 @@ Visões criadas pela inicialização (editáveis pelo administrador; "restaurar 
 
 | Visão | Filtro de fábrica | Colunas de fábrica |
 | --- | --- | --- |
-| Novos | equipe = *fila atual* **e** sem responsável **e** status aberto (Novo, Em atendimento, Aguardando cliente) | Urgência, Número, Assunto, Organização, Solicitante, Serviço, Criado em |
+| Novos | equipe = *fila atual* **e** novo na fila = sim **e** status aberto | Urgência, Número, Assunto, Organização, Solicitante, Serviço, Responsável, Criado em |
 | Atribuídos a mim | responsável = *eu* **e** status ∈ {Em atendimento, Aguardando cliente} | Urgência, Número, Assunto, Organização, Status, Atualizado em |
 | Aguardando agente | responsável = *eu* **e** aguardando resposta do agente = sim | Urgência, Número, Assunto, Organização, Aguardando desde |
 | Concluídos | responsável = *eu* **e** status = Resolvido | Número, Assunto, Organização, Resolvido em |
 | Finalizados | responsável = *eu* **e** status = Fechado (recebeu a avaliação ou fechou sozinho) | Número, Assunto, Organização, Fechado em |
+| Todos | equipe = *fila atual* (qualquer status; com "Todas as filas", o sistema inteiro) | Urgência, Número, Assunto, Organização, Status, Responsável, Atualizado em |
 
-"Novos" é a única visão de fábrica por fila; as outras quatro mostram só os tickets do próprio agente.
-"Aguardando agente" é um recorte de "Atribuídos a mim": o cliente respondeu e a bola está com o agente.
+"Novos" e "Todos" são por fila; as outras quatro mostram só os tickets do próprio agente.
+"Aguardando agente" é um recorte de "Atribuídos a mim": a última interação não é do responsável (o cliente
+respondeu, ou o ticket acabou de chegar a ele) e a bola está com ele.
 
 **Campos de filtro** (cada filtro é uma lista de condições ligadas por **E**; dentro de uma condição, os valores
 são **OU**): status, urgência, equipe (valores fixos, *fila atual* ou *minhas equipes*), responsável (agentes, *eu* ou *sem
@@ -265,7 +274,7 @@ demonstração, para cada visão de fábrica mostrar algo.
 | 8 | Só `visoes.gerenciar` cria/edita visões; filtro com campo, operador ou valor desconhecido é recusado | Segurança |
 | 9 | *Eu*, *fila atual* e *minhas equipes* resolvidos para quem vê; cada visão de fábrica traz exatamente o conjunto esperado | Integração |
 | 9a | Fila atual só entre as filas visíveis do perfil (escolher outra é recusado); N1 abre por link um ticket da fila do CS | Segurança |
-| 9b | Encaminhar só para a fila → aparece em "Novos" dela sem responsável; para pessoa → exige membro ativo da equipe | Integração |
+| 9b | Encaminhar só para a fila → "Novos" dela sem responsável; para pessoa → exige membro ativo da equipe e aparece em "Novos" da fila e em "Aguardando agente" da pessoa; sai de cada uma na resposta certa | Integração |
 | 10 | Colunas só do catálogo; a lista respeita a ordem salva | Integração |
 | 11 | Ações em lote aplicam as regras por chamado e informam falhas parciais | Integração |
 | 12 | Exportar só com `chamados.exportar`; fórmula no CSV escapada | Segurança |
@@ -295,7 +304,7 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
 
 Arrastar colunas usa o recurso nativo do navegador (sem biblioteca nova).
 
-## 10. Respostas do usuário (19/11/2026, D-038)
+## 10. Respostas do usuário (19/11/2026, D-038 e D-039)
 
 1. Visões de fábrica: só os tickets do próprio agente, **exceto "Novos"**, que é por fila (seção 3.4.1).
 2. Atribuição automática fica para a Etapa 5; nesta etapa o agente assume os tickets em "Novos".
@@ -304,4 +313,6 @@ Arrastar colunas usa o recurso nativo do navegador (sem biblioteca nova).
 5. Fila visível é configurada por perfil; a fila não restringe o acesso a um ticket específico (busca ou link).
 6. Encaminhar para a fila → "Novos" da fila; para uma pessoa → "Atribuídos a mim" dela.
 
-**Pendente:** o usuário começou a explicar uma regra ("Se a última...") que ficou cortada.
+7. Encaminhado a uma pessoa: aparece em "Novos" da fila (todos veem os mesmos novos) e em "Aguardando agente" da
+   pessoa, mesmo com a última mensagem sendo do N1 (D-039).
+8. Visão "Todos": todos os tickets, de qualquer status (da fila atual; "Todas as filas" para quem vê todas).

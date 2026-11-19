@@ -29,8 +29,8 @@ Atualizado em 18/11/2026. Lido no **início** de toda sessão e reescrito no **f
    `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
 2. Etapa 2 – Chamados e painel do atendente: especificação **escrita em 19/11/2026**
    (`documentacao/modulos/02_chamados_e_painel.md`, D-037: lista configurada pelo administrador, sem Kanban, menu
-   com Dashboard e grupos Tickets/Configurações expansíveis; D-038: filas por perfil e encaminhamento pelo N1).
-   **Usuário:** completar a regra que ficou cortada ("Se a última...", seção 10) e
+   com Dashboard e grupos Tickets/Configurações expansíveis; D-038/D-039: filas por perfil, Novos por chegada na fila, visão Todos).
+   **Usuário:** aprovar a especificação
    aprovar; depois construir na ordem da seção 9, um commit por passo.
 
 ## Pendências conhecidas
