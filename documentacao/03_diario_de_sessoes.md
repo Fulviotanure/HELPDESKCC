@@ -3,6 +3,7 @@
 Uma linha por sessão, a mais recente no topo. Preenchido por `automacao/sessao.ps1 fim -Resumo "..."`.
 
 <!-- NOVAS SESSÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
+- **19/11/2026** – Construir a Etapa 2 (especificação aprovada), começando pelo passo 1: esquema: Etapa 2: passos 1 a 3 construídos (esquema, regras do chamado com semente, menu lateral com seletor de fila). D-040 e D-041. (69 arquivos alterados)
 - **19/11/2026** – Escrever a especificação da Etapa 2: lista de tickets configurável (colunas, ordem, filtros), menu lateral com Dashboard e Tickets expansível, visões por situação: Especificação da Etapa 2 escrita (02_chamados_e_painel.md) com D-037: lista de tickets configurada pelo administrador, sem Kanban, menu com Dashboard e grupos expansíveis. Aguarda 4 respostas do usuário. (4 arquivos alterados)
 - **19/11/2026** – Login Google validado; decidir pendências da Etapa 1 e seguir para a Etapa 2: Login Google validado com o Google real; D-035 (agente só com e-mail do domínio, com teste) e D-036 (cliente com CNPJ existente mantido). Commit 35fd184. (10 arquivos alterados)
 - **18/11/2026** – Construir a Etapa 1 (cadastros e acesso) conforme especificação aprovada: Etapa 1 construída (passos 1-8): esquema, permissões, Better Auth + Google, primeiro acesso e aprovações, convite, organizações, pessoas, perfis, equipes, regras e classificações; revisão do auditor e do testador corrigida (D-034); 38 testes unitários e 91 de integração. Pendentes: duas decisões do usuário e credenciais do Google. (142 arquivos alterados)

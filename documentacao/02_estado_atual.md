@@ -27,11 +27,11 @@ Atualizado em 18/11/2026. Lido no **início** de toda sessão e reescrito no **f
 
 1. **Usuário:** gerar um novo *client secret* no Google Cloud (o atual foi exposto no chat em 18/11/2026), trocar em
    `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
-2. Etapa 2 – Chamados e painel do atendente: especificação **escrita em 19/11/2026**
-   (`documentacao/modulos/02_chamados_e_painel.md`, D-037: lista configurada pelo administrador, sem Kanban, menu
-   com Dashboard e grupos Tickets/Configurações expansíveis; D-038/D-039: filas por perfil, Novos por chegada na fila, visão Todos).
-   **Usuário:** aprovar a especificação;
-   depois construir na ordem da seção 9, um commit por passo.
+2. Etapa 2 – Chamados e painel do atendente: especificação **aprovada em 19/11/2026**
+   (`documentacao/modulos/02_chamados_e_painel.md`, D-037 a D-041). **Construídos os passos 1 a 3** (seção 9):
+   esquema e migração, regras do chamado no servidor com 40 chamados fictícios na semente, menu lateral novo
+   (Dashboard, Tickets e Configurações expansíveis, seletor de fila) e filas na tela do perfil. Testes: 47
+   unitários e 120 de integração. **Próximo:** passo 4 (catálogo de serviços e campos adicionais), depois 5 a 9.
 
 ## Pendências conhecidas
 
