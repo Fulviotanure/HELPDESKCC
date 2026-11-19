@@ -30,7 +30,7 @@ Atualizado em 18/11/2026. Lido no **início** de toda sessão e reescrito no **f
 2. Etapa 2 – Chamados e painel do atendente: especificação **aprovada em 19/11/2026**
    (`documentacao/modulos/02_chamados_e_painel.md`, D-037 a D-041). **Construídos os passos 1 a 4** (seção 9):
    esquema e migração, regras do chamado no servidor com 40 chamados fictícios na semente, menu lateral novo
-   (Dashboard, Tickets e Configurações expansíveis, seletor de fila) filas na tela do perfil, telas de serviços e campos
+   (Dashboard, Tickets e Configurações expansíveis, seletor de fila), filas na tela do perfil, telas de serviços e campos
    adicionais. Testes: 50 unitários e 126 de integração. **Próximo:** passo 5 (visões: filtros, colunas e ordem).
 
 ## Pendências conhecidas

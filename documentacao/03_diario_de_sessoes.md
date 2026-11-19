@@ -3,6 +3,7 @@
 Uma linha por sessão, a mais recente no topo. Preenchido por `automacao/sessao.ps1 fim -Resumo "..."`.
 
 <!-- NOVAS SESSÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
+- **19/11/2026** – Etapa 2, passo 4: telas de configuração do catálogo de serviços e dos campos adicionais: Etapa 2, passo 4: telas de serviços (árvore) e campos adicionais, com testes; SMTP padrão em 127.0.0.1. (13 arquivos alterados)
 - **19/11/2026** – Construir a Etapa 2 (especificação aprovada), começando pelo passo 1: esquema: Etapa 2: passos 1 a 3 construídos (esquema, regras do chamado com semente, menu lateral com seletor de fila). D-040 e D-041. (69 arquivos alterados)
 - **19/11/2026** – Escrever a especificação da Etapa 2: lista de tickets configurável (colunas, ordem, filtros), menu lateral com Dashboard e Tickets expansível, visões por situação: Especificação da Etapa 2 escrita (02_chamados_e_painel.md) com D-037: lista de tickets configurada pelo administrador, sem Kanban, menu com Dashboard e grupos expansíveis. Aguarda 4 respostas do usuário. (4 arquivos alterados)
 - **19/11/2026** – Login Google validado; decidir pendências da Etapa 1 e seguir para a Etapa 2: Login Google validado com o Google real; D-035 (agente só com e-mail do domínio, com teste) e D-036 (cliente com CNPJ existente mantido). Commit 35fd184. (10 arquivos alterados)
