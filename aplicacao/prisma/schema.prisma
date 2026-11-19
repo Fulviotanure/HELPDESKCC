@@ -1,7 +1,7 @@
 // Esquema do banco – Sistema de Chamados do Conciliador Contábil.
 // Nomes de modelos e campos em português (D-013). Tabelas em snake_case via @@map; colunas com o nome do campo.
 // Depois de alterar: npm run banco:migrar -- --name <descricao>
-// Especificação: documentacao/modulos/01_cadastros_e_acesso.md
+// Especificações: documentacao/modulos/01_cadastros_e_acesso.md e 02_chamados_e_painel.md
 
 generator client {
   provider = "prisma-client"
@@ -126,6 +126,7 @@ model Organizacao {
   dominios         DominioOrganizacao[]
   vinculos         VinculoOrganizacao[]
   regrasAssociacao RegraAssociacao[]
+  chamados         Chamado[]
 
   @@index([organizacaoPaiId])
   @@map("organizacao")
@@ -200,6 +201,10 @@ model Pessoa {
   aprovadoEm         DateTime?
   motivoRecusa       String?
 
+  // Fila atual escolhida no menu (D-038). filaAtualTodas = "Todas as filas" (perfis que veem todas).
+  filaAtualId    String? @db.Uuid
+  filaAtualTodas Boolean @default(false)
+
   fusoHorario  String    @default("America/Sao_Paulo")
   observacoes  String?
   criadoEm     DateTime  @default(now())
@@ -225,6 +230,15 @@ model Pessoa {
   organizacoesCs     Organizacao[]        @relation("CsResponsavel")
   historicoComoAutor HistoricoAcesso[]    @relation("HistoricoAutor")
   historicoComoAlvo  HistoricoAcesso[]    @relation("HistoricoPessoaAlvo")
+  filaAtual          Equipe?              @relation("FilaAtual", fields: [filaAtualId], references: [id], onDelete: SetNull)
+
+  chamadosSolicitados Chamado[]           @relation("ChamadoSolicitante")
+  chamadosResponsavel Chamado[]           @relation("ChamadoResponsavel")
+  chamadosCriados     Chamado[]           @relation("ChamadoCriadoPor")
+  chamadosObservados  ChamadoObservador[] @relation("ChamadoObservado")
+  interacoes          Interacao[]         @relation("InteracaoAutor")
+  interacoesEditadas  InteracaoVersao[]   @relation("InteracaoVersaoAutor")
+  visoesCriadas       VisaoChamados[]     @relation("VisaoCriadaPor")
 
   @@index([perfilAcessoId])
   @@index([situacaoAcesso])
@@ -283,7 +297,11 @@ model Equipe {
   ativa     Boolean  @default(true)
   criadoEm  DateTime @default(now())
 
-  membros MembroEquipe[]
+  membros          MembroEquipe[]
+  chamados         Chamado[]
+  servicos         Servico[]
+  perfisQueVeem    PerfilFila[]
+  pessoasNestaFila Pessoa[]       @relation("FilaAtual")
 
   @@map("equipe")
 }
@@ -319,6 +337,7 @@ model PerfilAcesso {
   pessoas          Pessoa[]          @relation("PerfilDaPessoa")
   solicitacoes     Pessoa[]          @relation("PerfilSolicitado")
   regrasAssociacao RegraAssociacao[]
+  filas            PerfilFila[]
 
   @@map("perfil_acesso")
 }
@@ -433,4 +452,284 @@ model LimiteTentativas {
   ultimaTentativa BigInt
 
   @@map("limite_tentativas")
+}
+
+// ═══ Etapa 2 – Chamados (documentacao/modulos/02_chamados_e_painel.md) ══════
+
+enum StatusChamado {
+  NOVO
+  EM_ATENDIMENTO
+  AGUARDANDO_CLIENTE
+  RESOLVIDO
+  FECHADO
+  CANCELADO
+}
+
+enum UrgenciaChamado {
+  URGENTE
+  ALTA
+  MEDIA
+  BAIXA
+}
+
+enum OrigemChamado {
+  PORTAL
+  EMAIL
+  WHATSAPP
+  TELEFONE
+  API
+  INTERNO
+}
+
+enum TipoChamado {
+  REQUISICAO
+}
+
+enum TipoInteracao {
+  MENSAGEM_PUBLICA
+  NOTA_INTERNA
+  EVENTO
+}
+
+enum TipoCampoAdicional {
+  TEXTO
+  NUMERO
+  DATA
+  LISTA
+}
+
+// ─── Catálogo de serviços (árvore até 3 níveis; só folha vai no chamado) ────
+
+model Servico {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome         String
+  paiId        String?  @db.Uuid
+  // Orientação exibida ao cliente na abertura.
+  orientacao   String?
+  equipeId     String?  @db.Uuid
+  ordem        Int      @default(0)
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  pai      Servico?       @relation("ServicoFilhos", fields: [paiId], references: [id])
+  filhos   Servico[]      @relation("ServicoFilhos")
+  equipe   Equipe?        @relation(fields: [equipeId], references: [id])
+  chamados Chamado[]
+  campos   ServicoCampo[]
+
+  @@index([paiId])
+  @@map("servico")
+}
+
+// ─── Chamado ────────────────────────────────────────────────────────────────
+
+model Chamado {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Exibido como #N (D-017). Na virada, a sequência é ajustada para continuar a do Movidesk.
+  numero        Int             @unique @default(autoincrement())
+  solicitanteId String          @db.Uuid
+  organizacaoId String?         @db.Uuid
+  // Fila atual (fila = equipe, D-038). Todo chamado novo entra em Suporte – N1.
+  equipeId      String          @db.Uuid
+  responsavelId String?         @db.Uuid
+  // Obrigatório na abertura pelo agente e para resolver; vazio só em chamado do cliente ainda não triado.
+  servicoId     String?         @db.Uuid
+  tipo          TipoChamado     @default(REQUISICAO)
+  urgencia      UrgenciaChamado @default(MEDIA)
+  status        StatusChamado   @default(NOVO)
+  assunto       String
+  descricao     String
+  origem        OrigemChamado
+  interno       Boolean         @default(false)
+  justificativa String?
+
+  // D-039: chegou à fila e ainda sem resposta pública de agente; última interação não é do responsável.
+  novoNaFilaDesde       DateTime?
+  aguardandoAgenteDesde DateTime?
+
+  primeiraRespostaEm DateTime?
+  resolvidoEm        DateTime?
+  fechadoEm          DateTime?
+  canceladoEm        DateTime?
+  // Controle de edição simultânea: atualização com versão desatualizada é recusada.
+  versao             Int       @default(1)
+  criadoPorId        String?   @db.Uuid
+  criadoEm           DateTime  @default(now())
+  atualizadoEm       DateTime  @updatedAt
+
+  solicitante  Pessoa              @relation("ChamadoSolicitante", fields: [solicitanteId], references: [id])
+  organizacao  Organizacao?        @relation(fields: [organizacaoId], references: [id])
+  equipe       Equipe              @relation(fields: [equipeId], references: [id])
+  responsavel  Pessoa?             @relation("ChamadoResponsavel", fields: [responsavelId], references: [id])
+  servico      Servico?            @relation(fields: [servicoId], references: [id])
+  criadoPor    Pessoa?             @relation("ChamadoCriadoPor", fields: [criadoPorId], references: [id])
+  observadores ChamadoObservador[]
+  tags         ChamadoTag[]
+  interacoes   Interacao[]
+  valores      ChamadoValorCampo[]
+
+  @@index([status])
+  @@index([equipeId, status])
+  @@index([responsavelId, status])
+  @@index([organizacaoId])
+  @@index([solicitanteId])
+  @@index([atualizadoEm])
+  @@map("chamado")
+}
+
+model ChamadoObservador {
+  chamadoId String   @db.Uuid
+  pessoaId  String   @db.Uuid
+  criadoEm  DateTime @default(now())
+
+  chamado Chamado @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+  pessoa  Pessoa  @relation("ChamadoObservado", fields: [pessoaId], references: [id])
+
+  @@id([chamadoId, pessoaId])
+  @@index([pessoaId])
+  @@map("chamado_observador")
+}
+
+model Tag {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Minúscula (restrição no banco).
+  nome     String   @unique
+  criadoEm DateTime @default(now())
+
+  chamados ChamadoTag[]
+
+  @@map("tag")
+}
+
+model ChamadoTag {
+  chamadoId String @db.Uuid
+  tagId     String @db.Uuid
+
+  chamado Chamado @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id])
+
+  @@id([chamadoId, tagId])
+  @@index([tagId])
+  @@map("chamado_tag")
+}
+
+// ─── Linha do tempo (gatilho: EVENTO e MENSAGEM_PUBLICA imutáveis; nada é apagado) ─
+
+model Interacao {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chamadoId String        @db.Uuid
+  tipo      TipoInteracao
+  // Vazio só em evento automático do sistema.
+  autorId   String?       @db.Uuid
+  texto     String?
+  // Para EVENTO: código (ex.: STATUS_ALTERADO) e valores antes/depois.
+  evento    String?
+  antes     Json?
+  depois    Json?
+  criadoEm  DateTime      @default(now())
+  editadoEm DateTime?
+
+  chamado Chamado           @relation(fields: [chamadoId], references: [id])
+  autor   Pessoa?           @relation("InteracaoAutor", fields: [autorId], references: [id], onDelete: Restrict)
+  versoes InteracaoVersao[]
+
+  @@index([chamadoId, criadoEm])
+  @@map("interacao")
+}
+
+// Texto anterior de cada edição de nota interna (somente inclusão).
+model InteracaoVersao {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  interacaoId   String   @db.Uuid
+  textoAnterior String
+  editadoPorId  String   @db.Uuid
+  criadoEm      DateTime @default(now())
+
+  interacao  Interacao @relation(fields: [interacaoId], references: [id])
+  editadoPor Pessoa    @relation("InteracaoVersaoAutor", fields: [editadoPorId], references: [id])
+
+  @@index([interacaoId])
+  @@map("interacao_versao")
+}
+
+// ─── Visões da lista de tickets (D-037): definidas só por visoes.gerenciar ──
+
+model VisaoChamados {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome             String   @unique
+  // Validado no servidor contra a lista fechada de campos e operadores (src/modulos/chamados/visoes).
+  filtros          Json
+  // Chaves do catálogo de colunas, na ordem de exibição.
+  colunas          String[]
+  ordenarPor       String
+  ordemDescendente Boolean  @default(true)
+  // Posição no menu Tickets.
+  ordem            Int      @default(0)
+  ativa            Boolean  @default(true)
+  // Identifica a visão de fábrica (para restaurar o padrão); vazio nas criadas pelo administrador.
+  chaveFabrica     String?  @unique
+  criadoPorId      String?  @db.Uuid
+  criadoEm         DateTime @default(now())
+  atualizadoEm     DateTime @updatedAt
+
+  criadoPor Pessoa? @relation("VisaoCriadaPor", fields: [criadoPorId], references: [id])
+
+  @@map("visao_chamados")
+}
+
+// Filas (equipes) que cada perfil de agente acompanha (D-038). Administradores veem todas sem precisar de linha.
+model PerfilFila {
+  perfilAcessoId String @db.Uuid
+  equipeId       String @db.Uuid
+
+  perfilAcesso PerfilAcesso @relation(fields: [perfilAcessoId], references: [id], onDelete: Cascade)
+  equipe       Equipe       @relation(fields: [equipeId], references: [id], onDelete: Cascade)
+
+  @@id([perfilAcessoId, equipeId])
+  @@map("perfil_fila")
+}
+
+// ─── Campos adicionais por serviço ──────────────────────────────────────────
+
+model CampoAdicional {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome           String             @unique
+  tipo           TipoCampoAdicional
+  // Para LISTA.
+  opcoes         String[]
+  // Não = campo interno (DB, CS responsável...), nunca vai ao cliente.
+  visivelCliente Boolean            @default(false)
+  ativo          Boolean            @default(true)
+  criadoEm       DateTime           @default(now())
+
+  servicos ServicoCampo[]
+  valores  ChamadoValorCampo[]
+
+  @@map("campo_adicional")
+}
+
+model ServicoCampo {
+  servicoId   String  @db.Uuid
+  campoId     String  @db.Uuid
+  obrigatorio Boolean @default(false)
+  ordem       Int     @default(0)
+
+  servico Servico        @relation(fields: [servicoId], references: [id], onDelete: Cascade)
+  campo   CampoAdicional @relation(fields: [campoId], references: [id], onDelete: Cascade)
+
+  @@id([servicoId, campoId])
+  @@map("servico_campo")
+}
+
+model ChamadoValorCampo {
+  chamadoId String @db.Uuid
+  campoId   String @db.Uuid
+  valor     String
+
+  chamado Chamado        @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+  campo   CampoAdicional @relation(fields: [campoId], references: [id])
+
+  @@id([chamadoId, campoId])
+  @@map("chamado_valor_campo")
 }

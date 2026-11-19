@@ -1,10 +1,12 @@
 /**
- * Inicialização (também em produção): cria a configuração de fábrica e o administrador inicial (D-028).
+ * Inicialização (também em produção): cria a configuração de fábrica (perfis com filas visíveis, equipes, visões de
+ * tickets, classificações) e o administrador inicial (D-028).
  * Idempotente: só cria o que falta e nunca altera pessoas que já existem (critério 18).
  * Única exceção: o perfil de sistema Administradores sempre recebe todo o catálogo, para que permissões novas
  * cheguem a ele.
  */
 import type { PrismaClient } from "@/generated/prisma/client";
+import { VISOES_DE_FABRICA } from "@/modulos/chamados/visoes/definicoes";
 import { TODAS_PERMISSOES } from "@/modulos/permissoes/catalogo";
 import {
   CLASSIFICACOES_DE_FABRICA,
@@ -24,9 +26,14 @@ export async function inicializarFabrica(
 ): Promise<ResultadoInicializacao> {
   const perfisCriados: string[] = [];
 
+  await db.equipe.createMany({ data: EQUIPES_DE_FABRICA.map((nome) => ({ nome })), skipDuplicates: true });
+  const equipes = await db.equipe.findMany({ select: { id: true, nome: true } });
+
   for (const perfil of PERFIS_DE_FABRICA) {
     const existente = await db.perfilAcesso.findUnique({ where: { nome: perfil.nome } });
     if (existente) continue;
+    // Filas visíveis de fábrica (D-038), só na criação do perfil: depois quem decide é a tela do perfil.
+    const filas = perfil.filas === "todas" ? equipes : equipes.filter((e) => perfil.filas?.includes(e.nome));
     const criado = await db.perfilAcesso.create({
       data: {
         nome: perfil.nome,
@@ -36,6 +43,7 @@ export async function inicializarFabrica(
         padrao: perfil.padrao,
         escopoChamadosCliente: perfil.escopoChamadosCliente,
         permissoes: { create: perfil.permissoes.map((chave) => ({ chave })) },
+        filas: { create: filas.map((e) => ({ equipeId: e.id })) },
       },
     });
     await db.historicoAcesso.create({
@@ -50,7 +58,19 @@ export async function inicializarFabrica(
     skipDuplicates: true,
   });
 
-  await db.equipe.createMany({ data: EQUIPES_DE_FABRICA.map((nome) => ({ nome })), skipDuplicates: true });
+  // Visões de fábrica da lista de tickets (D-037): só cria as que faltam; o administrador pode editá-las.
+  await db.visaoChamados.createMany({
+    data: VISOES_DE_FABRICA.map((v) => ({
+      chaveFabrica: v.chave,
+      nome: v.nome,
+      filtros: v.filtros as unknown as object,
+      colunas: v.colunas,
+      ordenarPor: v.ordenarPor,
+      ordemDescendente: v.ordemDescendente,
+      ordem: v.ordem,
+    })),
+    skipDuplicates: true,
+  });
   await db.classificacao.createMany({
     data: CLASSIFICACOES_DE_FABRICA.map((nome) => ({ nome })),
     skipDuplicates: true,

@@ -1,6 +1,6 @@
 # Módulo 02 – Chamados e Painel do Atendente (Etapa 2)
 
-Situação: **especificação proposta em 19/11/2026; respostas do usuário incorporadas (seção 10), falta aprovação.** Requisitos de origem:
+Situação: **aprovada em 19/11/2026; em construção (seção 9).** Requisitos de origem:
 documentação central, seções 3.3, 5, 6 e 18. Decisões: D-012, D-013, D-017, D-026, D-037, D-038, D-039.
 
 Nas telas o chamado se chama **ticket** (pedido do usuário: menu "Tickets"); no código, no banco e em tudo que o
@@ -48,7 +48,7 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 | `organizacaoId` | Organização à qual o solicitante está vinculado (obrigatória para cliente) |
 | `equipeId` | Equipe atual. Chamado novo entra em **Suporte – N1** (seção 3.3 da documentação central) |
 | `responsavelId` | Agente atribuído (opcional) |
-| `servicoId` | Serviço folha ativo; **obrigatório** |
+| `servicoId` | Serviço folha ativo; **obrigatório** na abertura pelo agente e para resolver (anulável no banco só para chamado do cliente ainda não triado) |
 | `tipo` | `REQUISICAO` (único valor por ora; enum pronto para outros) |
 | `urgencia` | `URGENTE`, `ALTA`, `MEDIA` (padrão), `BAIXA` |
 | `status` | `NOVO`, `EM_ATENDIMENTO`, `AGUARDANDO_CLIENTE`, `RESOLVIDO`, `FECHADO`, `CANCELADO` |
@@ -208,7 +208,7 @@ respondeu, ou o ticket acabou de chegar a ele) e a bola está com ele.
 
 **Campos de filtro** (cada filtro é uma lista de condições ligadas por **E**; dentro de uma condição, os valores
 são **OU**): status, urgência, equipe (valores fixos, *fila atual* ou *minhas equipes*), responsável (agentes, *eu* ou *sem
-responsável*), serviço (inclui os filhos), organização, solicitante, origem, tags, interno, aguardando resposta do
+responsável*), serviço (inclui os filhos), organização, solicitante, origem, tags, interno, novo na fila, aguardando resposta do
 agente, criado em e atualizado em (últimos N dias ou intervalo). *Eu*, *fila atual* e *minhas equipes* são
 resolvidos para quem está vendo a lista; *fila atual* só vale entre as filas visíveis do perfil.
 
@@ -286,11 +286,15 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
 
 ## 9. Ordem de construção (um commit por passo)
 
-1. Esquema (serviço, chamado, interação e versões, tags, observadores, visões, filas visíveis do perfil, fila
-   atual da pessoa, campos adicionais), gatilho de
-   imutabilidade dos eventos, permissões novas, semente.
+1. ✅ Esquema (serviço, chamado, interação e versões, tags, observadores, visões, filas visíveis do perfil, fila
+   atual da pessoa, campos adicionais), gatilho de imutabilidade da linha do tempo, permissões novas, semente
+   (19/11/2026, migração `20261119131515_chamados`). Detalhes: `servicoId` é anulável no banco (chamado do cliente
+   ainda não triado) e a regra "obrigatório" fica no servidor; "Todas as filas" = `pessoa.filaAtualTodas`;
+   visões de fábrica em `src/modulos/chamados/visoes/definicoes.ts`, criadas pela inicialização; a migração
+   acrescenta as permissões e filas de fábrica nos perfis já existentes (o N1 ganhou `chamados.ver_todos`). Os
+   chamados fictícios entram no passo 2, gerados pelas próprias regras do servidor.
 2. Regras do chamado no servidor (abrir, responder, nota, mensagem do cliente, atribuir, transferir, status,
-   cancelar) e leitura para o cliente, com testes (critérios 1–7, 14).
+   cancelar) e leitura para o cliente, com testes (critérios 1–7, 14); chamados fictícios na semente.
 3. Menu lateral novo (Dashboard, grupos Tickets e Configurações expansíveis, seletor de fila atual), filas
    visíveis na tela do perfil, Dashboard vazio, `/atendimento` →
    Dashboard.

@@ -52,6 +52,7 @@ export const GRUPOS_PERMISSAO = [
         chave: "catalogo.gerenciar",
         descricao: "Gerenciar catálogo (serviços, status, urgências, SLA, campos, classificações)",
       },
+      { chave: "visoes.gerenciar", descricao: "Configurar as visões da lista de tickets (filtros, colunas e ordem)" },
     ],
   },
   {
@@ -59,6 +60,7 @@ export const GRUPOS_PERMISSAO = [
     permissoes: [
       { chave: "chamados.ver_todos", descricao: "Ver todos os chamados" },
       { chave: "chamados.editar", descricao: "Editar chamados" },
+      { chave: "chamados.exportar", descricao: "Exportar chamados (CSV)" },
       { chave: "comentarios.editar_de_outros", descricao: "Editar comentários de outros agentes" },
       { chave: "macros.gerenciar_compartilhadas", descricao: "Gerenciar macros compartilhadas" },
       { chave: "base_conhecimento.gerenciar", descricao: "Gerenciar base de conhecimento" },

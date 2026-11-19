@@ -113,7 +113,69 @@ async function principal() {
     });
   }
 
-  console.log(`Semente aplicada: ${EMPRESAS.length} empresas, ${AGENTES.length} agentes, ${CLIENTES.length} clientes.`);
+  const servicosCriados = await semearCatalogo(equipes);
+
+  console.log(
+    `Semente aplicada: ${EMPRESAS.length} empresas, ${AGENTES.length} agentes, ${CLIENTES.length} clientes` +
+      (servicosCriados ? `, ${servicosCriados} serviços no catálogo.` : "."),
+  );
+}
+
+// Catálogo de exemplo (documentação central, seção 5.3) e campos adicionais. Só se o catálogo estiver vazio.
+const CATALOGO: { nome: string; equipe: string; filhos: { nome: string; orientacao?: string }[] }[] = [
+  {
+    nome: "Conciliação bancária",
+    equipe: "Suporte – N2",
+    filhos: [
+      { nome: "Divergência de saldo", orientacao: "Informe o banco, a conta e a data em que o saldo diverge." },
+      { nome: "Falha de leitura OFX/extrato", orientacao: "Anexe o arquivo .OFX original, sem edição." },
+    ],
+  },
+  {
+    nome: "Mapeamento contábil",
+    equipe: "Suporte – N2",
+    filhos: [{ nome: "Plano de contas" }, { nome: "Regras de rateio" }],
+  },
+  {
+    nome: "Operacional",
+    equipe: "Suporte – N1",
+    filhos: [{ nome: "Treinamento" }, { nome: "Dúvidas de regra fiscal" }],
+  },
+];
+
+async function semearCatalogo(equipes: Map<string, { id: string }>): Promise<number> {
+  if ((await banco.servico.count()) > 0) return 0;
+  let criados = 0;
+  for (const [i, raiz] of CATALOGO.entries()) {
+    const pai = await banco.servico.create({
+      data: { nome: raiz.nome, equipeId: equipes.get(raiz.equipe)?.id, ordem: i + 1 },
+    });
+    criados++;
+    for (const [j, filho] of raiz.filhos.entries()) {
+      await banco.servico.create({
+        data: { nome: filho.nome, orientacao: filho.orientacao, paiId: pai.id, equipeId: pai.equipeId, ordem: j + 1 },
+      });
+      criados++;
+    }
+  }
+  const conciliacao = await banco.servico.findFirstOrThrow({ where: { nome: "Conciliação bancária", paiId: null } });
+  const campos = [
+    { nome: "Banco", tipo: "LISTA" as const, opcoes: ["Banco Alfa", "Banco Beta", "Banco Gama", "Outro"], visivelCliente: true, obrigatorio: true },
+    { nome: "Data do extrato", tipo: "DATA" as const, opcoes: [], visivelCliente: true, obrigatorio: false },
+    { nome: "Banco de dados (DB)", tipo: "TEXTO" as const, opcoes: [], visivelCliente: false, obrigatorio: false },
+  ];
+  for (const [ordem, c] of campos.entries()) {
+    await banco.campoAdicional.create({
+      data: {
+        nome: c.nome,
+        tipo: c.tipo,
+        opcoes: c.opcoes,
+        visivelCliente: c.visivelCliente,
+        servicos: { create: { servicoId: conciliacao.id, obrigatorio: c.obrigatorio, ordem } },
+      },
+    });
+  }
+  return criados;
 }
 
 principal()

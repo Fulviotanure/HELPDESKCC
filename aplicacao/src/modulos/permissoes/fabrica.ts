@@ -15,6 +15,7 @@ const N1: ChavePermissao[] = [
   "pessoas.ver",
   "pessoas.cadastrar_cliente",
   "pessoas.convidar",
+  "chamados.ver_todos",
   "chamados.editar",
 ];
 
@@ -39,7 +40,13 @@ const N2: ChavePermissao[] = [
   "chamados.editar",
 ];
 
-const SUPERVISOR: ChavePermissao[] = [...N2, "comentarios.editar_de_outros", "avaliacoes.ver", "relatorios.ver"];
+const SUPERVISOR: ChavePermissao[] = [
+  ...N2,
+  "comentarios.editar_de_outros",
+  "avaliacoes.ver",
+  "relatorios.ver",
+  "chamados.exportar",
+];
 
 export interface PerfilDeFabrica {
   nome: string;
@@ -49,6 +56,8 @@ export interface PerfilDeFabrica {
   padrao: boolean;
   escopoChamadosCliente: "PROPRIOS" | "ORGANIZACAO" | null;
   permissoes: readonly ChavePermissao[];
+  /** Filas (equipes) visíveis de fábrica (D-038): nomes de equipe ou "todas". Administradores veem todas sempre. */
+  filas?: readonly string[] | "todas";
 }
 
 export const PERFIS_DE_FABRICA: readonly PerfilDeFabrica[] = [
@@ -69,6 +78,7 @@ export const PERFIS_DE_FABRICA: readonly PerfilDeFabrica[] = [
     padrao: false,
     escopoChamadosCliente: null,
     permissoes: SUPERVISOR,
+    filas: "todas",
   },
   {
     nome: "Suporte – N2",
@@ -78,6 +88,7 @@ export const PERFIS_DE_FABRICA: readonly PerfilDeFabrica[] = [
     padrao: false,
     escopoChamadosCliente: null,
     permissoes: N2,
+    filas: "todas",
   },
   {
     nome: "CS",
@@ -87,6 +98,7 @@ export const PERFIS_DE_FABRICA: readonly PerfilDeFabrica[] = [
     padrao: false,
     escopoChamadosCliente: null,
     permissoes: N2,
+    filas: ["CS"],
   },
   {
     nome: "Financeiro-ADM",
@@ -96,6 +108,7 @@ export const PERFIS_DE_FABRICA: readonly PerfilDeFabrica[] = [
     padrao: false,
     escopoChamadosCliente: null,
     permissoes: N2,
+    filas: ["Adm/Financeiro"],
   },
   {
     nome: "Suporte – N1",
@@ -105,6 +118,7 @@ export const PERFIS_DE_FABRICA: readonly PerfilDeFabrica[] = [
     padrao: true,
     escopoChamadosCliente: null,
     permissoes: N1,
+    filas: ["Suporte – N1"],
   },
   {
     nome: PERFIL_CLIENTES,
@@ -125,6 +139,9 @@ export const PERFIS_DE_FABRICA: readonly PerfilDeFabrica[] = [
     permissoes: [],
   },
 ];
+
+/** Fila de entrada: todo chamado novo cai aqui (documentação central 3.3; D-038). */
+export const FILA_DE_ENTRADA = "Suporte – N1";
 
 export const EQUIPES_DE_FABRICA = [
   "Suporte – N1",
