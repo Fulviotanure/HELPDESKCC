@@ -326,7 +326,10 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
    observadores entre as pessoas da empresa) e outros tickets da empresa. Formulários mandam a versão (critério 14).
    Ticket interno para agente usa a empresa dos agentes quando ele só tem esse vínculo. Testado pela tela: abrir e
    responder.
-8. Ações em lote e exportação CSV (critérios 11–13).
+8. ✅ Ações em lote e exportação CSV (critérios 11–13) (19/11/2026). Até 100 tickets por vez; cada um passa pelas
+   regras da ação individual e as falhas voltam com número e motivo. CSV (separador ";", UTF-8 com BOM, fórmulas
+   escapadas, sem notas) por POST em `/atendimento/tickets/exportar`, que recusa outra origem e quem não tem
+   `chamados.exportar`. Equipe nova ou reativada entra nos perfis que acompanham todas as filas.
 9. Testes de segurança, auditor, testador, documentação.
 
 Arrastar colunas usa o recurso nativo do navegador (sem biblioteca nova).
