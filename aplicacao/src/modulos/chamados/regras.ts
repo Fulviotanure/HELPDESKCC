@@ -1,0 +1,137 @@
+/**
+ * Regras puras do chamado (sem banco): ciclo de status, rótulos e validações de texto.
+ * Especificação: documentacao/modulos/02_chamados_e_painel.md, seções 3.2 e 4.
+ */
+import type { OrigemChamado, StatusChamado, UrgenciaChamado } from "@/generated/prisma/enums";
+
+export const ROTULO_STATUS: Record<StatusChamado, string> = {
+  NOVO: "Novo",
+  EM_ATENDIMENTO: "Em atendimento",
+  AGUARDANDO_CLIENTE: "Aguardando cliente",
+  RESOLVIDO: "Resolvido",
+  FECHADO: "Fechado",
+  CANCELADO: "Cancelado",
+};
+
+/** Rótulo mostrado ao cliente no portal (documentação central 5.2). */
+export const ROTULO_STATUS_PORTAL: Record<StatusChamado, string> = {
+  NOVO: "Aberto",
+  EM_ATENDIMENTO: "Aberto",
+  AGUARDANDO_CLIENTE: "Aguardando sua resposta",
+  RESOLVIDO: "Resolvido",
+  FECHADO: "Fechado",
+  CANCELADO: "Cancelado",
+};
+
+export const ROTULO_URGENCIA: Record<UrgenciaChamado, string> = {
+  URGENTE: "Urgente",
+  ALTA: "Alta",
+  MEDIA: "Média",
+  BAIXA: "Baixa",
+};
+
+export const ROTULO_ORIGEM: Record<OrigemChamado, string> = {
+  PORTAL: "Portal",
+  EMAIL: "E-mail",
+  WHATSAPP: "WhatsApp",
+  TELEFONE: "Telefone",
+  API: "API",
+  INTERNO: "Interno",
+};
+
+export const URGENCIAS = ["URGENTE", "ALTA", "MEDIA", "BAIXA"] as const satisfies UrgenciaChamado[];
+export const STATUS = ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "FECHADO", "CANCELADO"] as const;
+/** Origens que o agente escolhe ao abrir pelo atendimento (portal e API têm caminhos próprios). */
+export const ORIGENS_DO_AGENTE = ["TELEFONE", "WHATSAPP", "EMAIL", "INTERNO"] as const satisfies OrigemChamado[];
+
+export function statusAberto(s: StatusChamado): boolean {
+  return s === "NOVO" || s === "EM_ATENDIMENTO" || s === "AGUARDANDO_CLIENTE";
+}
+
+/** Fechado e cancelado só aceitam nota interna. */
+export function statusEncerrado(s: StatusChamado): boolean {
+  return s === "FECHADO" || s === "CANCELADO";
+}
+
+/**
+ * Mudanças de status que o agente pode pedir diretamente (seção 4). FECHADO vem só da aprovação do cliente
+ * (Etapa 3) ou da pesquisa/30 dias (Etapa 5); NOVO nunca é escolhido.
+ */
+const TRANSICOES_DO_AGENTE: Record<StatusChamado, readonly StatusChamado[]> = {
+  NOVO: ["EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "CANCELADO"],
+  EM_ATENDIMENTO: ["AGUARDANDO_CLIENTE", "RESOLVIDO", "CANCELADO"],
+  AGUARDANDO_CLIENTE: ["EM_ATENDIMENTO", "RESOLVIDO", "CANCELADO"],
+  RESOLVIDO: ["EM_ATENDIMENTO"],
+  FECHADO: [],
+  CANCELADO: [],
+};
+
+export function transicaoPermitida(de: StatusChamado, para: StatusChamado): boolean {
+  return TRANSICOES_DO_AGENTE[de].includes(para);
+}
+
+export function destinosPermitidos(de: StatusChamado): readonly StatusChamado[] {
+  return TRANSICOES_DO_AGENTE[de];
+}
+
+/** Ação do editor de resposta pública → status de destino. */
+export const ACOES_RESPOSTA = {
+  RESPONDER: "EM_ATENDIMENTO",
+  AGUARDAR_CLIENTE: "AGUARDANDO_CLIENTE",
+  RESOLVER: "RESOLVIDO",
+} as const satisfies Record<string, StatusChamado>;
+export type AcaoResposta = keyof typeof ACOES_RESPOSTA;
+
+export const LIMITES = {
+  assuntoMin: 10,
+  assuntoMax: 150,
+  descricaoMax: 20_000,
+  mensagemMax: 20_000,
+  motivoMin: 5,
+  tagMax: 50,
+  tagsPorChamado: 10,
+  observadoresPorChamado: 20,
+} as const;
+
+/** Assunto: espaços normalizados; null se fora de 10 a 150 caracteres. */
+export function normalizarAssunto(texto: string): string | null {
+  const a = texto.replace(/\s+/g, " ").trim();
+  return a.length >= LIMITES.assuntoMin && a.length <= LIMITES.assuntoMax ? a : null;
+}
+
+/** Texto de mensagem, nota ou descrição: sem espaços nas pontas; null se vazio ou longo demais. */
+export function normalizarTexto(texto: string, max: number = LIMITES.mensagemMax): string | null {
+  const t = texto.replace(/\r\n/g, "\n").trim();
+  return t.length > 0 && t.length <= max ? t : null;
+}
+
+/** Tags: minúsculas, sem repetição; recusa tag vazia, longa demais ou mais de 10. */
+export function normalizarTags(tags: readonly string[]): { tags: string[] } | { erro: string } {
+  const unicas = [...new Set(tags.map((t) => t.replace(/\s+/g, " ").trim().toLowerCase()).filter(Boolean))];
+  if (unicas.length > LIMITES.tagsPorChamado) return { erro: `No máximo ${LIMITES.tagsPorChamado} tags.` };
+  if (unicas.some((t) => t.length > LIMITES.tagMax)) return { erro: `Tag com no máximo ${LIMITES.tagMax} caracteres.` };
+  return { tags: unicas };
+}
+
+/** Valor de campo adicional conforme o tipo; null = inválido. Data no formato AAAA-MM-DD. */
+export function normalizarValorCampo(
+  tipo: "TEXTO" | "NUMERO" | "DATA" | "LISTA",
+  valor: string,
+  opcoes: readonly string[],
+): string | null {
+  const v = valor.trim();
+  if (!v || v.length > 1000) return null;
+  switch (tipo) {
+    case "TEXTO":
+      return v;
+    case "NUMERO":
+      return /^-?\d+([.,]\d+)?$/.test(v) ? v.replace(",", ".") : null;
+    case "DATA": {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+      const d = new Date(`${v}T00:00:00Z`);
+      return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v) ? v : null;
+    }
+    case "LISTA":
+      return opcoes.includes(v) ? v : null;
+  }
+}

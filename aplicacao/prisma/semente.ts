@@ -114,11 +114,124 @@ async function principal() {
   }
 
   const servicosCriados = await semearCatalogo(equipes);
+  const chamadosCriados = await semearChamados(equipes);
 
   console.log(
     `Semente aplicada: ${EMPRESAS.length} empresas, ${AGENTES.length} agentes, ${CLIENTES.length} clientes` +
-      (servicosCriados ? `, ${servicosCriados} serviços no catálogo.` : "."),
+      (servicosCriados ? `, ${servicosCriados} serviços no catálogo` : "") +
+      (chamadosCriados ? `, ${chamadosCriados} chamados fictícios.` : "."),
   );
+}
+
+// ─── Chamados fictícios (passo 2 da Etapa 2), gerados pelas próprias regras do servidor ───
+
+const ASSUNTOS = [
+  "Saldo do extrato não confere com o sistema",
+  "Arquivo OFX não é lido na importação",
+  "Dúvida sobre regra de rateio entre filiais",
+  "Plano de contas importado com códigos trocados",
+  "Treinamento para novo colaborador do escritório",
+  "Lançamentos duplicados após conciliação automática",
+  "Dúvida sobre retenção de ISS na nota de serviço",
+  "Extrato do mês anterior aparece em branco",
+  "Erro ao vincular conta bancária à empresa",
+  "Mapeamento de contas para o layout do sistema contábil",
+];
+
+async function autorDemo(email: string) {
+  const p = await banco.pessoa.findUniqueOrThrow({
+    where: { email },
+    include: { perfilAcesso: { include: { permissoes: true } } },
+  });
+  return { id: p.id, situacaoAcesso: p.situacaoAcesso, tipo: p.tipo, permissoes: new Set(p.perfilAcesso?.permissoes.map((x) => x.chave) ?? []) };
+}
+
+/**
+ * Cerca de 40 chamados em todos os status, para cada visão de fábrica mostrar algo. Só se não houver chamados.
+ * FECHADO não tem caminho pelo agente (vem da aprovação do cliente ou da pesquisa): a semente simula direto.
+ */
+async function semearChamados(equipes: Map<string, { id: string }>): Promise<number> {
+  if ((await banco.chamado.count()) > 0) return 0;
+  const s = await import("@/modulos/chamados/servico");
+  const n1 = await autorDemo("n1@conciliadorcontabil.exemplo");
+  const n2 = await autorDemo("n2@conciliadorcontabil.exemplo");
+  const cs = await autorDemo("cs@conciliadorcontabil.exemplo");
+  const fin = await autorDemo("financeiro@conciliadorcontabil.exemplo");
+  const clientes = await banco.pessoa.findMany({ where: { email: { in: CLIENTES.map((c) => c.email) } }, orderBy: { email: "asc" } });
+  const folhas = await banco.servico.findMany({ where: { paiId: { not: null }, ativo: true }, include: { pai: true }, orderBy: { nome: "asc" } });
+  const campoBanco = await banco.campoAdicional.findUnique({ where: { nome: "Banco" } });
+  const urgencias = ["MEDIA", "ALTA", "BAIXA", "URGENTE", "MEDIA"] as const;
+  const fila = (nome: string) => equipes.get(nome)!.id;
+
+  let total = 0;
+  for (let i = 0; i < 40; i++) {
+    const solicitante = clientes[i % clientes.length];
+    const servico = folhas[i % folhas.length];
+    const r = await s.abrirChamado(n1, {
+      solicitanteId: solicitante.id,
+      organizacaoId: (await banco.vinculoOrganizacao.findFirstOrThrow({ where: { pessoaId: solicitante.id } })).organizacaoId,
+      servicoId: servico.id,
+      urgencia: urgencias[i % urgencias.length],
+      assunto: ASSUNTOS[i % ASSUNTOS.length],
+      descricao: `Chamado fictício de demonstração nº ${i + 1}.\nDescrição do problema relatado pelo cliente.`,
+      origem: i % 3 === 0 ? "EMAIL" : i % 3 === 1 ? "TELEFONE" : "WHATSAPP",
+      tags: i % 4 === 0 ? ["demonstracao"] : [],
+      campos: servico.pai?.nome === "Conciliação bancária" && campoBanco ? { [campoBanco.id]: "Banco Alfa" } : {},
+    });
+    if (!("id" in r)) throw new Error(`Semente de chamados: ${JSON.stringify(r.erros)}`);
+    const id = r.id;
+    total++;
+
+    if (i < 8) continue; // Novos do N1
+    if (i < 14) {
+      await s.assumir(n1, id);
+      await s.responder(n1, id, "Olá! Já estou verificando.");
+      continue;
+    }
+    if (i < 18) {
+      await s.encaminhar(n1, id, { equipeId: fila("Suporte – N2") }); // Novos do N2
+      continue;
+    }
+    if (i < 22) {
+      await s.responder(n1, id, "Vou encaminhar para o time especializado.");
+      await s.encaminhar(n1, id, { equipeId: fila("Suporte – N2"), responsavelId: n2.id }); // aguardando a Carla
+      continue;
+    }
+    if (i < 26) {
+      await s.encaminhar(n1, id, { equipeId: fila("Suporte – N2"), responsavelId: n2.id });
+      await s.responder(n2, id, "Pode nos enviar o extrato do período?", "AGUARDAR_CLIENTE");
+      continue;
+    }
+    if (i < 29) {
+      await s.assumir(n1, id);
+      await s.responder(n1, id, "Precisamos de mais detalhes.", "AGUARDAR_CLIENTE");
+      await s.registrarMensagemDoCliente(solicitante.id, id, "Segue o detalhe pedido."); // cliente respondeu
+      continue;
+    }
+    if (i < 37) {
+      const resp = i % 2 ? n2 : n1;
+      if (resp === n2) await s.encaminhar(n1, id, { equipeId: fila("Suporte – N2"), responsavelId: n2.id });
+      else await s.assumir(n1, id);
+      await s.registrarNotaInterna(resp, id, "Nota interna: conferido com o financeiro do cliente.");
+      await s.responder(resp, id, "Ajuste feito. Pode conferir?", "RESOLVER");
+      if (i >= 33) {
+        // Simula a aprovação do cliente / pesquisa (Etapas 3 e 5).
+        await banco.$transaction([
+          banco.interacao.create({ data: { chamadoId: id, tipo: "EVENTO", autorId: solicitante.id, evento: "STATUS_ALTERADO", antes: { status: "RESOLVIDO" }, depois: { status: "FECHADO" } } }),
+          banco.chamado.update({ where: { id }, data: { status: "FECHADO", fechadoEm: new Date(), versao: { increment: 1 } } }),
+        ]);
+      }
+      continue;
+    }
+    if (i === 37) {
+      await s.alterarStatus(n1, id, "CANCELADO", { motivo: "Aberto em duplicidade pelo cliente." });
+      continue;
+    }
+    // CS e Financeiro
+    const [equipe, autor] = i === 38 ? ["CS", cs] : ["Adm/Financeiro", fin];
+    await s.encaminhar(n1, id, { equipeId: fila(equipe), responsavelId: autor.id });
+  }
+  return total;
 }
 
 // Catálogo de exemplo (documentação central, seção 5.3) e campos adicionais. Só se o catálogo estiver vazio.

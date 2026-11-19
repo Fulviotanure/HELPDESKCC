@@ -137,7 +137,9 @@ Qualquer status aberto ──(cancelar, com motivo)──► CANCELADO
 
 - **Assumir** (responsável = eu) ou **atribuir** um chamado `NOVO` o passa a `EM_ATENDIMENTO`.
 - **Resposta pública do agente**: `NOVO` → `EM_ATENDIMENTO`; grava `primeiraRespostaEm` se vazio; limpa
-  `novoNaFilaDesde`; se quem respondeu é o responsável, limpa `aguardandoAgenteDesde`. O editor oferece "Responder", "Responder e aguardar cliente" e "Responder e resolver".
+  `novoNaFilaDesde`; se quem respondeu é o responsável (ou não há responsável), limpa `aguardandoAgenteDesde`. O editor oferece
+  "Responder" (→ Em atendimento, inclusive reabrindo um Resolvido), "Responder e aguardar cliente" e "Responder e
+  resolver".
 - **Mensagem do cliente** (função pronta e testada agora; usada pelo portal na Etapa 3 e pelo e-mail na Etapa 4):
   marca `aguardandoAgenteDesde`; em `AGUARDANDO_CLIENTE` volta a `EM_ATENDIMENTO`; em `RESOLVIDO` também reabre.
 - **Resolver** exige responsável. **Cancelar** exige motivo (vira evento). `FECHADO` e `CANCELADO` só aceitam nota
@@ -293,8 +295,13 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
    visões de fábrica em `src/modulos/chamados/visoes/definicoes.ts`, criadas pela inicialização; a migração
    acrescenta as permissões e filas de fábrica nos perfis já existentes (o N1 ganhou `chamados.ver_todos`). Os
    chamados fictícios entram no passo 2, gerados pelas próprias regras do servidor.
-2. Regras do chamado no servidor (abrir, responder, nota, mensagem do cliente, atribuir, transferir, status,
-   cancelar) e leitura para o cliente, com testes (critérios 1–7, 14); chamados fictícios na semente.
+2. ✅ Regras do chamado no servidor (abrir, responder, nota, mensagem do cliente, atribuir, transferir, status,
+   cancelar) e leitura para o cliente, com testes (critérios 1–7, 14); chamados fictícios na semente (19/11/2026).
+   Código: `src/modulos/chamados/regras.ts` (puro), `servico.ts` (cada alteração trava a linha com
+   `SELECT ... FOR UPDATE` e confere a versão, quando a tela a envia), `cliente.ts` (única leitura para o cliente,
+   com lista fechada de campos). Nota interna não muda a versão (não conflita com a edição dos campos). Mensagem do
+   cliente de quem não é solicitante nem observador, ou em chamado interno, responde "não encontrado". A semente
+   cria 40 chamados pelas próprias regras; os FECHADOS são simulados direto no banco (aprovação vem na Etapa 3).
 3. Menu lateral novo (Dashboard, grupos Tickets e Configurações expansíveis, seletor de fila atual), filas
    visíveis na tela do perfil, Dashboard vazio, `/atendimento` →
    Dashboard.

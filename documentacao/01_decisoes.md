@@ -30,6 +30,11 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-041 – Regras do chamado: detalhes de implementação
+- **Data:** 19/11/2026 · **Situação:** Vigente
+- **Decisão:** Alterações do chamado travam a linha (SELECT ... FOR UPDATE) e conferem a versão quando a tela envia; nota interna não incrementa a versão. Resposta pública limpa aguardandoAgente se quem responde é o responsável ou se não há responsável. Responder (sem aguardar/resolver) leva a Em atendimento, inclusive reabrindo Resolvido. Mensagem de cliente que não participa ou em chamado interno responde não encontrado (não revela existência). Leitura para o cliente só por cliente.ts, com select fechado.
+- **Motivo:** Passo 2 da Etapa 2 (19/11/2026): evitar perda de alteração simultânea e vazamento, e fechar casos que a especificação não detalhava.
+
 ### D-040 – Esquema da Etapa 2: escolhas de implementação
 - **Data:** 19/11/2026 · **Situação:** Vigente
 - **Decisão:** Chamado com numero autoincremento (sequência do PostgreSQL) separado do id UUID; servicoId anulável no banco com a obrigatoriedade no servidor; filas visíveis em perfil_fila e 'Todas as filas' como pessoa.filaAtualTodas; linha do tempo em interacao com gatilho (nada apagado, evento e mensagem pública imutáveis, nota interna só muda texto) e interacao_versao somente inclusão; autor da interação com chave RESTRICT (não SET NULL, que conflitaria com o gatilho); visões de fábrica definidas no código e criadas pela inicialização (chaveFabrica); dados de fábrica para instalações já existentes (N1 com chamados.ver_todos, exportar, visoes.gerenciar, perfil_fila) gravados na própria migração; validação do filtro feita à mão, sem biblioteca nova.
