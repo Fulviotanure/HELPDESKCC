@@ -303,10 +303,10 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
    cliente de quem não é solicitante nem observador, ou em chamado interno, responde "não encontrado". A semente
    cria 40 chamados pelas próprias regras; os FECHADOS são simulados direto no banco (aprovação vem na Etapa 3).
 3. ✅ Menu lateral novo (Dashboard, grupos Tickets e Configurações expansíveis, seletor de fila atual), filas
-   visíveis na tela do perfil, Dashboard vazio,  → Dashboard (19/11/2026). O grupo Tickets começa
+   visíveis na tela do perfil, Dashboard vazio, `/atendimento` → Dashboard (19/11/2026). O grupo Tickets começa
    aberto; o grupo da página atual também; a escolha de abrir/fechar fica no navegador. Seletor de fila em
-    com um formulário por fila (funciona sem JavaScript); servidor confere a fila em
-   . Editar perfil sem enviar filas mantém as atuais. Os links das visões e de
+   `<details>` com um formulário por fila (funciona sem JavaScript); o servidor confere a fila em
+   `src/modulos/chamados/filas.ts`. Editar perfil sem enviar filas mantém as atuais. Os links das visões e de
    "Novo ticket" levam a páginas dos passos 6 e 7; os contadores entram no passo 6.
 4. Catálogo de serviços e campos adicionais (telas de configuração).
 5. Visões: validação do filtro, motor de consulta, visões de fábrica e tela de configuração (filtros, colunas,
