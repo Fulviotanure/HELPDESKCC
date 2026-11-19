@@ -27,8 +27,10 @@ Atualizado em 18/11/2026. Lido no **início** de toda sessão e reescrito no **f
 
 1. **Usuário:** gerar um novo *client secret* no Google Cloud (o atual foi exposto no chat em 18/11/2026), trocar em
    `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
-2. Etapa 2 – Chamados e painel do atendente: escrever a especificação (`documentacao/modulos/02_...`) a partir da
-   documentação central, levar ao usuário para aprovação e só então construir.
+2. Etapa 2 – Chamados e painel do atendente: especificação **escrita em 19/11/2026**
+   (`documentacao/modulos/02_chamados_e_painel.md`, D-037: lista configurada pelo administrador, sem Kanban, menu
+   com Dashboard e grupos Tickets/Configurações expansíveis). **Usuário:** responder as 4 questões da seção 10 e
+   aprovar; depois construir na ordem da seção 9, um commit por passo.
 
 ## Pendências conhecidas
 

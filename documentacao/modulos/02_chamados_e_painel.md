@@ -1,0 +1,272 @@
+# Módulo 02 – Chamados e Painel do Atendente (Etapa 2)
+
+Situação: **especificação proposta em 19/11/2026, aguardando aprovação do usuário.** Requisitos de origem:
+documentação central, seções 3.3, 5, 6 e 18. Decisões: D-012, D-013, D-017, D-026, D-037.
+
+Nas telas o chamado se chama **ticket** (pedido do usuário: menu "Tickets"); no código, no banco e em tudo que o
+cliente recebe (e-mail, portal) continua **chamado** (D-013, D-017: "Chamado #N").
+
+## 1. Objetivo
+
+Permitir que a equipe abra, atenda e acompanhe chamados com dados fictícios: catálogo de serviços, ciclo de status,
+linha do tempo com resposta pública e nota interna, e uma **lista de tickets configurável** (colunas, ordem das
+colunas e filtros definidos pelo administrador), acessada por um menu lateral com grupos que abrem e fecham. É a base
+do portal do cliente (Etapa 3) e do SLA, anexos e e-mail (Etapa 4).
+
+## 2. Escopo
+
+| Entra | Fica para depois |
+| --- | --- |
+| Chamado com número sequencial `#N`, solicitante, organização, equipe, responsável, serviço, tipo, urgência, assunto, descrição, origem, interno/público, tags, observadores, justificativa | Anexos (Etapa 4) |
+| Catálogo de serviços em árvore, com orientação ao cliente e equipe responsável | Prazos e cronômetro de SLA, colunas de SLA, "Em risco de SLA" (Etapa 4) |
+| Ciclo de status (seção 4) com regras no servidor | Envio e recebimento de e-mail; a resposta pública fica registrada, sem envio (Etapa 4) |
+| Linha do tempo: resposta pública, nota interna, eventos automáticos imutáveis | Portal do cliente e página **Início do cliente** (Etapa 3) |
+| Abertura de chamado pelo agente (telefone, WhatsApp, e-mail, interno) | Pesquisa de satisfação, cobranças 2/4/6/30, fechamento automático, macros (Etapa 5) |
+| **Lista de tickets** com visões definidas pelo administrador: filtros, colunas e ordem das colunas (seção 5) | Atribuição automática (rodízio/carga) e disponibilidade do agente (Etapa 5, ver questão 2) |
+| Menu lateral novo: **Dashboard**, **Tickets** (grupo expansível com as visões), Configurações (grupo expansível) | Itens do Dashboard (o usuário vai definir) |
+| Ações em lote: assumir, transferir, alterar status, exportar CSV | Mesclar chamados (Etapa 5) |
+| Campos adicionais por serviço (motor simples, seção 3.5) | "Aguardando terceiro" (Q-04 em aberto) |
+| — | **Kanban: não existe** (D-037) |
+
+## 3. Modelo de dados
+
+### 3.1 Catálogo de serviços
+
+**`servico`** — `nome`, `paiId` (árvore; até 3 níveis), `orientacao` (texto exibido ao cliente na abertura),
+`equipeId` (equipe responsável, informativa nesta etapa), `ordem`, `ativo`. Serviço em uso é desativado, não apagado.
+Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado com `catalogo.gerenciar`.
+
+### 3.2 Chamado
+
+**`chamado`**
+
+| Campo | Regra |
+| --- | --- |
+| `id` | UUID (chave interna) |
+| `numero` | Inteiro sequencial único (sequência do PostgreSQL), exibido `#N` (D-017); nunca muda |
+| `solicitanteId` | Pessoa do tipo CLIENTE, ou AGENTE em chamado interno |
+| `organizacaoId` | Organização à qual o solicitante está vinculado (obrigatória para cliente) |
+| `equipeId` | Equipe atual. Chamado novo entra em **Suporte – N1** (seção 3.3 da documentação central) |
+| `responsavelId` | Agente atribuído (opcional) |
+| `servicoId` | Serviço folha ativo; **obrigatório** |
+| `tipo` | `REQUISICAO` (único valor por ora; enum pronto para outros) |
+| `urgencia` | `URGENTE`, `ALTA`, `MEDIA` (padrão), `BAIXA` |
+| `status` | `NOVO`, `EM_ATENDIMENTO`, `AGUARDANDO_CLIENTE`, `RESOLVIDO`, `FECHADO`, `CANCELADO` |
+| `assunto` | 10 a 150 caracteres |
+| `descricao` | Texto simples com quebras de linha, até 20.000 caracteres (formatação rica: questão 3) |
+| `origem` | `PORTAL`, `EMAIL`, `WHATSAPP`, `TELEFONE`, `API`, `INTERNO` |
+| `interno` | Sim = aberto pela equipe, nunca aparece ao cliente |
+| `justificativa` | Texto visível ao cliente |
+| `aguardandoAgenteDesde` | Preenchido quando o **cliente** manda mensagem pública; limpo quando um agente responde publicamente |
+| `primeiraRespostaEm`, `resolvidoEm`, `fechadoEm`, `canceladoEm` | Preenchidos pelas regras do servidor |
+| `versao` | Inteiro: edição com versão desatualizada é recusada ("alguém alterou este ticket, recarregue") |
+| `criadoEm`, `atualizadoEm`, `criadoPorId` | Auditoria |
+
+**`chamado_observador`** (chamado ↔ pessoa) · **`tag`** (`nome` único, minúsculo) e **`chamado_tag`**.
+
+### 3.3 Linha do tempo
+
+**`interacao`** — `chamadoId`, `tipo` (`MENSAGEM_PUBLICA`, `NOTA_INTERNA`, `EVENTO`), `autorId`, `texto`,
+`evento` (para `EVENTO`: código + antes/depois em JSON, ex.: status, responsável, equipe, serviço, urgência),
+`criadoEm`, `editadoEm`.
+
+- `EVENTO` é **imutável** (gatilho no banco, como em `historico_acesso`).
+- `MENSAGEM_PUBLICA` não é editada nem apagada (já foi ao cliente).
+- `NOTA_INTERNA`: só o autor edita; com `comentarios.editar_de_outros`, qualquer uma (D-012). Cada edição guarda o
+  texto anterior em **`interacao_versao`**.
+- Leitura para o cliente passa por uma única função do servidor que só devolve `MENSAGEM_PUBLICA` de chamados não
+  internos (e os eventos de status, com o rótulo do portal). Nota interna **nunca** sai dessa função.
+
+### 3.4 Visões da lista de tickets (D-037)
+
+**`visao_chamados`** — `nome`, `filtros` (JSON validado, seção 5.2), `colunas` (lista ordenada de chaves do
+catálogo de colunas), `ordenacao` (coluna + sentido), `ordem` (posição no menu), `ativa`, `fabrica` (pode ser
+restaurada ao padrão), `criadoPorId`, datas.
+
+Só quem tem a permissão nova **`visoes.gerenciar`** (de fábrica só Administradores) cria, edita, reordena, desativa
+ou exclui visões. Todo agente com `chamados.ver_todos` vê todas as visões ativas.
+
+### 3.5 Campos adicionais por serviço
+
+**`campo_adicional`** — `nome`, `tipo` (`TEXTO`, `NUMERO`, `DATA`, `LISTA`), `opcoes` (para lista),
+`visivelCliente`, `ativo`. **`servico_campo`** — serviço ↔ campo, `obrigatorio`, `ordem` (vale para os filhos).
+**`chamado_valor_campo`** — valor por chamado. Campos com `visivelCliente = não` são internos (DB, CS responsável,
+sequência...) e nunca vão ao cliente. Gerenciado com `catalogo.gerenciar`.
+
+### 3.6 Permissões
+
+| Chave | Situação | Uso |
+| --- | --- | --- |
+| `chamados.ver_todos` | já existe | Ver lista, visões e chamados (agente vê **todos**, seção 3.3 da documentação central) |
+| `chamados.editar` | já existe | Abrir, responder, nota, atribuir, transferir, mudar status, ações em lote |
+| `comentarios.editar_de_outros` | já existe | Editar nota interna de outro agente |
+| `catalogo.gerenciar` | já existe | Serviços e campos adicionais |
+| `visoes.gerenciar` | **nova** (grupo Configuração) | Configurar visões (filtros, colunas, ordem). Fábrica: Administradores |
+| `chamados.exportar` | **nova** (grupo Atendimento) | Exportar CSV. Fábrica: Supervisor e Administradores |
+
+## 4. Ciclo de status (regras no servidor)
+
+```text
+NOVO ──(assumir, atribuir ou responder)──► EM_ATENDIMENTO ◄──(cliente responde)── AGUARDANDO_CLIENTE
+                                              │    └──(responder e aguardar cliente)──►┘
+                                              └──(resolver)──► RESOLVIDO ──(reabrir)──► EM_ATENDIMENTO
+                                                                   └──(aprovação do cliente: Etapa 3; pesquisa
+                                                                       ou 30 dias: Etapa 5)──► FECHADO
+Qualquer status aberto ──(cancelar, com motivo)──► CANCELADO
+```
+
+- **Assumir** (responsável = eu) ou **atribuir** um chamado `NOVO` o passa a `EM_ATENDIMENTO`.
+- **Resposta pública do agente**: `NOVO` → `EM_ATENDIMENTO`; grava `primeiraRespostaEm` se vazio; limpa
+  `aguardandoAgenteDesde`. O editor oferece "Responder", "Responder e aguardar cliente" e "Responder e resolver".
+- **Mensagem do cliente** (função pronta e testada agora; usada pelo portal na Etapa 3 e pelo e-mail na Etapa 4):
+  marca `aguardandoAgenteDesde`; em `AGUARDANDO_CLIENTE` volta a `EM_ATENDIMENTO`; em `RESOLVIDO` também reabre.
+- **Resolver** exige responsável. **Cancelar** exige motivo (vira evento). `FECHADO` e `CANCELADO` só aceitam nota
+  interna; não voltam (caso novo = chamado novo).
+- **Transferir** muda equipe e/ou responsável; responsável precisa ser agente ativo. Transferir só de equipe limpa
+  o responsável.
+- Toda mudança de status, responsável, equipe, serviço, urgência ou assunto gera `EVENTO` na linha do tempo.
+
+## 5. Lista de tickets (D-037)
+
+### 5.1 Menu lateral
+
+```text
+Dashboard
+▾ Tickets                    ← grupo que abre/fecha ao clicar; lembra o estado por pessoa
+    Novos              12    ← visões ativas, na ordem definida pelo administrador, com contador
+    Atribuídos a mim    7
+    Aguardando agente   3
+    Concluídos          5
+    Finalizados        40
+    + Novo ticket
+Organizações
+Pessoas
+Aprovações
+▸ Configurações              ← também abre/fecha
+    Equipes · Perfis de acesso · Regras de associação · Classificações · Serviços · Campos adicionais ·
+    Visões de tickets
+```
+
+- **Não há "Início" para o agente.** `/atendimento` leva ao **Dashboard** (`/atendimento/dashboard`), que nesta etapa
+  é uma página vazia com o título e o aviso de que os indicadores serão definidos (o usuário vai passar os itens).
+- O grupo da página atual fica aberto; o estado aberto/fechado dos grupos fica no navegador (conveniência, não dado).
+- O "Início" passa a ser a página de entrada do **cliente** no portal (Etapa 3): seus tickets e outras informações.
+
+### 5.2 Visões de fábrica e filtros
+
+Visões criadas pela inicialização (editáveis pelo administrador; "restaurar padrão" volta à versão de fábrica):
+
+| Visão | Filtro de fábrica | Colunas de fábrica |
+| --- | --- | --- |
+| Novos | status = Novo **e** equipe ∈ *minhas equipes* | Urgência, Número, Assunto, Organização, Solicitante, Serviço, Criado em |
+| Atribuídos a mim | responsável = *eu* **e** status ∈ {Em atendimento, Aguardando cliente} | Urgência, Número, Assunto, Organização, Status, Atualizado em |
+| Aguardando agente | responsável = *eu* **e** aguardando resposta do agente = sim | Urgência, Número, Assunto, Organização, Aguardando desde |
+| Concluídos | responsável = *eu* **e** status = Resolvido | Número, Assunto, Organização, Resolvido em |
+| Finalizados | responsável = *eu* **e** status = Fechado (recebeu a avaliação ou fechou sozinho) | Número, Assunto, Organização, Fechado em |
+
+"Aguardando agente" é um recorte de "Atribuídos a mim": o cliente respondeu e a bola está com o agente.
+
+**Campos de filtro** (cada filtro é uma lista de condições ligadas por **E**; dentro de uma condição, os valores
+são **OU**): status, urgência, equipe (valores fixos ou *minhas equipes*), responsável (agentes, *eu* ou *sem
+responsável*), serviço (inclui os filhos), organização, solicitante, origem, tags, interno, aguardando resposta do
+agente, criado em e atualizado em (últimos N dias ou intervalo). *Eu* e *minhas equipes* são resolvidos para quem
+está vendo a lista.
+
+O JSON do filtro é validado no servidor contra uma lista fechada de campos e operadores; a consulta é montada pelo
+código (nada do filtro vira SQL direto). Filtro com campo, operador ou valor desconhecido é recusado ao salvar.
+
+### 5.3 Colunas e ordem
+
+Catálogo de colunas: Urgência (faixa colorida), Número, Assunto, Status, Solicitante, Organização, Responsável,
+Equipe, Serviço, Tipo, Origem, Tags, Criado em, Atualizado em (tempo relativo), Aguardando desde, 1ª resposta em,
+Resolvido em, Fechado em. Colunas de SLA entram na Etapa 4.
+
+Na configuração da visão (`/atendimento/configuracoes/visoes/<id>`), o administrador:
+
+- marca as colunas que aparecem e **arrasta para mudar a ordem** (também há botões ↑/↓, acessíveis por teclado);
+- escolhe a ordenação padrão (coluna e sentido);
+- monta os filtros (seção 5.2) e vê uma prévia de quantos tickets a visão traz;
+- muda a ordem das visões no menu e ativa/desativa cada uma.
+
+### 5.4 A lista em si
+
+`/atendimento/tickets?visao=<id>`: título da visão, campo de busca (número, assunto, solicitante, organização, sem
+diferenciar acento), tabela com as colunas da visão na ordem configurada, paginação. Clicar no cabeçalho ordena
+**só naquele momento** (não altera a visão). Linha clicável abre o ticket. Caixa de seleção por linha e no
+cabeçalho → barra de **ações em lote**: Assumir, Transferir (equipe/agente), Alterar status, Exportar CSV.
+Cada chamado do lote passa pelas mesmas regras da seção 4; o resultado diz quantos foram alterados e quais
+falharam e por quê. CSV com proteção contra fórmula (`=`, `+`, `-`, `@` no início são escapados).
+
+## 6. Telas
+
+| Rota | Quem | Conteúdo |
+| --- | --- | --- |
+| `/atendimento` | Agentes | Redireciona para o Dashboard |
+| `/atendimento/dashboard` | Agentes | Página reservada para indicadores (vazia nesta etapa) |
+| `/atendimento/tickets?visao=` | `chamados.ver_todos` | Lista da seção 5.4 |
+| `/atendimento/tickets/novo` | `chamados.editar` | Abertura pelo agente: solicitante (busca), organização (dos vínculos do solicitante), serviço (árvore, mostra a orientação), campos adicionais do serviço, urgência, assunto, descrição, origem, interno, tags, observadores |
+| `/atendimento/tickets/<numero>` | `chamados.ver_todos` | Cabeçalho (#N, assunto, status); coluna lateral editável (status, equipe, responsável, serviço, urgência, tags, observadores, campos adicionais, dados do solicitante, outros tickets da organização); linha do tempo; editor com abas **Resposta pública** e **Nota interna** (fundo amarelo e cadeado, identidade visual seção 4) |
+| `/atendimento/configuracoes/servicos` | `catalogo.gerenciar` | Árvore de serviços: criar, editar, mover, ordenar, desativar |
+| `/atendimento/configuracoes/campos` | `catalogo.gerenciar` | Campos adicionais e em quais serviços aparecem |
+| `/atendimento/configuracoes/visoes` (+ `/<id>`) | `visoes.gerenciar` | Lista e ordem das visões; edição de filtros, colunas e ordem das colunas |
+
+Sem a permissão, o item some do menu e o servidor recusa de qualquer forma.
+
+## 7. Dados fictícios (semente)
+
+Catálogo de exemplo da seção 5.3 da documentação central (Conciliação bancária › Divergência de saldo, Falha de
+leitura OFX/extrato; Mapeamento contábil › Plano de contas, Regras de rateio; Operacional › Treinamento, Dúvidas de
+regra fiscal), dois campos adicionais (ex.: "Banco" e "Data do extrato" em Conciliação bancária) e cerca de
+**40 chamados fictícios** em todos os status, com mensagens, notas e eventos, distribuídos entre os agentes de
+demonstração, para cada visão de fábrica mostrar algo.
+
+## 8. Critérios de aceite e testes
+
+| # | Critério | Teste |
+| --- | --- | --- |
+| 1 | Número sequencial e único, mesmo com aberturas simultâneas | Integração |
+| 2 | Assunto 10–150, serviço folha ativo obrigatório, solicitante vinculado à organização, campo adicional obrigatório exigido | Integração |
+| 3 | Transições da seção 4 aceitas; as demais recusadas (ex.: Fechado → Em atendimento; resolver sem responsável) | Unitário + integração |
+| 4 | Resposta do agente: Novo → Em atendimento, 1ª resposta gravada, "aguardando agente" limpo | Integração |
+| 5 | Mensagem do cliente: Aguardando cliente/Resolvido → Em atendimento e marca "aguardando agente" | Integração |
+| 6 | **Vazamento:** a leitura para cliente nunca devolve nota interna, campo interno nem chamado interno | Segurança |
+| 7 | Eventos imutáveis no banco; nota interna editada só pelo autor ou com `comentarios.editar_de_outros`, com versão guardada | Segurança |
+| 8 | Só `visoes.gerenciar` cria/edita visões; filtro com campo, operador ou valor desconhecido é recusado | Segurança |
+| 9 | *Eu* e *minhas equipes* resolvidos para quem vê; cada visão de fábrica traz exatamente o conjunto esperado | Integração |
+| 10 | Colunas só do catálogo; a lista respeita a ordem salva | Integração |
+| 11 | Ações em lote aplicam as regras por chamado e informam falhas parciais | Integração |
+| 12 | Exportar só com `chamados.exportar`; fórmula no CSV escapada | Segurança |
+| 13 | Agente sem `chamados.editar` só lê; cliente não acessa nenhuma rota/ação de tickets | Segurança |
+| 14 | Edição com versão desatualizada recusada | Integração |
+| 15 | Menu: grupos Tickets e Configurações abrem/fecham; visões ativas aparecem na ordem definida, com contador | Manual (captura) |
+
+Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filtros) e do **testador**.
+
+## 9. Ordem de construção (um commit por passo)
+
+1. Esquema (serviço, chamado, interação e versões, tags, observadores, visões, campos adicionais), gatilho de
+   imutabilidade dos eventos, permissões novas, semente.
+2. Regras do chamado no servidor (abrir, responder, nota, mensagem do cliente, atribuir, transferir, status,
+   cancelar) e leitura para o cliente, com testes (critérios 1–7, 14).
+3. Menu lateral novo (Dashboard, grupos Tickets e Configurações expansíveis), Dashboard vazio, `/atendimento` →
+   Dashboard.
+4. Catálogo de serviços e campos adicionais (telas de configuração).
+5. Visões: validação do filtro, motor de consulta, visões de fábrica e tela de configuração (filtros, colunas,
+   arrastar para ordenar) (critérios 8–10).
+6. Lista de tickets: colunas configuradas, ordenação, busca, paginação, contadores no menu.
+7. Tela do ticket e abertura pelo agente.
+8. Ações em lote e exportação CSV (critérios 11–13).
+9. Testes de segurança, auditor, testador, documentação.
+
+Arrastar colunas usa o recurso nativo do navegador (sem biblioteca nova).
+
+## 10. Questões para o usuário antes de construir
+
+1. **Visões de fábrica:** "Atribuídos a mim", "Aguardando agente", "Concluídos" e "Finalizados" mostram só os do
+   próprio agente (proposta). O administrador pode criar visões gerais ("Todos os concluídos" etc.). Confere?
+2. **Atribuição automática** (rodízio dentro da equipe, respeitando Ativo/Ausente/Indisponível) fica para a Etapa 5;
+   nesta etapa o agente **assume** os tickets da visão "Novos". Confere?
+3. **Descrição e respostas** em texto simples nesta etapa (negrito, listas e imagens coladas entram com o editor
+   rico, junto dos anexos na Etapa 4). Confere?
+4. **Equipe de entrada:** todo chamado novo cai em Suporte – N1 (documentação central 3.3), mesmo que o serviço
+   tenha outra equipe responsável. Confere, ou o serviço deve decidir a equipe?

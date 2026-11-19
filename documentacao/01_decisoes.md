@@ -30,6 +30,11 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-037 – Lista de tickets configurada pelo administrador, sem Kanban; menu com Dashboard e grupos expansíveis
+- **Data:** 19/11/2026 · **Situação:** Vigente
+- **Decisão:** A tela principal do atendente é a lista de tickets em visões. Visões (filtros, colunas e ordem das colunas, ordenação padrão, ordem no menu) são definidas só por quem tem a permissão nova visoes.gerenciar (fábrica: Administradores); agentes usam e podem ordenar/buscar só no momento. Não haverá Kanban. Menu do agente: Dashboard (página reservada, itens a definir), grupo Tickets expansível com as visões (Novos, Atribuídos a mim, Aguardando agente, Concluídos, Finalizados) e grupo Configurações expansível; sem página Início para o agente (/atendimento leva ao Dashboard). Início passa a ser a página de entrada do cliente no portal. 'Aguardando agente' = chamados em que a última mensagem pública é do cliente (campo aguardandoAgenteDesde). Nas telas o chamado se chama ticket; código, banco, e-mail e portal continuam com chamado.
+- **Motivo:** Pedido do usuário em 19/11/2026: configurar colunas, ordem e filtros de forma central e padronizada para a equipe; Kanban não é usado. Substitui D-011 (visões pessoais ou compartilhadas e Kanban opcional).
+
 ### D-036 – Cliente com CNPJ já cadastrado entra na hora (mantém D-027)
 - **Data:** 19/11/2026 · **Situação:** Vigente
 - **Decisão:** No primeiro acesso, o cliente que informa CNPJ de empresa já cadastrada continua sendo vinculado na hora como cliente comum (vê só os próprios chamados), sem conferir o domínio do e-mail e sem aprovação. Fica como está em D-027.
@@ -206,7 +211,7 @@ Modelo:
 - **Impacto:** módulo de permissões, linha do tempo, testes de segurança.
 
 ### D-011 – Grade com visões salvas como tela principal
-- **Data:** 18/11/2026 (requisito desde 11/11/2026) · **Situação:** Vigente
+- **Data:** 18/11/2026 (requisito desde 11/11/2026) · **Situação:** Substituída por D-037
 - **Decisão:** a tela principal do atendente é a grade com visões salvas (pessoais ou compartilhadas); Kanban é
   modo alternativo opcional.
 - **Motivo:** no Movidesk ~95% do trabalho acontece na grade.

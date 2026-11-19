@@ -200,19 +200,22 @@ exemplo inicial: Conciliação bancária (divergência de saldo, falha de leitur
 
 ## 6. Painel do atendente
 
-### 6.1 Grade com visões salvas (Confirmado — coração do sistema)
+### 6.1 Lista de tickets com visões (Confirmado — coração do sistema; D-037)
 
-- Visões ("abas") com filtros, colunas, ordenação e agrupamento; **pessoal** ou **compartilhada** (equipe/todos);
-  fixáveis na barra lateral.
-- Visões padrão: Meus chamados abertos · Não atribuídos · Minha equipe · Aguardando cliente · Em risco de SLA
-  (menos de 2 horas úteis) · Resolvidos recentemente.
+- Visões com filtros, colunas, **ordem das colunas** e ordenação, definidas **só pelo administrador**
+  (`visoes.gerenciar`) para toda a equipe; aparecem no grupo expansível **Tickets** do menu lateral. O agente
+  ordena e busca só no momento. Nas telas o chamado se chama "ticket".
+- Menu do agente: **Dashboard** (itens a definir) · **Tickets** (expansível) · cadastros · **Configurações**
+  (expansível). Sem página "Início" para o agente.
+- Visões padrão: Novos (das minhas equipes) · Atribuídos a mim · Aguardando agente (o cliente respondeu) ·
+  Concluídos (resolvidos) · Finalizados (fechados). Em risco de SLA entra com o SLA (Etapa 4).
 - Colunas: seleção, faixa de urgência, protocolo, assunto, organização, solicitante, responsável, status,
   SLA 1ª resposta, SLA solução, serviço, criação, última atualização (tempo relativo).
 - Ordenação padrão da triagem: SLA vencido → SLA a vencer (< 2 h úteis) → novos sem responsável → em atendimento
   por prazo.
 - **Ações em lote**: assumir, transferir para agente/equipe, alterar status, mesclar, exportar CSV/Excel.
 - Busca global: protocolo, solicitante, organização, palavra do assunto.
-- **Kanban** por status como modo alternativo (opcional; pode começar oculto).
+- **Sem Kanban** (D-037).
 
 ### 6.2 Tela do chamado (Confirmado)
 
@@ -229,7 +232,8 @@ exemplo inicial: Conciliação bancária (divergência de saldo, falha de leitur
 
 ## 7. Portal do cliente
 
-- Painel: abertos, **aguardando minha ação** (destaque), resolvidos recentes.
+- **Início** (página de entrada do cliente, D-037): abertos, **aguardando minha ação** (destaque), resolvidos
+  recentes e outras informações a definir.
 - Lista com protocolo, assunto, serviço, urgência, status, última atualização; busca por protocolo/assunto.
 - Abertura: assunto, serviço (com orientação), urgência, descrição, anexos (arrastar e soltar); botão desabilitado
   durante o envio; exibe protocolo e leva ao chamado; e-mail de confirmação.
