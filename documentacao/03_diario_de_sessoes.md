@@ -3,6 +3,7 @@
 Uma linha por sessão, a mais recente no topo. Preenchido por `automacao/sessao.ps1 fim -Resumo "..."`.
 
 <!-- NOVAS SESSÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
+- **19/11/2026** – Etapa 2, passos 5 a 9 (visões, lista, tela do ticket, lote/CSV, revisão) e ajuste do menu: Empresas, Agentes, Clientes e Aprovações dentro de Configurações: Etapa 2 (chamados e painel do atendente) concluida: passos 1 a 9, auditor (D-043) e testador; tag do filtro de visao normalizada como a gravada. 63 unitarios e 252 de integracao passando. Proximo: especificacao da Etapa 3 (portal do cliente). (115 arquivos alterados)
 - **19/11/2026** – Etapa 2, passo 4: telas de configuração do catálogo de serviços e dos campos adicionais: Etapa 2, passo 4: telas de serviços (árvore) e campos adicionais, com testes; SMTP padrão em 127.0.0.1. (13 arquivos alterados)
 - **19/11/2026** – Construir a Etapa 2 (especificação aprovada), começando pelo passo 1: esquema: Etapa 2: passos 1 a 3 construídos (esquema, regras do chamado com semente, menu lateral com seletor de fila). D-040 e D-041. (69 arquivos alterados)
 - **19/11/2026** – Escrever a especificação da Etapa 2: lista de tickets configurável (colunas, ordem, filtros), menu lateral com Dashboard e Tickets expansível, visões por situação: Especificação da Etapa 2 escrita (02_chamados_e_painel.md) com D-037: lista de tickets configurada pelo administrador, sem Kanban, menu com Dashboard e grupos expansíveis. Aguarda 4 respostas do usuário. (4 arquivos alterados)
