@@ -238,7 +238,9 @@ export async function abrirChamado(autor: AutorDaAcao, dados: DadosAbertura): Pr
       if (solicitante.tipo === "CLIENTE" && !vinculadas.includes(pedida)) erros.organizacaoId = "O solicitante não está vinculado a esta organização.";
       else if (!UUID.test(pedida) || !(await banco.organizacao.findFirst({ where: { id: pedida, excluidoEm: null } }))) erros.organizacaoId = "Organização inválida.";
       else organizacaoId = pedida;
-    } else if (solicitante.tipo === "CLIENTE") {
+    } else if (solicitante.tipo === "AGENTE") {
+      if (vinculadas.length === 1) organizacaoId = vinculadas[0]; // a empresa dos agentes (D-042)
+    } else {
       if (vinculadas.length === 1) organizacaoId = vinculadas[0];
       else erros.organizacaoId = vinculadas.length ? "Escolha a organização do solicitante." : "O solicitante não está vinculado a nenhuma organização.";
     }

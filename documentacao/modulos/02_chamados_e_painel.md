@@ -320,7 +320,12 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
 6. ✅ Lista de tickets: colunas configuradas, ordenação, busca, paginação, contadores no menu (19/11/2026).
    `/atendimento/tickets` sem visão abre a primeira ativa; visão com *fila atual* mostra a fila em uso; ponto âmbar no
    assunto = aguardando resposta do agente. A barra de lote e a exportação foram adiantadas para esta tela (passo 8).
-7. Tela do ticket e abertura pelo agente.
+7. ✅ Tela do ticket e abertura pelo agente (19/11/2026). Linha do tempo com descrição, mensagens, notas (editáveis
+   por quem pode, com edições guardadas) e eventos em texto; editor com as três ações de resposta; coluna lateral com
+   status, encaminhar (seletor agrupado por fila), dados (campos adicionais acompanham o serviço escolhido;
+   observadores entre as pessoas da empresa) e outros tickets da empresa. Formulários mandam a versão (critério 14).
+   Ticket interno para agente usa a empresa dos agentes quando ele só tem esse vínculo. Testado pela tela: abrir e
+   responder.
 8. Ações em lote e exportação CSV (critérios 11–13).
 9. Testes de segurança, auditor, testador, documentação.
 
