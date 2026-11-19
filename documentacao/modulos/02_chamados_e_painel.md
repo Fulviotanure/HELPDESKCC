@@ -327,7 +327,11 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
    regras da ação individual e as falhas voltam com número e motivo. CSV (separador ";", UTF-8 com BOM, fórmulas
    escapadas, sem notas) por POST em `/atendimento/tickets/exportar`, que recusa outra origem e quem não tem
    `chamados.exportar`. Equipe nova ou reativada entra nos perfis que acompanham todas as filas.
-9. Testes de segurança, auditor, testador, documentação.
+9. ✅ Testes de segurança, auditor, testador, documentação (19/11/2026). Achados do auditor corrigidos (D-043);
+   o testador acrescentou testes de borda (leitura do cliente, visões, lote, empresa dos agentes) e achou a tag do
+   filtro normalizada diferente da tag gravada (corrigido, com teste). Ficaram para depois: versão por ticket nas
+   ações em lote e privilégios do banco sobre os gatilhos de interação (Etapa 6). Testes: 63 unitários e 252 de
+   integração.
 
 Arrastar colunas usa o recurso nativo do navegador (sem biblioteca nova).
 

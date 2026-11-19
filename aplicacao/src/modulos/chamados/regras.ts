@@ -105,9 +105,14 @@ export function normalizarTexto(texto: string, max: number = LIMITES.mensagemMax
   return t.length > 0 && t.length <= max ? t : null;
 }
 
+/** Uma tag: espaços internos unificados, sem bordas, minúsculas. Usada ao gravar e ao filtrar (visões). */
+export function normalizarTag(tag: string): string {
+  return tag.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
 /** Tags: minúsculas, sem repetição; recusa tag vazia, longa demais ou mais de 10. */
 export function normalizarTags(tags: readonly string[]): { tags: string[] } | { erro: string } {
-  const unicas = [...new Set(tags.map((t) => t.replace(/\s+/g, " ").trim().toLowerCase()).filter(Boolean))];
+  const unicas = [...new Set(tags.map(normalizarTag).filter(Boolean))];
   if (unicas.length > LIMITES.tagsPorChamado) return { erro: `No máximo ${LIMITES.tagsPorChamado} tags.` };
   if (unicas.some((t) => t.length > LIMITES.tagMax)) return { erro: `Tag com no máximo ${LIMITES.tagMax} caracteres.` };
   return { tags: unicas };

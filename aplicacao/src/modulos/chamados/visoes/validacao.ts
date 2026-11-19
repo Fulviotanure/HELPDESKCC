@@ -2,6 +2,7 @@
  * Validação das visões (critério 8): o filtro, as colunas e a ordenação vêm de JSON salvo ou enviado pela tela e só
  * passam se baterem com a lista fechada de campos, operadores e valores. Nada daqui vira SQL direto.
  */
+import { LIMITES, normalizarTag } from "../regras";
 import { CHAVES_COLUNAS, type ChaveColuna, type Condicao, EU, FILA_ATUAL, type Filtro, MINHAS_EQUIPES, SEM_RESPONSAVEL } from "./definicoes";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,8 +59,9 @@ function validarCondicao(bruta: unknown): Resultado<Condicao> {
       return v ? { ok: { campo: c.campo, valores: v } } : { erro: `Valores inválidos em ${c.campo}.` };
     }
     case "tags": {
-      const v = deTodos((t) => typeof t === "string" && t.trim().length > 0 && t.length <= 50);
-      return v ? { ok: { campo: "tags", valores: [...new Set(v.map((t) => t.trim().toLowerCase()))] } } : { erro: "Tags inválidas no filtro." };
+      // Mesma normalização da tag gravada no ticket; senão "Banco  Alfa" no filtro nunca acharia "banco alfa".
+      const v = deTodos((t) => typeof t === "string" && normalizarTag(t).length > 0 && normalizarTag(t).length <= LIMITES.tagMax);
+      return v ? { ok: { campo: "tags", valores: [...new Set(v.map(normalizarTag))] } } : { erro: "Tags inválidas no filtro." };
     }
     case "interno":
     case "aguardandoAgente":

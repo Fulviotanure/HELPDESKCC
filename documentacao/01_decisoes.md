@@ -30,6 +30,11 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-043 – Correções da revisão de segurança da Etapa 2
+- **Data:** 19/11/2026 · **Situação:** Vigente
+- **Decisão:** Leitura do cliente (cliente.ts) recebe quem pede e confere a posse: solicitante, observador ou gestor (perfil com escopo ORGANIZACAO e vínculo de gestor) da empresa do chamado; mesma resposta para não existe e não é seu. Observador cliente só se vinculado à empresa do chamado (agente livre). Campo interno já preenchido não passa a visível ao cliente. Primeiro acesso de cliente recusa o CNPJ da empresa dos agentes. Abertura recusa solicitante bloqueado, recusado ou pendente. Nota interna travada na edição. Lote e exportação exigem também chamados.ver_todos; lote valida a forma do pedido e não para em erro inesperado. Exportação CSV exige Sec-Fetch-Site same-origin ou Origin igual à URL configurada. Consulta de CNPJ: sem redirecionamento, até 100 KB, https em produção, 10 consultas por minuto por pessoa (em memória). Busca avisa quando passa de 2.000 resultados. Equipe nova só entra nos perfis que veem todas quando há pelo menos 2 outras filas ativas. Ficam pendentes: versão por ticket nas ações em lote e privilégios do banco sobre os gatilhos de interacao (Etapa 6).
+- **Motivo:** Achados do auditor em 19/11/2026 (4 médios, 12 baixos; nenhum alto).
+
 ### D-042 – Consulta de CNPJ na BrasilAPI e empresa dos agentes
 - **Data:** 19/11/2026 · **Situação:** Vigente
 - **Decisão:** Cadastro de empresa ganha o botão Buscar dados do CNPJ na Receita: o servidor consulta a BrasilAPI (pública, gratuita, sem chave; URL trocável por CNPJ_API_URL) e preenche o formulário, que o agente confere e salva; falha ou CNPJ com letras = preencher à mão. Campos novos na organização: situação cadastral, data de abertura, natureza jurídica, porte, CNAE principal (ramo de atividade = descrição do CNAE) e cnpjConsultadoEm. Nova marcação empresaDosAgentes (no máximo uma, só EMPRESA, não pode ser excluída), definida por quem tem conta.configurar: vincula todos os agentes atuais; agentes cadastrados, aprovados ou o administrador inicial passam a ser vinculados automaticamente. A empresa Conciliador (CONCILIADOR CONTABIL LTDA) foi cadastrada no banco local pela consulta e marcada; em produção será cadastrada pela tela (ou virá da migração) e marcada pelo administrador.

@@ -414,7 +414,7 @@ Respondidas: Q-01 (numeração dos chamados) → D-017 · Q-02 (identidade visua
 | --- | --- | --- |
 | **0. Fundação** ✅ 18/11/2026 | Esqueleto Next.js + TypeScript, Docker Compose local (PostgreSQL, Redis, Mailpit), Prisma, testes e lint configurados, tema da identidade visual, `/api/saude`, git | `docker compose up` + app sobe; teste de exemplo verde (verificado) |
 | **1. Cadastros e acesso** ✅ 18/11/2026 | Organizações, departamentos, pessoas, equipes, perfis, regras de associação, busca, **login** (D-021) | CRUD com permissões testadas |
-| **2. Chamados e painel do atendente** | Chamado, catálogo, status, linha do tempo, resposta/nota interna, grade com visões, ações em lote | Fluxo completo com dados fictícios; teste de vazamento de nota |
+| **2. Chamados e painel do atendente** ✅ 19/11/2026 | Chamado, catálogo, status, linha do tempo, resposta/nota interna, grade com visões, ações em lote | Fluxo completo com dados fictícios; teste de vazamento de nota |
 | **3. Portal do cliente** | Abertura, acompanhamento, resposta, aprovação, Cliente Gestor | Teste de isolamento entre empresas |
 | **4. SLA, anexos, e-mail** | Motor de horas úteis, feriados, pausas, fila, armazenamento S3 compatível (D-021) e anexos com URL assinada, e-mail de entrada e saída | Casos de teste do SLA verdes; e-mails no Mailpit |
 | **5. Regras do negócio** | Cobranças 2/4/6/30, fechamento automático, pesquisa 0–10, alertas, macros, relatórios | Testes das regras verdes |

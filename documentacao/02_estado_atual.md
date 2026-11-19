@@ -1,6 +1,6 @@
 # Estado Atual
 
-Atualizado em 18/11/2026. Lido no **início** de toda sessão e reescrito no **fim** (`automacao/sessao.ps1`).
+Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **fim** (`automacao/sessao.ps1`).
 
 ## Onde estamos
 
@@ -22,23 +22,37 @@ Atualizado em 18/11/2026. Lido no **início** de toda sessão e reescrito no **f
   `/atendimento`). Decididas as duas pendências da etapa: agente só com e-mail @conciliadorcontabil.com.br no
   cadastro, troca de e-mail e convite (D-035, com teste); cliente com CNPJ existente continua entrando na hora (D-036).
   Testes: 38 unitários e 95 de integração passando.
+- **Etapa 2 – Chamados e painel do atendente: construída e revisada** (19/11/2026), passos 1 a 9 da especificação
+  `documentacao/modulos/02_chamados_e_painel.md`, um commit por passo:
+  - Chamado, interações imutáveis (notas internas editáveis com versões), tags, observadores, serviços em árvore e
+    campos adicionais; filas por perfil com seletor de fila atual; abrir, responder, nota, assumir, encaminhar,
+    status e dados no servidor com concorrência otimista.
+  - Lista de tickets por visões (filtro, colunas e ordem configurados pelo administrador; fábrica: Novos, Atribuídos
+    a mim, Aguardando agente, Concluídos, Finalizados, Todos), busca, contadores no menu, tela do ticket, abertura pelo
+    agente, ações em lote e exportação CSV.
+  - Menu: Dashboard (vazio por enquanto), Tickets e Configurações (Empresas, Agentes, Clientes, Aprovações...).
+  - Consulta de CNPJ na Receita (BrasilAPI) e empresa dos agentes (D-042): Conciliador cadastrado no banco local.
+  - Revisão do **auditor** (D-043) e do **testador**: achados corrigidos. Testes: 63 unitários e 252 de integração.
+  - Decisões da etapa: D-037 a D-043.
 
 ## Próximo passo
 
 1. **Usuário:** gerar um novo *client secret* no Google Cloud (o atual foi exposto no chat em 18/11/2026), trocar em
    `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
-2. Etapa 2 – Chamados e painel do atendente: especificação **aprovada em 19/11/2026**
-   (`documentacao/modulos/02_chamados_e_painel.md`, D-037 a D-041). **Construídos os passos 1 a 4** (seção 9):
-   esquema e migração, regras do chamado no servidor com 40 chamados fictícios na semente, menu lateral novo
-   (Dashboard, Tickets e Configurações expansíveis, seletor de fila), filas na tela do perfil, telas de serviços e campos
-   adicionais. Testes: 50 unitários e 126 de integração. **Próximo:** passo 5 (visões: filtros, colunas e ordem).
+2. **Usuário:** conferir a Etapa 2 no navegador e dizer o que entra no Dashboard.
+3. **Etapa 3 – Portal do cliente** (abertura, acompanhamento, resposta, aprovação, Cliente Gestor; seção 18 de
+   `00_documentacao_central.md`): escrever a especificação e aprovar antes de construir.
 
 ## Pendências conhecidas
 
 - **Usuário:** no `aplicacao/.env`, trocar `SMTP_HOST="localhost"` por `SMTP_HOST="127.0.0.1"` (com "localhost" o
   envio às vezes tenta o IPv6 e falha: testes de convite intermitentes em 19/11/2026).
 
-- Implantação (Etapa 6): configurar `advanced.ipAddress` (proxy confiável) no limite de tentativas e considerar
+- Produção: cadastrar o Conciliador (consulta de CNPJ) e marcá-lo como empresa dos agentes.
+- Ações em lote ainda não conferem a versão de cada ticket (auditoria B4): duas pessoas podem alterar o mesmo ticket
+  entre a lista e o envio do lote.
+- Implantação (Etapa 6): tirar UPDATE/DELETE do usuário da aplicação em `interacao` e `interacao_versao` (os gatilhos
+  protegem, mas o dono das tabelas pode desligá-los); configurar `advanced.ipAddress` (proxy confiável) no limite de tentativas e considerar
   limite por e-mail; tirar UPDATE/DELETE/TRUNCATE do usuário da aplicação em `historico_acesso`; plano de reversão
   das migrações.
 - Sem tela para restaurar organização excluída (aprovar cliente com CNPJ de empresa excluída só dá mensagem).
