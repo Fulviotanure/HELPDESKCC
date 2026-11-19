@@ -184,7 +184,8 @@ Google ──► e-mail @conciliadorcontabil.com.br verificado + hd do domínio?
 - O administrador inicial (`ADMINISTRADOR_INICIAL_EMAIL`, D-028) já existe como Administradores `ATIVA`.
 - Enquanto `PRIMEIRO_ACESSO`, `AGUARDANDO_APROVACAO` ou `RECUSADA`, a pessoa só vê a tela correspondente
   (formulário, "seu acesso está em análise" ou "acesso não aprovado"); nenhuma outra rota ou ação responde.
-- Cliente com CNPJ existente entra como **cliente comum** (só os próprios chamados), nunca como gestor.
+- Cliente com CNPJ existente entra como **cliente comum** (só os próprios chamados), nunca como gestor, sem conferir
+  o domínio do e-mail nem pedir aprovação (confirmado em D-036).
 - CNPJ inválido (dígito verificador) é recusado no formulário e no servidor.
 - Recusar pede motivo; a pessoa vê "acesso não aprovado" e pode procurar a equipe.
 
@@ -200,7 +201,8 @@ Google ──► e-mail @conciliadorcontabil.com.br verificado + hd do domínio?
 Mecanismo (18/11/2026): token de 256 bits; o banco guarda o SHA-256. Ao aceitar, a senha é gravada com o hash
 configurado no Better Auth (`$context.password.hash`) em `conta_acesso` (provedor `credential`), o convite é marcado
 como usado numa única atualização condicional (uso único mesmo com envios simultâneos) e a pessoa entra pelo
-`signInEmail`. Convidar agente exige `pessoas.cadastrar_agente`; vale a proteção 4 sobre o perfil da pessoa.
+`signInEmail`. Convidar agente exige `pessoas.cadastrar_agente`; vale a proteção 4 sobre o perfil da pessoa. Agente só
+recebe convite com e-mail @conciliadorcontabil.com.br (D-035).
 
 ### 4.2 Login e senha
 
@@ -217,6 +219,9 @@ como usado numa única atualização condicional (uso único mesmo com envios si
   classificação e perfil.
 - Ao digitar o e-mail de uma pessoa nova, o sistema sugere organização, perfil e classificação pela regra do
   domínio; o agente confirma.
+- **Agente só com e-mail @conciliadorcontabil.com.br** (D-035): cadastrar com perfil de agente ou trocar o e-mail de
+  um agente para outro domínio é recusado no servidor (depois das conferências de permissão). Cliente aceita qualquer
+  e-mail.
 - Excluir = exclusão lógica; some das listas, continua no histórico e nos chamados.
 
 ## 5. Telas

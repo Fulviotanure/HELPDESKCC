@@ -13,22 +13,22 @@ Atualizado em 18/11/2026. Lido no **início** de toda sessão e reescrito no **f
     aprovações; telas de organizações, pessoas, equipes, perfis (matriz), regras de associação e classificações.
   - Revisão do **auditor** e do **testador**: achados corrigidos (D-034). Testes: 38 unitários e 91 de integração
     passando; os 18 critérios de aceite têm teste automatizado.
-  - Decisões da etapa: D-023 a D-034.
+  - Decisões da etapa: D-023 a D-036.
 - Servidor local: `npm run dev` em `aplicacao/` → <http://localhost:3000>. Contas fictícias
   `admin@`, `supervisor@`, `n2@`, `cs@`, `financeiro@`, `n1@conciliadorcontabil.exemplo` e clientes `@alfa.exemplo`
   etc.; senha em `SENHA_DEMONSTRACAO` no `.env`. E-mails no Mailpit: <http://localhost:8025>.
 
+- 19/11/2026: **login Google testado de ponta a ponta** com o Google real (administrador inicial cai em
+  `/atendimento`). Decididas as duas pendências da etapa: agente só com e-mail @conciliadorcontabil.com.br no
+  cadastro, troca de e-mail e convite (D-035, com teste); cliente com CNPJ existente continua entrando na hora (D-036).
+  Testes: 38 unitários e 95 de integração passando.
+
 ## Próximo passo
 
-1. **Usuário decide** (perguntado em 18/11/2026, sem resposta ainda):
-   - Agente cadastrado/convidado com e-mail de fora do domínio: exigir @conciliadorcontabil.com.br para tipo AGENTE
-     (recomendado) ou exigir `pessoas.aprovar_agente` para criar agente. Hoje um N2 pode cadastrar um Gmail como
-     agente e convidá-lo com senha (pelo Google ele já é barrado: D-034).
-   - Cliente com CNPJ existente no primeiro acesso: entrar na hora só se o domínio do e-mail for da empresa
-     (recomendado) e, nos outros casos, aguardar aprovação. Hoje entra na hora como cliente comum (D-027).
-2. **Usuário:** criar as credenciais OAuth do Google e colar em `aplicacao/.env` (especificação, seção 9); depois
-   testar o login Google de ponta a ponta (ainda não testado com o Google real).
-3. Depois disso: Etapa 2 – Chamados e painel do atendente (escrever a especificação antes).
+1. **Usuário:** gerar um novo *client secret* no Google Cloud (o atual foi exposto no chat em 18/11/2026), trocar em
+   `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
+2. Etapa 2 – Chamados e painel do atendente: escrever a especificação (`documentacao/modulos/02_...`) a partir da
+   documentação central, levar ao usuário para aprovação e só então construir.
 
 ## Pendências conhecidas
 

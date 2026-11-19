@@ -5,6 +5,7 @@ import { banco } from "@/lib/banco";
 import { enviarEmail } from "@/lib/email";
 import { ErroValidacao } from "@/lib/erros";
 import { ErroPermissao, garantirPermissao, motivoParaNaoGerenciarPessoa } from "@/modulos/permissoes/regras";
+import { emailDeAgentePermitido, MENSAGEM_EMAIL_AGENTE } from "./google";
 import type { PessoaLogada } from "./sessao";
 
 /**
@@ -41,6 +42,7 @@ export async function enviarConvite(autor: PessoaLogada, pessoaId: string): Prom
     permissoesDoPerfilAtual: pessoa.perfilAcesso.permissoes.map((p) => p.chave),
   });
   if (motivo) throw new ErroPermissao(motivo);
+  if (pessoa.tipo === "AGENTE" && !emailDeAgentePermitido(pessoa.email)) throw new ErroValidacao(MENSAGEM_EMAIL_AGENTE);
 
   const token = randomBytes(32).toString("base64url");
   const agora = new Date();

@@ -26,7 +26,7 @@ async function agente(perfil: string) {
 
 async function pessoaSemAcesso(tipo: "AGENTE" | "CLIENTE", perfil: string) {
   return banco.pessoa.create({
-    data: { nome: "Convidada Teste", email: `c-${randomUUID()}@teste.exemplo`, tipo, perfilAcessoId: perfis.get(perfil)!, situacaoAcesso: "SEM_ACESSO" },
+    data: { nome: "Convidada Teste", email: `c-${randomUUID()}@${tipo === "AGENTE" ? "conciliadorcontabil.com.br" : "teste.exemplo"}`, tipo, perfilAcessoId: perfis.get(perfil)!, situacaoAcesso: "SEM_ACESSO" },
   });
 }
 

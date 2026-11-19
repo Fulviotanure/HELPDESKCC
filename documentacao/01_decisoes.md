@@ -30,6 +30,16 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-036 – Cliente com CNPJ já cadastrado entra na hora (mantém D-027)
+- **Data:** 19/11/2026 · **Situação:** Vigente
+- **Decisão:** No primeiro acesso, o cliente que informa CNPJ de empresa já cadastrada continua sendo vinculado na hora como cliente comum (vê só os próprios chamados), sem conferir o domínio do e-mail e sem aprovação. Fica como está em D-027.
+- **Motivo:** Escolha do usuário em 19/11/2026: prioriza não travar o cliente; o risco é limitado porque o cliente comum só enxerga os chamados que ele mesmo abrir. Alternativas descartadas: exigir domínio da empresa ou aprovação sempre.
+
+### D-035 – E-mail de agente só do domínio da empresa
+- **Data:** 19/11/2026 · **Situação:** Vigente
+- **Decisão:** Pessoa do tipo AGENTE só tem e-mail de login @conciliadorcontabil.com.br. Vale no cadastro (perfil de agente), na troca de e-mail de um agente e no envio de convite (agente antigo com e-mail de fora não recebe convite; outros dados dele continuam editáveis). A conferência roda depois das de permissão. Pelo Google a regra já valia (D-027/D-034: hd do Workspace).
+- **Motivo:** Fecha a brecha em que um N2 cadastrava um Gmail como agente e o convidava com senha, entrando na área de atendimento sem passar pela fila de aprovação de agentes. Escolha do usuário em 19/11/2026 (alternativa descartada: exigir pessoas.aprovar_agente para criar agente).
+
 ### D-034 – Correções da revisão de segurança da Etapa 1
 - **Data:** 18/11/2026 · **Situação:** Vigente
 - **Decisão:** Pessoas em PRIMEIRO_ACESSO, AGUARDANDO_APROVACAO ou RECUSADA só passam pela fila de aprovações (não se troca perfil, bloqueia, desbloqueia ou vincula por fora; só excluir). Trocar o e-mail de login apaga senha, Google, sessões e convites, volta a pessoa para SEM_ACESSO, avisa o endereço antigo e grava EMAIL_LOGIN_ALTERADO. Agente que entra pelo Google precisa ter, a cada login, id_token com e-mail do domínio verificado e hd. Mudança de gestor grava GESTOR_ALTERADO. Bloquear, excluir ou trocar perfil de administrador usa trava no banco (pg_advisory_xact_lock) para Administradores nunca ficar sem pessoa ativa. Login por senha recusado pelo gancho responde igual a senha errada; e-mail de redefinição é enviado sem aguardar. Reenvio de convite é condicional (não volta ATIVA para CONVIDADA). Aceite de convite confere o token antes de calcular o hash. BETTER_AUTH_URL obrigatória em produção. Cabeçalhos X-Frame-Options DENY, frame-ancestors none, Referrer-Policy same-origin e nosniff.

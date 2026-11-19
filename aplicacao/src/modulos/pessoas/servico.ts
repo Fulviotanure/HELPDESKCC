@@ -6,6 +6,7 @@ import { enviarEmail } from "@/lib/email";
 import { escaparLike, ITENS_POR_PAGINA } from "@/lib/busca";
 import { ErroValidacao } from "@/lib/erros";
 import { type ErrosCampos, emailValido, LeitorFormulario } from "@/lib/validacao";
+import { emailDeAgentePermitido, MENSAGEM_EMAIL_AGENTE } from "@/modulos/acesso/google";
 import { cpfValido, normalizarDocumento } from "@/modulos/documentos/cnpj-cpf";
 import type { ChavePermissao } from "@/modulos/permissoes/catalogo";
 import {
@@ -232,6 +233,9 @@ export async function criarPessoa(autor: AutorDaAcao, dados: FormData): Promise<
     perfil: { sistema: perfil.sistema, tipo: perfil.tipo, permissoes: new Set(perfil.permissoes.map((p) => p.chave)) },
   });
   if (motivo) return { erros: { perfilAcessoId: motivo } };
+  if (perfil.tipo === "AGENTE" && valores.email && !emailDeAgentePermitido(valores.email)) {
+    return { erros: { email: MENSAGEM_EMAIL_AGENTE } };
+  }
 
   if (organizacaoId && !(await banco.organizacao.findFirst({ where: { id: organizacaoId, excluidoEm: null } }))) {
     return { erros: { organizacaoId: "Organização inválida." } };
@@ -273,6 +277,9 @@ export async function atualizarPessoa(autor: AutorDaAcao, id: string, dados: For
   if (!l.valido) return { erros: l.erros };
 
   const emailMudou = (valores.email ?? null) !== (alvo.email ?? null);
+  if (emailMudou && alvo.tipo === "AGENTE" && valores.email && !emailDeAgentePermitido(valores.email)) {
+    return { erros: { email: MENSAGEM_EMAIL_AGENTE } };
+  }
   // Trocar o e-mail de login tira todo o acesso (senha, Google, sessões, convites): a pessoa volta a SEM_ACESSO e
   // precisa de novo convite ou entrar pelo Google com o e-mail novo. Impede tomar a conta pelo "esqueci a senha".
   const perdeAcesso = emailMudou && (alvo.situacaoAcesso === "ATIVA" || alvo.situacaoAcesso === "CONVIDADA");

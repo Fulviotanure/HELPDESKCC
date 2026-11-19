@@ -37,3 +37,9 @@ export function classificarContaGoogle(d: DeclaracoesGoogle | null): "AGENTE" | 
   const dominioEmail = d.email.slice(d.email.lastIndexOf("@") + 1);
   return dominioEmail === DOMINIO_AGENTES && d.hd === DOMINIO_AGENTES ? "AGENTE" : "CLIENTE";
 }
+
+/** D-035: pessoa do tipo AGENTE só tem e-mail de login do domínio da empresa (cadastro, troca de e-mail, convite). */
+export const MENSAGEM_EMAIL_AGENTE = `Agentes precisam de e-mail @${DOMINIO_AGENTES}.`;
+export function emailDeAgentePermitido(email: string): boolean {
+  return email.trim().toLowerCase().endsWith(`@${DOMINIO_AGENTES}`);
+}
