@@ -1,8 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import { acaoEscolherFila } from "@/app/atendimento/acoes";
 import { BotaoSair } from "@/componentes/BotaoSair";
+import { banco } from "@/lib/banco";
 import { obterPessoaLogada } from "@/modulos/acesso/sessao";
+import { situacaoFila, TODAS_AS_FILAS } from "@/modulos/chamados/filas";
 import type { ChavePermissao } from "@/modulos/permissoes/catalogo";
+import { type GrupoNavegacao, MenuNavegacao } from "./MenuNavegacao";
 
 interface ItemMenu {
   rotulo: string;
@@ -11,74 +15,114 @@ interface ItemMenu {
   permissoes: ChavePermissao[];
 }
 
-const MENU: { grupo?: string; itens: ItemMenu[] }[] = [
-  {
-    itens: [
-      { rotulo: "Início", href: "/atendimento", permissoes: [] },
-      { rotulo: "Organizações", href: "/atendimento/organizacoes", permissoes: ["organizacoes.ver"] },
-      { rotulo: "Pessoas", href: "/atendimento/pessoas", permissoes: ["pessoas.ver"] },
-      {
-        rotulo: "Aprovações",
-        href: "/atendimento/pessoas/aprovacoes",
-        permissoes: ["pessoas.aprovar_cliente", "pessoas.aprovar_agente"],
-      },
-    ],
-  },
-  {
-    grupo: "Configurações",
-    itens: [
-      { rotulo: "Equipes", href: "/atendimento/configuracoes/equipes", permissoes: ["equipes.gerenciar"] },
-      { rotulo: "Perfis de acesso", href: "/atendimento/configuracoes/perfis", permissoes: ["perfis.gerenciar"] },
-      {
-        rotulo: "Regras de associação",
-        href: "/atendimento/configuracoes/regras-associacao",
-        permissoes: ["regras_associacao.gerenciar"],
-      },
-      { rotulo: "Classificações", href: "/atendimento/configuracoes/classificacoes", permissoes: ["catalogo.gerenciar"] },
-    ],
-  },
+const CADASTROS: ItemMenu[] = [
+  { rotulo: "Organizações", href: "/atendimento/organizacoes", permissoes: ["organizacoes.ver"] },
+  { rotulo: "Pessoas", href: "/atendimento/pessoas", permissoes: ["pessoas.ver"] },
+  { rotulo: "Aprovações", href: "/atendimento/pessoas/aprovacoes", permissoes: ["pessoas.aprovar_cliente", "pessoas.aprovar_agente"] },
 ];
 
-/** Menu da área de atendimento. Só esconde o que a pessoa não pode usar: cada página confere de novo. */
+const CONFIGURACOES: ItemMenu[] = [
+  { rotulo: "Equipes", href: "/atendimento/configuracoes/equipes", permissoes: ["equipes.gerenciar"] },
+  { rotulo: "Perfis de acesso", href: "/atendimento/configuracoes/perfis", permissoes: ["perfis.gerenciar"] },
+  { rotulo: "Regras de associação", href: "/atendimento/configuracoes/regras-associacao", permissoes: ["regras_associacao.gerenciar"] },
+  { rotulo: "Classificações", href: "/atendimento/configuracoes/classificacoes", permissoes: ["catalogo.gerenciar"] },
+];
+
+/**
+ * Menu da área de atendimento (D-037): Dashboard, grupo Tickets com as visões ativas, cadastros e grupo
+ * Configurações; embaixo, a pessoa e o seletor de fila (D-038). Só esconde o que a pessoa não pode usar: cada página
+ * confere de novo.
+ */
 export async function MenuAtendimento() {
   const pessoa = await obterPessoaLogada();
   if (!pessoa || pessoa.tipo !== "AGENTE" || pessoa.situacaoAcesso !== "ATIVA") return null;
-  const visivel = (i: ItemMenu) => i.permissoes.length === 0 || i.permissoes.some((p) => pessoa.permissoes.has(p));
+  const pode = (i: ItemMenu) => i.permissoes.length === 0 || i.permissoes.some((p) => pessoa.permissoes.has(p));
+  const verTickets = pessoa.permissoes.has("chamados.ver_todos");
+
+  const [visoes, fila] = await Promise.all([
+    verTickets
+      ? banco.visaoChamados.findMany({ where: { ativa: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { id: true, nome: true } })
+      : Promise.resolve([]),
+    situacaoFila(pessoa),
+  ]);
+
+  const grupos: GrupoNavegacao[] = [
+    { itens: [{ rotulo: "Dashboard", href: "/atendimento/dashboard" }] },
+    {
+      titulo: "Tickets",
+      chave: "tickets",
+      abertoPorPadrao: true,
+      itens: verTickets
+        ? [
+            ...visoes.map((v) => ({ rotulo: v.nome, href: `/atendimento/tickets?visao=${v.id}` })),
+            ...(pessoa.permissoes.has("chamados.editar") ? [{ rotulo: "+ Novo ticket", href: "/atendimento/tickets/novo" }] : []),
+          ]
+        : [],
+    },
+    { itens: CADASTROS.filter(pode) },
+    { titulo: "Configurações", chave: "configuracoes", itens: CONFIGURACOES.filter(pode) },
+  ];
 
   return (
     <>
-      <nav className="flex-1 space-y-6" aria-label="Menu principal">
-        {MENU.map((g, i) => {
-          const itens = g.itens.filter(visivel);
-          if (!itens.length) return null;
-          return (
-            <div key={i}>
-              {g.grupo && <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wide opacity-70">{g.grupo}</p>}
-              <ul className="space-y-1">
-                {itens.map((item) => (
-                  <li key={item.href}>
-                    <Link href={item.href} className="block rounded-campo px-3 py-2 text-sm font-medium hover:bg-primaria-hover">
-                      {item.rotulo}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </nav>
+      <MenuNavegacao grupos={grupos} />
       <div className="mt-6 border-t border-primaria-hover pt-4 text-sm">
         <p className="font-semibold">{pessoa.nome}</p>
-        <p className="mb-2 text-xs opacity-80">{pessoa.perfilNome}</p>
+        {fila.visiveis.length > 0 ? (
+          <SeletorFila
+            atual={fila.todas ? "Todas as filas" : (fila.atual?.nome ?? "")}
+            opcoes={[
+              ...(fila.podeVerTodas ? [{ valor: TODAS_AS_FILAS, rotulo: "Todas as filas", atual: fila.todas }] : []),
+              ...fila.visiveis.map((f) => ({ valor: f.id, rotulo: f.nome, atual: !fila.todas && fila.atual?.id === f.id })),
+            ]}
+          />
+        ) : (
+          <p className="mb-2 text-xs opacity-80">{pessoa.perfilNome}</p>
+        )}
         <BotaoSair className="text-sm font-semibold text-destaque hover:underline" />
       </div>
     </>
   );
 }
 
+/** Fila atual embaixo do nome; ao clicar abre as filas visíveis do perfil. Cada opção é um formulário (sem JS). */
+function SeletorFila({ atual, opcoes }: { atual: string; opcoes: { valor: string; rotulo: string; atual: boolean }[] }) {
+  return (
+    <details className="group mb-3 mt-1">
+      <summary
+        className="flex cursor-pointer list-none items-center justify-between rounded-campo bg-primaria-hover/60 px-3 py-1.5 text-xs font-semibold hover:bg-primaria-hover"
+        title="Trocar a fila acompanhada"
+      >
+        <span>
+          <span className="sr-only">Fila atual: </span>
+          {atual}
+        </span>
+        <span aria-hidden="true" className="transition-transform group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <ul className="mt-1 space-y-0.5 rounded-campo bg-primaria-hover/60 p-1" aria-label="Filas que você acompanha">
+        {opcoes.map((o) => (
+          <li key={o.valor}>
+            <form action={acaoEscolherFila.bind(null, o.valor)}>
+              <button
+                type="submit"
+                aria-current={o.atual ? "true" : undefined}
+                className="w-full rounded-campo px-2 py-1 text-left text-xs hover:bg-primaria-hover aria-[current=true]:font-semibold aria-[current=true]:text-destaque"
+              >
+                {o.rotulo}
+              </button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function LogoBarra() {
   return (
-    <Link href="/atendimento" className="mb-8 block px-3">
+    <Link href="/atendimento/dashboard" className="mb-8 block px-3">
       <Image src="/marca/logo_horizontal_branco_verde.png" alt="Conciliador Contábil" width={1313} height={462} className="h-auto w-40" priority />
     </Link>
   );

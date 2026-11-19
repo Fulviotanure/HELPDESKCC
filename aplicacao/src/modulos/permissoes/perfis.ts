@@ -16,6 +16,8 @@ export interface DadosPerfil {
   escopoChamadosCliente: "PROPRIOS" | "ORGANIZACAO" | null;
   padrao: boolean;
   chaves: string[];
+  /** Filas (equipes) que o perfil acompanha (D-038). Só para perfil de agente. */
+  filas?: string[];
 }
 
 export async function listarPerfis(autor: AutorDaAcao) {
@@ -31,7 +33,7 @@ export async function obterPerfil(autor: AutorDaAcao, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   return banco.perfilAcesso.findUnique({
     where: { id },
-    include: { permissoes: { select: { chave: true } }, _count: { select: { pessoas: { where: { excluidoEm: null } } } } },
+    include: { permissoes: { select: { chave: true } }, filas: { select: { equipeId: true } }, _count: { select: { pessoas: { where: { excluidoEm: null } } } } },
   });
 }
 
@@ -58,9 +60,18 @@ function validarDados(autor: AutorDaAcao, dados: DadosPerfil) {
   return {
     nome,
     chaves,
+    // undefined = manter as filas atuais (na edição); perfil de cliente nunca tem fila.
+    filas: dados.tipo !== "AGENTE" ? [] : dados.filas === undefined ? null : [...new Set(dados.filas)].sort(),
     descricao: dados.descricao?.trim() || null,
     escopo: dados.tipo === "CLIENTE" ? dados.escopoChamadosCliente : null,
   };
+}
+
+/** Filas pedidas precisam ser equipes existentes. */
+async function validarFilas(filas: string[] | null): Promise<void> {
+  if (!filas) return;
+  if (filas.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new ErroValidacao("Fila inválida.");
+  if ((await banco.equipe.count({ where: { id: { in: filas } } })) !== filas.length) throw new ErroValidacao("Fila inválida.");
 }
 
 function nomeRepetido(erro: unknown) {
@@ -70,6 +81,7 @@ function nomeRepetido(erro: unknown) {
 export async function criarPerfil(autor: AutorDaAcao, dados: DadosPerfil): Promise<string> {
   garantirPermissao(autor, "perfis.gerenciar"); // proteção 1
   const v = validarDados(autor, dados);
+  await validarFilas(v.filas);
   try {
     return await banco.$transaction(async (tx) => {
       if (dados.padrao) await tx.perfilAcesso.updateMany({ where: { tipo: dados.tipo }, data: { padrao: false } });
@@ -81,6 +93,7 @@ export async function criarPerfil(autor: AutorDaAcao, dados: DadosPerfil): Promi
           escopoChamadosCliente: v.escopo,
           padrao: dados.padrao,
           permissoes: { create: v.chaves.map((chave) => ({ chave })) },
+          filas: { create: (v.filas ?? []).map((equipeId) => ({ equipeId })) },
         },
       });
       await tx.historicoAcesso.create({
@@ -100,11 +113,12 @@ export async function atualizarPerfil(
   dados: Omit<DadosPerfil, "tipo">,
 ): Promise<void> {
   garantirPermissao(autor, "perfis.gerenciar");
-  const perfil = await banco.perfilAcesso.findUnique({ where: { id }, include: { permissoes: true } });
+  const perfil = await banco.perfilAcesso.findUnique({ where: { id }, include: { permissoes: true, filas: true } });
   if (!perfil) throw new ErroValidacao("Perfil não encontrado.");
   const motivo = motivoParaNaoEditarPerfil(autor, perfil); // proteções 3 e 5
   if (motivo) throw new ErroPermissao(motivo);
   const v = validarDados(autor, { ...dados, tipo: perfil.tipo }); // o tipo não muda: há pessoas ligadas a ele
+  await validarFilas(v.filas);
 
   const antes = {
     nome: perfil.nome,
@@ -112,6 +126,7 @@ export async function atualizarPerfil(
     escopo: perfil.escopoChamadosCliente,
     padrao: perfil.padrao,
     chaves: perfil.permissoes.map((p) => p.chave).sort(),
+    filas: perfil.filas.map((f) => f.equipeId).sort(),
   };
   try {
     await banco.$transaction(async (tx) => {
@@ -124,13 +139,17 @@ export async function atualizarPerfil(
       });
       await tx.permissaoPerfil.deleteMany({ where: { perfilAcessoId: id } });
       await tx.permissaoPerfil.createMany({ data: v.chaves.map((chave) => ({ perfilAcessoId: id, chave })) });
+      if (v.filas) {
+        await tx.perfilFila.deleteMany({ where: { perfilAcessoId: id } });
+        await tx.perfilFila.createMany({ data: v.filas.map((equipeId) => ({ perfilAcessoId: id, equipeId })) });
+      }
       await tx.historicoAcesso.create({
         data: {
           evento: "PERFIL_ALTERADO",
           autorId: autor.id,
           perfilAlvoId: id,
           antes,
-          depois: { nome: v.nome, descricao: v.descricao, escopo: v.escopo, padrao: dados.padrao, chaves: [...v.chaves].sort() },
+          depois: { nome: v.nome, descricao: v.descricao, escopo: v.escopo, padrao: dados.padrao, chaves: [...v.chaves].sort(), filas: v.filas ?? antes.filas },
         },
       });
     });

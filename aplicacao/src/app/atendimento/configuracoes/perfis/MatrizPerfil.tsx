@@ -15,6 +15,7 @@ export function MatrizPerfil({
   podeConceder,
   somenteLeitura,
   motivoSomenteLeitura,
+  equipes,
 }: {
   acao: Acao;
   perfil: {
@@ -24,7 +25,11 @@ export function MatrizPerfil({
     escopoChamadosCliente: string | null;
     padrao: boolean;
     chaves: string[];
+    filas: string[];
+    sistema?: boolean;
   } | null;
+  /** Equipes ativas, para marcar as filas que o perfil acompanha (D-038). */
+  equipes: { id: string; nome: string }[];
   podeConceder: string[];
   somenteLeitura: boolean;
   motivoSomenteLeitura?: string;
@@ -33,6 +38,7 @@ export function MatrizPerfil({
   const [tipo, setTipo] = useState<"AGENTE" | "CLIENTE">(perfil?.tipo ?? "AGENTE");
   const marcadas = new Set(perfil?.chaves ?? []);
   const permitidas = new Set(podeConceder);
+  const filas = new Set(perfil?.filas ?? []);
 
   return (
     <form action={enviar} className="space-y-6">
@@ -78,6 +84,27 @@ export function MatrizPerfil({
           </label>
         </div>
 
+        {tipo === "AGENTE" && (
+          <fieldset className="rounded-cartao border border-borda p-4">
+            <legend className="px-1 text-sm font-semibold">Filas que este perfil acompanha</legend>
+            <p className="mb-3 text-xs text-texto-secundario">
+              Definem o que aparece em “Novos” e “Todos” no seletor de fila do menu. Qualquer agente abre qualquer ticket por
+              busca ou link.
+            </p>
+            {perfil?.sistema ? (
+              <p className="text-sm">Administradores acompanham todas as filas.</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {equipes.map((e) => (
+                  <label key={e.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="fila" value={e.id} defaultChecked={filas.has(e.id)} className="accent-primaria" />
+                    {e.nome}
+                  </label>
+                ))}
+              </div>
+            )}
+          </fieldset>
+        )}
         {tipo === "AGENTE" ? (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {GRUPOS_PERMISSAO.map((g) => (

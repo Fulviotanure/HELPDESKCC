@@ -86,6 +86,7 @@ function lerPerfil(dados: FormData): DadosPerfil {
     escopoChamadosCliente: escopo === "PROPRIOS" || escopo === "ORGANIZACAO" ? escopo : null,
     padrao: dados.get("padrao") === "on",
     chaves: dados.getAll("chave").filter((v): v is string => typeof v === "string"),
+    filas: dados.getAll("fila").filter((v): v is string => typeof v === "string"),
   };
 }
 

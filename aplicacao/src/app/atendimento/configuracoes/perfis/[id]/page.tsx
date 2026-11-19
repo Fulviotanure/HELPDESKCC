@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { BotaoComRetorno } from "@/componentes/BotaoComRetorno";
+import { banco } from "@/lib/banco";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { motivoParaNaoEditarPerfil, obterPerfil } from "@/modulos/permissoes/perfis";
 import { acaoExcluirPerfil, acaoSalvarPerfil } from "../../acoes";
@@ -13,7 +14,10 @@ export const metadata: Metadata = { title: "Perfil de acesso" };
 async function Conteudo({ params }: { params: PageProps<"/atendimento/configuracoes/perfis/[id]">["params"] }) {
   const autor = await exigirPermissao("perfis.gerenciar");
   const { id } = await params;
-  const perfil = await obterPerfil(autor, id);
+  const [perfil, equipes] = await Promise.all([
+    obterPerfil(autor, id),
+    banco.equipe.findMany({ where: { ativa: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+  ]);
   if (!perfil) notFound();
   const motivo = motivoParaNaoEditarPerfil(autor, perfil);
 
@@ -46,7 +50,10 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/configurac
             escopoChamadosCliente: perfil.escopoChamadosCliente,
             padrao: perfil.padrao,
             chaves: perfil.permissoes.map((p) => p.chave),
+            filas: perfil.filas.map((f) => f.equipeId),
+            sistema: perfil.sistema,
           }}
+          equipes={equipes}
           podeConceder={[...autor.permissoes]}
           somenteLeitura={Boolean(motivo)}
           motivoSomenteLeitura={motivo ?? undefined}
