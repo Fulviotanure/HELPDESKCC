@@ -9,7 +9,8 @@ const globalParaEmail = globalThis as unknown as { transporteEmail?: Transporter
 function transporte(): Transporter {
   if (!globalParaEmail.transporteEmail) {
     globalParaEmail.transporteEmail = nodemailer.createTransport({
-      host: process.env.SMTP_HOST ?? "localhost",
+      // 127.0.0.1, não "localhost": o Node pode tentar o IPv6 (::1) primeiro e o Mailpit só escuta em IPv4.
+      host: process.env.SMTP_HOST ?? "127.0.0.1",
       port: Number(process.env.SMTP_PORTA ?? 1025),
       secure: process.env.SMTP_SEGURO === "1",
       auth: process.env.SMTP_USUARIO

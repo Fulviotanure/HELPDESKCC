@@ -308,7 +308,10 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
    `<details>` com um formulário por fila (funciona sem JavaScript); o servidor confere a fila em
    `src/modulos/chamados/filas.ts`. Editar perfil sem enviar filas mantém as atuais. Os links das visões e de
    "Novo ticket" levam a páginas dos passos 6 e 7; os contadores entram no passo 6.
-4. Catálogo de serviços e campos adicionais (telas de configuração).
+4. ✅ Catálogo de serviços e campos adicionais (telas de configuração) (19/11/2026). Serviços: árvore com ↑/↓
+   (troca com o irmão), editar em linha, desativar/reativar; nome único entre irmãos; ciclo e 4º nível recusados
+   (`src/modulos/chamados/arvore.ts`). Campos: tipo não muda depois de preenchido em ticket; lista com 1 a 50
+   opções; ligar de novo ao mesmo serviço atualiza "obrigatório".
 5. Visões: validação do filtro, motor de consulta, visões de fábrica e tela de configuração (filtros, colunas,
    arrastar para ordenar) (critérios 8–10).
 6. Lista de tickets: colunas configuradas, ordenação, busca, paginação, contadores no menu.

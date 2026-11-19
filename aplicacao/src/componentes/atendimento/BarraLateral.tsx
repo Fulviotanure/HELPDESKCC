@@ -26,6 +26,8 @@ const CONFIGURACOES: ItemMenu[] = [
   { rotulo: "Perfis de acesso", href: "/atendimento/configuracoes/perfis", permissoes: ["perfis.gerenciar"] },
   { rotulo: "Regras de associação", href: "/atendimento/configuracoes/regras-associacao", permissoes: ["regras_associacao.gerenciar"] },
   { rotulo: "Classificações", href: "/atendimento/configuracoes/classificacoes", permissoes: ["catalogo.gerenciar"] },
+  { rotulo: "Serviços", href: "/atendimento/configuracoes/servicos", permissoes: ["catalogo.gerenciar"] },
+  { rotulo: "Campos adicionais", href: "/atendimento/configuracoes/campos", permissoes: ["catalogo.gerenciar"] },
 ];
 
 /**
