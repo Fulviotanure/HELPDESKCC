@@ -1,7 +1,7 @@
 # Módulo 02 – Chamados e Painel do Atendente (Etapa 2)
 
-Situação: **especificação proposta em 19/11/2026, aguardando aprovação do usuário.** Requisitos de origem:
-documentação central, seções 3.3, 5, 6 e 18. Decisões: D-012, D-013, D-017, D-026, D-037.
+Situação: **especificação proposta em 19/11/2026; respostas do usuário incorporadas (seção 10), falta aprovação.** Requisitos de origem:
+documentação central, seções 3.3, 5, 6 e 18. Decisões: D-012, D-013, D-017, D-026, D-037, D-038.
 
 Nas telas o chamado se chama **ticket** (pedido do usuário: menu "Tickets"); no código, no banco e em tudo que o
 cliente recebe (e-mail, portal) continua **chamado** (D-013, D-017: "Chamado #N").
@@ -22,7 +22,7 @@ do portal do cliente (Etapa 3) e do SLA, anexos e e-mail (Etapa 4).
 | Ciclo de status (seção 4) com regras no servidor | Envio e recebimento de e-mail; a resposta pública fica registrada, sem envio (Etapa 4) |
 | Linha do tempo: resposta pública, nota interna, eventos automáticos imutáveis | Portal do cliente e página **Início do cliente** (Etapa 3) |
 | Abertura de chamado pelo agente (telefone, WhatsApp, e-mail, interno) | Pesquisa de satisfação, cobranças 2/4/6/30, fechamento automático, macros (Etapa 5) |
-| **Lista de tickets** com visões definidas pelo administrador: filtros, colunas e ordem das colunas (seção 5) | Atribuição automática (rodízio/carga) e disponibilidade do agente (Etapa 5, ver questão 2) |
+| **Lista de tickets** com visões definidas pelo administrador: filtros, colunas e ordem das colunas (seção 5) | Atribuição automática (rodízio/carga) e disponibilidade do agente (Etapa 5, D-038) |
 | Menu lateral novo: **Dashboard**, **Tickets** (grupo expansível com as visões), Configurações (grupo expansível) | Itens do Dashboard (o usuário vai definir) |
 | Ações em lote: assumir, transferir, alterar status, exportar CSV | Mesclar chamados (Etapa 5) |
 | Campos adicionais por serviço (motor simples, seção 3.5) | "Aguardando terceiro" (Q-04 em aberto) |
@@ -53,7 +53,7 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 | `urgencia` | `URGENTE`, `ALTA`, `MEDIA` (padrão), `BAIXA` |
 | `status` | `NOVO`, `EM_ATENDIMENTO`, `AGUARDANDO_CLIENTE`, `RESOLVIDO`, `FECHADO`, `CANCELADO` |
 | `assunto` | 10 a 150 caracteres |
-| `descricao` | Texto simples com quebras de linha, até 20.000 caracteres (formatação rica: questão 3) |
+| `descricao` | Texto simples com quebras de linha, até 20.000 caracteres (editor com negrito e imagens depois, D-038) |
 | `origem` | `PORTAL`, `EMAIL`, `WHATSAPP`, `TELEFONE`, `API`, `INTERNO` |
 | `interno` | Sim = aberto pela equipe, nunca aparece ao cliente |
 | `justificativa` | Texto visível ao cliente |
@@ -85,6 +85,24 @@ restaurada ao padrão), `criadoPorId`, datas.
 
 Só quem tem a permissão nova **`visoes.gerenciar`** (de fábrica só Administradores) cria, edita, reordena, desativa
 ou exclui visões. Todo agente com `chamados.ver_todos` vê todas as visões ativas.
+
+### 3.4.1 Filas (D-038)
+
+**Fila = equipe.** Cada perfil de agente tem a lista de **filas visíveis** (`perfil_fila`: perfil ↔ equipe),
+marcada na tela do perfil por quem tem `perfis.gerenciar`. O perfil Administradores vê sempre todas.
+
+| Perfil (fábrica) | Filas visíveis |
+| --- | --- |
+| Suporte – N1 | Suporte – N1 |
+| Suporte – N2, Supervisor, Administradores | Todas |
+| CS | CS |
+| Financeiro-ADM | Adm/Financeiro |
+
+- **Fila atual** (`pessoa.filaAtualId`): escolhida no seletor embaixo do nome da pessoa, no menu lateral (mostra
+  a fila atual, ex.: "Suporte – N2"; ao clicar abre a lista das filas visíveis do perfil). Padrão: a primeira fila
+  visível de que a pessoa é membro; senão, a primeira visível. Fila que deixou de ser visível volta ao padrão.
+- A fila só decide **o que aparece em "Novos"**. **Não restringe o acesso ao ticket**: qualquer agente com
+  `chamados.ver_todos` abre qualquer chamado pela busca ou por link, em qualquer fila.
 
 ### 3.5 Campos adicionais por serviço
 
@@ -122,8 +140,16 @@ Qualquer status aberto ──(cancelar, com motivo)──► CANCELADO
   marca `aguardandoAgenteDesde`; em `AGUARDANDO_CLIENTE` volta a `EM_ATENDIMENTO`; em `RESOLVIDO` também reabre.
 - **Resolver** exige responsável. **Cancelar** exige motivo (vira evento). `FECHADO` e `CANCELADO` só aceitam nota
   interna; não voltam (caso novo = chamado novo).
-- **Transferir** muda equipe e/ou responsável; responsável precisa ser agente ativo. Transferir só de equipe limpa
-  o responsável.
+- **Entrada e encaminhamento:** todo chamado entra na fila **Suporte – N1** (o cliente não escolhe área). O N1
+  define o serviço e encaminha para a área certa.
+- **Seletor de responsável** (tela do ticket e ação em lote): lista agrupada por fila; cada agente ativo aparece
+  sob **cada** equipe de que é membro (quem está em duas áreas aparece nas duas). Todos os agentes são listados,
+  independentemente das filas visíveis de quem encaminha.
+  - Escolher **só a fila** (ex.: "Suporte – N2"): equipe = essa fila, responsável vazio → o ticket aparece em
+    "Novos" daquela fila (mesmo que alguém já o tivesse atendido).
+  - Escolher **uma pessoa** sob uma fila: equipe = essa fila, responsável = a pessoa (o servidor confere que ela é
+    agente ativo e membro da equipe) → o ticket vai para "Atribuídos a mim" dela; `NOVO` passa a `EM_ATENDIMENTO`.
+- **Assumir** (responsável = eu) mantém a fila do ticket.
 - Toda mudança de status, responsável, equipe, serviço, urgência ou assunto gera `EVENTO` na linha do tempo.
 
 ## 5. Lista de tickets (D-037)
@@ -145,6 +171,10 @@ Aprovações
 ▸ Configurações              ← também abre/fecha
     Equipes · Perfis de acesso · Regras de associação · Classificações · Serviços · Campos adicionais ·
     Visões de tickets
+─────────────
+Ana Administradora
+[ Suporte – N2  ▾ ]          ← fila atual; clicar abre as filas visíveis do perfil (seção 3.4.1)
+Sair
 ```
 
 - **Não há "Início" para o agente.** `/atendimento` leva ao **Dashboard** (`/atendimento/dashboard`), que nesta etapa
@@ -158,19 +188,20 @@ Visões criadas pela inicialização (editáveis pelo administrador; "restaurar 
 
 | Visão | Filtro de fábrica | Colunas de fábrica |
 | --- | --- | --- |
-| Novos | status = Novo **e** equipe ∈ *minhas equipes* | Urgência, Número, Assunto, Organização, Solicitante, Serviço, Criado em |
+| Novos | equipe = *fila atual* **e** sem responsável **e** status aberto (Novo, Em atendimento, Aguardando cliente) | Urgência, Número, Assunto, Organização, Solicitante, Serviço, Criado em |
 | Atribuídos a mim | responsável = *eu* **e** status ∈ {Em atendimento, Aguardando cliente} | Urgência, Número, Assunto, Organização, Status, Atualizado em |
 | Aguardando agente | responsável = *eu* **e** aguardando resposta do agente = sim | Urgência, Número, Assunto, Organização, Aguardando desde |
 | Concluídos | responsável = *eu* **e** status = Resolvido | Número, Assunto, Organização, Resolvido em |
 | Finalizados | responsável = *eu* **e** status = Fechado (recebeu a avaliação ou fechou sozinho) | Número, Assunto, Organização, Fechado em |
 
+"Novos" é a única visão de fábrica por fila; as outras quatro mostram só os tickets do próprio agente.
 "Aguardando agente" é um recorte de "Atribuídos a mim": o cliente respondeu e a bola está com o agente.
 
 **Campos de filtro** (cada filtro é uma lista de condições ligadas por **E**; dentro de uma condição, os valores
-são **OU**): status, urgência, equipe (valores fixos ou *minhas equipes*), responsável (agentes, *eu* ou *sem
+são **OU**): status, urgência, equipe (valores fixos, *fila atual* ou *minhas equipes*), responsável (agentes, *eu* ou *sem
 responsável*), serviço (inclui os filhos), organização, solicitante, origem, tags, interno, aguardando resposta do
-agente, criado em e atualizado em (últimos N dias ou intervalo). *Eu* e *minhas equipes* são resolvidos para quem
-está vendo a lista.
+agente, criado em e atualizado em (últimos N dias ou intervalo). *Eu*, *fila atual* e *minhas equipes* são
+resolvidos para quem está vendo a lista; *fila atual* só vale entre as filas visíveis do perfil.
 
 O JSON do filtro é validado no servidor contra uma lista fechada de campos e operadores; a consulta é montada pelo
 código (nada do filtro vira SQL direto). Filtro com campo, operador ou valor desconhecido é recusado ao salvar.
@@ -232,7 +263,9 @@ demonstração, para cada visão de fábrica mostrar algo.
 | 6 | **Vazamento:** a leitura para cliente nunca devolve nota interna, campo interno nem chamado interno | Segurança |
 | 7 | Eventos imutáveis no banco; nota interna editada só pelo autor ou com `comentarios.editar_de_outros`, com versão guardada | Segurança |
 | 8 | Só `visoes.gerenciar` cria/edita visões; filtro com campo, operador ou valor desconhecido é recusado | Segurança |
-| 9 | *Eu* e *minhas equipes* resolvidos para quem vê; cada visão de fábrica traz exatamente o conjunto esperado | Integração |
+| 9 | *Eu*, *fila atual* e *minhas equipes* resolvidos para quem vê; cada visão de fábrica traz exatamente o conjunto esperado | Integração |
+| 9a | Fila atual só entre as filas visíveis do perfil (escolher outra é recusado); N1 abre por link um ticket da fila do CS | Segurança |
+| 9b | Encaminhar só para a fila → aparece em "Novos" dela sem responsável; para pessoa → exige membro ativo da equipe | Integração |
 | 10 | Colunas só do catálogo; a lista respeita a ordem salva | Integração |
 | 11 | Ações em lote aplicam as regras por chamado e informam falhas parciais | Integração |
 | 12 | Exportar só com `chamados.exportar`; fórmula no CSV escapada | Segurança |
@@ -244,11 +277,13 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
 
 ## 9. Ordem de construção (um commit por passo)
 
-1. Esquema (serviço, chamado, interação e versões, tags, observadores, visões, campos adicionais), gatilho de
+1. Esquema (serviço, chamado, interação e versões, tags, observadores, visões, filas visíveis do perfil, fila
+   atual da pessoa, campos adicionais), gatilho de
    imutabilidade dos eventos, permissões novas, semente.
 2. Regras do chamado no servidor (abrir, responder, nota, mensagem do cliente, atribuir, transferir, status,
    cancelar) e leitura para o cliente, com testes (critérios 1–7, 14).
-3. Menu lateral novo (Dashboard, grupos Tickets e Configurações expansíveis), Dashboard vazio, `/atendimento` →
+3. Menu lateral novo (Dashboard, grupos Tickets e Configurações expansíveis, seletor de fila atual), filas
+   visíveis na tela do perfil, Dashboard vazio, `/atendimento` →
    Dashboard.
 4. Catálogo de serviços e campos adicionais (telas de configuração).
 5. Visões: validação do filtro, motor de consulta, visões de fábrica e tela de configuração (filtros, colunas,
@@ -260,13 +295,13 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
 
 Arrastar colunas usa o recurso nativo do navegador (sem biblioteca nova).
 
-## 10. Questões para o usuário antes de construir
+## 10. Respostas do usuário (19/11/2026, D-038)
 
-1. **Visões de fábrica:** "Atribuídos a mim", "Aguardando agente", "Concluídos" e "Finalizados" mostram só os do
-   próprio agente (proposta). O administrador pode criar visões gerais ("Todos os concluídos" etc.). Confere?
-2. **Atribuição automática** (rodízio dentro da equipe, respeitando Ativo/Ausente/Indisponível) fica para a Etapa 5;
-   nesta etapa o agente **assume** os tickets da visão "Novos". Confere?
-3. **Descrição e respostas** em texto simples nesta etapa (negrito, listas e imagens coladas entram com o editor
-   rico, junto dos anexos na Etapa 4). Confere?
-4. **Equipe de entrada:** todo chamado novo cai em Suporte – N1 (documentação central 3.3), mesmo que o serviço
-   tenha outra equipe responsável. Confere, ou o serviço deve decidir a equipe?
+1. Visões de fábrica: só os tickets do próprio agente, **exceto "Novos"**, que é por fila (seção 3.4.1).
+2. Atribuição automática fica para a Etapa 5; nesta etapa o agente assume os tickets em "Novos".
+3. Descrição e respostas em texto simples nesta etapa; editor com negrito e imagens depois.
+4. Todo chamado entra na fila Suporte – N1; o N1 escolhe o serviço e encaminha para a área (seção 4).
+5. Fila visível é configurada por perfil; a fila não restringe o acesso a um ticket específico (busca ou link).
+6. Encaminhar para a fila → "Novos" da fila; para uma pessoa → "Atribuídos a mim" dela.
+
+**Pendente:** o usuário começou a explicar uma regra ("Se a última...") que ficou cortada.

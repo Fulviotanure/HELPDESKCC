@@ -30,6 +30,11 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-038 – Filas por perfil, Novos por fila e encaminhamento pelo N1
+- **Data:** 19/11/2026 · **Situação:** Vigente
+- **Decisão:** Fila = equipe. Cada perfil de agente tem a lista de filas visíveis (perfil_fila), configurada na tela do perfil; Administradores veem todas. Fábrica: N1 → Suporte – N1; N2, Supervisor e Administradores → todas; CS → CS; Financeiro-ADM → Adm/Financeiro. A pessoa escolhe a fila atual no seletor embaixo do nome no menu lateral. A visão Novos = tickets da fila atual sem responsável e abertos; as demais visões de fábrica são só do próprio agente. A fila não restringe o acesso: qualquer agente abre qualquer ticket por busca ou link. Todo chamado entra em Suporte – N1; o N1 define o serviço e encaminha. Seletor de responsável agrupado por fila, cada agente sob cada equipe de que é membro: escolher só a fila manda para Novos dela (sem responsável); escolher a pessoa atribui (exige membro ativo da equipe). Atribuição automática fica para a Etapa 5; texto simples nesta etapa (editor rico depois).
+- **Motivo:** Respostas do usuário em 19/11/2026 às questões da especificação da Etapa 2.
+
 ### D-037 – Lista de tickets configurada pelo administrador, sem Kanban; menu com Dashboard e grupos expansíveis
 - **Data:** 19/11/2026 · **Situação:** Vigente
 - **Decisão:** A tela principal do atendente é a lista de tickets em visões. Visões (filtros, colunas e ordem das colunas, ordenação padrão, ordem no menu) são definidas só por quem tem a permissão nova visoes.gerenciar (fábrica: Administradores); agentes usam e podem ordenar/buscar só no momento. Não haverá Kanban. Menu do agente: Dashboard (página reservada, itens a definir), grupo Tickets expansível com as visões (Novos, Atribuídos a mim, Aguardando agente, Concluídos, Finalizados) e grupo Configurações expansível; sem página Início para o agente (/atendimento leva ao Dashboard). Início passa a ser a página de entrada do cliente no portal. 'Aguardando agente' = chamados em que a última mensagem pública é do cliente (campo aguardandoAgenteDesde). Nas telas o chamado se chama ticket; código, banco, e-mail e portal continuam com chamado.
