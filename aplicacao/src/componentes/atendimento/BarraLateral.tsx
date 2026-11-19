@@ -5,6 +5,7 @@ import { BotaoSair } from "@/componentes/BotaoSair";
 import { banco } from "@/lib/banco";
 import { obterPessoaLogada } from "@/modulos/acesso/sessao";
 import { situacaoFila, TODAS_AS_FILAS } from "@/modulos/chamados/filas";
+import { contarVisoes } from "@/modulos/chamados/visoes/consulta";
 import type { ChavePermissao } from "@/modulos/permissoes/catalogo";
 import { type GrupoNavegacao, MenuNavegacao } from "./MenuNavegacao";
 
@@ -41,11 +42,12 @@ export async function MenuAtendimento() {
   const pode = (i: ItemMenu) => i.permissoes.length === 0 || i.permissoes.some((p) => pessoa.permissoes.has(p));
   const verTickets = pessoa.permissoes.has("chamados.ver_todos");
 
-  const [visoes, fila] = await Promise.all([
+  const [visoes, fila, contagens] = await Promise.all([
     verTickets
       ? banco.visaoChamados.findMany({ where: { ativa: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { id: true, nome: true } })
       : Promise.resolve([]),
     situacaoFila(pessoa),
+    verTickets ? contarVisoes(pessoa) : Promise.resolve(new Map<string, number>()),
   ]);
 
   const grupos: GrupoNavegacao[] = [
@@ -56,7 +58,7 @@ export async function MenuAtendimento() {
       abertoPorPadrao: true,
       itens: verTickets
         ? [
-            ...visoes.map((v) => ({ rotulo: v.nome, href: `/atendimento/tickets?visao=${v.id}` })),
+            ...visoes.map((v) => ({ rotulo: v.nome, href: `/atendimento/tickets?visao=${v.id}`, contador: contagens.get(v.id) })),
             ...(pessoa.permissoes.has("chamados.editar") ? [{ rotulo: "+ Novo ticket", href: "/atendimento/tickets/novo" }] : []),
           ]
         : [],

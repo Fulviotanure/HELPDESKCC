@@ -12,7 +12,7 @@ export const COLUNAS = {
   assunto: { rotulo: "Assunto" },
   status: { rotulo: "Status" },
   solicitante: { rotulo: "Solicitante" },
-  organizacao: { rotulo: "Organização" },
+  organizacao: { rotulo: "Empresa" },
   responsavel: { rotulo: "Responsável" },
   equipe: { rotulo: "Fila" },
   servico: { rotulo: "Serviço" },

@@ -29,6 +29,12 @@
   --aviso: light-dark(#b45309, #fbbf24);
   --erro: light-dark(#c81e1e, #f87171);
   --info: light-dark(#1d5fd1, #60a5fa);
+
+  /* Chamado (identidade visual, seção 4) */
+  --laranja: #ea580c;
+  --neutro: #9a96a8;
+  --nota-fundo: light-dark(#fff8e1, #2e2510);
+  --nota-borda: #f5c451;
 }
 
 :root[data-tema="claro"] {
@@ -61,6 +67,10 @@
   --color-aviso: var(--aviso);
   --color-erro: var(--erro);
   --color-info: var(--info);
+  --color-laranja: var(--laranja);
+  --color-neutro: var(--neutro);
+  --color-nota-fundo: var(--nota-fundo);
+  --color-nota-borda: var(--nota-borda);
 
   --color-indigo-marca: #2b117c;
   --color-verde-marca: #28db89;

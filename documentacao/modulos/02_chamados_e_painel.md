@@ -317,7 +317,9 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
    (lista fechada; até 20 condições e 200 valores), `consulta.ts` (filtro → `where` do Prisma; busca sem acento
    limitada a 2.000 resultados; ordenação pedida inválida é ignorada), `servico.ts`. Visão de fábrica não é
    excluída (só desativada) e tem "Restaurar padrão". Datas do filtro no fuso de Brasília.
-6. Lista de tickets: colunas configuradas, ordenação, busca, paginação, contadores no menu.
+6. ✅ Lista de tickets: colunas configuradas, ordenação, busca, paginação, contadores no menu (19/11/2026).
+   `/atendimento/tickets` sem visão abre a primeira ativa; visão com *fila atual* mostra a fila em uso; ponto âmbar no
+   assunto = aguardando resposta do agente. A barra de lote e a exportação foram adiantadas para esta tela (passo 8).
 7. Tela do ticket e abertura pelo agente.
 8. Ações em lote e exportação CSV (critérios 11–13).
 9. Testes de segurança, auditor, testador, documentação.
