@@ -7,6 +7,7 @@ import { escaparLike, ITENS_POR_PAGINA } from "@/lib/busca";
 import { ErroValidacao } from "@/lib/erros";
 import { type ErrosCampos, emailValido, LeitorFormulario } from "@/lib/validacao";
 import { emailDeAgentePermitido, MENSAGEM_EMAIL_AGENTE } from "@/modulos/acesso/google";
+import { vincularAEmpresaDosAgentes } from "@/modulos/organizacoes/servico";
 import { cpfValido, normalizarDocumento } from "@/modulos/documentos/cnpj-cpf";
 import type { ChavePermissao } from "@/modulos/permissoes/catalogo";
 import {
@@ -252,6 +253,7 @@ export async function criarPessoa(autor: AutorDaAcao, dados: FormData): Promise<
           ...(organizacaoId ? { vinculos: { create: { organizacaoId, gestor } } } : {}),
         },
       });
+      if (perfil.tipo === "AGENTE") await vincularAEmpresaDosAgentes(tx, criada.id); // D-042
       await tx.historicoAcesso.create({
         data: {
           evento: "PESSOA_PERFIL_ALTERADO",

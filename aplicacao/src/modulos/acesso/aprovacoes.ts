@@ -1,5 +1,6 @@
 import "server-only";
 import { banco } from "@/lib/banco";
+import { vincularAEmpresaDosAgentes } from "@/modulos/organizacoes/servico";
 import { ErroValidacao } from "@/lib/erros";
 import { ErroPermissao, motivoParaNaoAtribuirPerfil } from "@/modulos/permissoes/regras";
 import type { PessoaLogada } from "./sessao";
@@ -133,6 +134,7 @@ export async function aprovarAgente(autor: PessoaLogada, pessoaId: string, perfi
       },
     }),
   ]);
+  await vincularAEmpresaDosAgentes(banco, pessoa.id); // D-042
 }
 
 async function perfilClienteComum() {

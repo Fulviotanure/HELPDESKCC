@@ -102,6 +102,9 @@ async function criarAdministradorInicial(db: PrismaClient, emailBruto: string, p
       ...(equipe ? { equipes: { create: { equipeId: equipe.id } } } : {}),
     },
   });
+  // Empresa dos agentes (D-042), se já marcada.
+  const empresa = await db.organizacao.findFirst({ where: { empresaDosAgentes: true, excluidoEm: null }, select: { id: true } });
+  if (empresa) await db.vinculoOrganizacao.create({ data: { pessoaId: pessoa.id, organizacaoId: empresa.id } });
   await db.historicoAcesso.create({
     data: {
       evento: "PESSOA_PERFIL_ALTERADO",

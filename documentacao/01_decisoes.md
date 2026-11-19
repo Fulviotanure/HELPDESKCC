@@ -30,6 +30,11 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-042 – Consulta de CNPJ na BrasilAPI e empresa dos agentes
+- **Data:** 19/11/2026 · **Situação:** Vigente
+- **Decisão:** Cadastro de empresa ganha o botão Buscar dados do CNPJ na Receita: o servidor consulta a BrasilAPI (pública, gratuita, sem chave; URL trocável por CNPJ_API_URL) e preenche o formulário, que o agente confere e salva; falha ou CNPJ com letras = preencher à mão. Campos novos na organização: situação cadastral, data de abertura, natureza jurídica, porte, CNAE principal (ramo de atividade = descrição do CNAE) e cnpjConsultadoEm. Nova marcação empresaDosAgentes (no máximo uma, só EMPRESA, não pode ser excluída), definida por quem tem conta.configurar: vincula todos os agentes atuais; agentes cadastrados, aprovados ou o administrador inicial passam a ser vinculados automaticamente. A empresa Conciliador (CONCILIADOR CONTABIL LTDA) foi cadastrada no banco local pela consulta e marcada; em produção será cadastrada pela tela (ou virá da migração) e marcada pelo administrador.
+- **Motivo:** Pedido do usuário em 19/11/2026: preencher a empresa a partir do CNPJ e ter o Conciliador como empresa oficial de todos os agentes. BrasilAPI: sem custo nem chave, dados públicos da Receita.
+
 ### D-041 – Regras do chamado: detalhes de implementação
 - **Data:** 19/11/2026 · **Situação:** Vigente
 - **Decisão:** Alterações do chamado travam a linha (SELECT ... FOR UPDATE) e conferem a versão quando a tela envia; nota interna não incrementa a versão. Resposta pública limpa aguardandoAgente se quem responde é o responsável ou se não há responsável. Responder (sem aguardar/resolver) leva a Em atendimento, inclusive reabrindo Resolvido. Mensagem de cliente que não participa ou em chamado interno responde não encontrado (não revela existência). Leitura para o cliente só por cliente.ts, com select fechado.

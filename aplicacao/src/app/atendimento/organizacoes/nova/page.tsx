@@ -3,10 +3,10 @@ import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { opcoesOrganizacao } from "@/modulos/organizacoes/servico";
-import { acaoSalvarOrganizacao } from "../acoes";
+import { acaoConsultarCnpj, acaoSalvarOrganizacao } from "../acoes";
 import { FormularioOrganizacao } from "../FormularioOrganizacao";
 
-export const metadata: Metadata = { title: "Nova organização" };
+export const metadata: Metadata = { title: "Nova empresa" };
 
 async function Conteudo() {
   await exigirPermissao("organizacoes.cadastrar");
@@ -18,6 +18,7 @@ async function Conteudo() {
       classificacoes={classificacoes}
       agentes={agentes}
       somenteLeitura={false}
+      consultarCnpj={acaoConsultarCnpj}
     />
   );
 }

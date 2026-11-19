@@ -47,6 +47,8 @@ Nomes em português (D-013); tabelas em `snake_case`. Identificadores `uuid` ger
 | `observacoesInternas` | Só agentes veem |
 | Campos adicionais do Conciliador | `bancoDados`, `bancoDados2`, `layoutSistemaContabil`, `cnpjCpfEmpresaContabil`, `extratoAutomatico` (sim/não), `pacoteConhecimento`, `csResponsavelId` (pessoa agente), `vendedorResponsavel` |
 | `codigoReferencia`, `codigoReferenciaAdicional` | Opcionais (guardam o código do Movidesk na migração) |
+| Receita Federal (D-042): `situacaoCadastral`, `dataAbertura`, `naturezaJuridica`, `porte`, `cnaePrincipal`, `cnpjConsultadoEm` | Preenchidos pelo botão "Buscar dados do CNPJ na Receita" (BrasilAPI) ou à mão; o agente confere e salva |
+| `empresaDosAgentes` (D-042) | No máximo uma empresa (o Conciliador); marcada por quem tem `conta.configurar`; vincula todos os agentes (atuais e futuros); não pode ser excluída |
 | `criadoEm`, `atualizadoEm`, `excluidoEm` | Exclusão é lógica (`excluidoEm`); nada some do histórico |
 
 Os campos adicionais do Conciliador entram como colunas fixas: são estáveis e vêm da migração. O motor de campos

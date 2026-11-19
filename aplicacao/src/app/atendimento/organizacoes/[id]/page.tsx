@@ -8,9 +8,12 @@ import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { formatarDocumento } from "@/modulos/documentos/cnpj-cpf";
 import { obterOrganizacao, opcoesOrganizacao } from "@/modulos/organizacoes/servico";
 import { ROTULO_SITUACAO_ACESSO } from "@/modulos/pessoas/servico";
+import { BotaoComRetorno } from "@/componentes/BotaoComRetorno";
 import {
   acaoAdicionarDominio,
+  acaoConsultarCnpj,
   acaoCriarDepartamento,
+  acaoDefinirEmpresaDosAgentes,
   acaoExcluirDepartamento,
   acaoExcluirOrganizacao,
   acaoRemoverDominio,
@@ -32,11 +35,12 @@ function Cartao({ titulo, children }: { titulo: string; children: ReactNode }) {
 /** Só os campos escalares editáveis vão para o formulário (cliente). */
 function camposDoFormulario(org: NonNullable<Awaited<ReturnType<typeof obterOrganizacao>>>) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { dominios, departamentos, vinculos, classificacao, csResponsavel, criadoEm, atualizadoEm, excluidoEm, ...campos } = org;
+  const { dominios, departamentos, vinculos, classificacao, csResponsavel, criadoEm, atualizadoEm, excluidoEm, cnpjConsultadoEm, ...campos } = org;
   return {
     ...campos,
     cnpjCpf: campos.cnpjCpf ? formatarDocumento(campos.cnpjCpf) : null,
     cnpjCpfEmpresaContabil: campos.cnpjCpfEmpresaContabil ? formatarDocumento(campos.cnpjCpfEmpresaContabil) : null,
+    dataAbertura: campos.dataAbertura ? campos.dataAbertura.toISOString().slice(0, 10) : null,
   };
 }
 
@@ -57,16 +61,33 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/organizaco
         titulo={org.nomeFantasia}
         trilha={[{ rotulo: "Empresas", href: "/atendimento/organizacoes" }]}
         acoes={
-          pode("organizacoes.excluir") && (
+          pode("organizacoes.excluir") &&
+          !org.empresaDosAgentes && (
             <BotaoAcao
               acao={acaoExcluirOrganizacao.bind(null, org.id)}
-              rotulo="Excluir organização"
-              confirmar="Excluir esta organização? Ela some das listas, mas continua no histórico."
+              rotulo="Excluir empresa"
+              confirmar="Excluir esta empresa? Ela some das listas, mas continua no histórico."
               perigo
             />
           )
         }
       />
+      {org.empresaDosAgentes ? (
+        <p className="mb-4 inline-block rounded-full bg-selecao px-3 py-1 text-sm font-semibold">
+          Empresa dos agentes: todo agente fica vinculado a ela.
+        </p>
+      ) : (
+        org.tipo === "EMPRESA" &&
+        pode("conta.configurar") && (
+          <div className="mb-4">
+            <BotaoComRetorno
+              acao={acaoDefinirEmpresaDosAgentes.bind(null, org.id)}
+              rotulo="Definir como empresa dos agentes"
+              confirmar="Marcar esta empresa como a dos agentes? Todos os agentes atuais e os próximos ficam vinculados a ela."
+            />
+          </div>
+        )
+      )}
       <div className="space-y-6">
         <Cartao titulo="Cadastro">
           <FormularioOrganizacao
@@ -75,6 +96,7 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/organizaco
             classificacoes={classificacoes}
             agentes={agentes}
             somenteLeitura={!podeCadastrar}
+            consultarCnpj={acaoConsultarCnpj}
           />
         </Cartao>
 

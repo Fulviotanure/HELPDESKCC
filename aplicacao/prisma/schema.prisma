@@ -87,6 +87,15 @@ model Organizacao {
   razaoSocial         String?
   cnpjCpf             String?             @unique
   ramoAtividade       String?
+  // Dados da Receita Federal (consulta do CNPJ pela BrasilAPI, D-042)
+  dataAbertura        DateTime?           @db.Date
+  situacaoCadastral   String?
+  naturezaJuridica    String?
+  porte               String?
+  cnaePrincipal       String?
+  cnpjConsultadoEm    DateTime?
+  // Empresa a que todos os agentes pertencem (o próprio Conciliador). No máximo uma (índice parcial no banco).
+  empresaDosAgentes   Boolean             @default(false)
   inscricaoEstadual   String?
   inscricaoMunicipal  String?
   emailPrincipal      String?

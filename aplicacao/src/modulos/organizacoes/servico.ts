@@ -112,6 +112,18 @@ export async function obterOrganizacao(autor: AutorDaAcao, id: string) {
 
 export type ResultadoSalvar = { id: string } | { erros: ErrosCampos };
 
+/** Data AAAA-MM-DD (campo date do navegador); vazio → null. */
+function lerData(l: LeitorFormulario, campo: string): Date | null {
+  const v = l.texto(campo, 10);
+  if (!v) return null;
+  const d = new Date(`${v}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(d.getTime()) || !d.toISOString().startsWith(v)) {
+    l.erros[campo] = "Data inválida.";
+    return null;
+  }
+  return d;
+}
+
 function lerDadosEmpresa(dados: FormData) {
   const l = new LeitorFormulario(dados);
   const docBruto = l.texto("cnpjCpf", 20);
@@ -151,6 +163,11 @@ function lerDadosEmpresa(dados: FormData) {
     vendedorResponsavel: l.texto("vendedorResponsavel"),
     codigoReferencia: l.texto("codigoReferencia", 100),
     codigoReferenciaAdicional: l.texto("codigoReferenciaAdicional", 100),
+    situacaoCadastral: l.texto("situacaoCadastral", 100),
+    dataAbertura: lerData(l, "dataAbertura"),
+    naturezaJuridica: l.texto("naturezaJuridica", 200),
+    porte: l.texto("porte", 100),
+    cnaePrincipal: l.texto("cnaePrincipal", 300),
   };
   return { valores, erros: l.erros };
 }
@@ -167,15 +184,17 @@ export async function salvarOrganizacao(autor: AutorDaAcao, id: string | null, d
     erros.classificacaoId = "Classificação inválida.";
   }
   if (Object.keys(erros).length) return { erros };
+  // A tela marca quando os dados vieram da consulta na Receita (D-042).
+  const dadosSalvos = { ...valores, ...(dados.get("cnpjConsultado") === "1" ? { cnpjConsultadoEm: new Date() } : {}) };
 
   try {
     if (id) {
       const existente = await banco.organizacao.findFirst({ where: { id, tipo: "EMPRESA", excluidoEm: null } });
       if (!existente) throw new ErroValidacao("Organização não encontrada.");
-      await banco.organizacao.update({ where: { id }, data: valores });
+      await banco.organizacao.update({ where: { id }, data: dadosSalvos });
       return { id };
     }
-    const criada = await banco.organizacao.create({ data: { ...valores, tipo: "EMPRESA" } });
+    const criada = await banco.organizacao.create({ data: { ...dadosSalvos, tipo: "EMPRESA" } });
     return { id: criada.id };
   } catch (erro) {
     if (violouUnico(erro, "cnpjCpf")) return { erros: { cnpjCpf: "Já existe uma organização com este CNPJ/CPF." } };
@@ -186,8 +205,11 @@ export async function salvarOrganizacao(autor: AutorDaAcao, id: string | null, d
 /** Exclusão lógica: some das listas, continua no histórico e nos vínculos. */
 export async function excluirOrganizacao(autor: AutorDaAcao, id: string): Promise<void> {
   garantirPermissao(autor, "organizacoes.excluir");
+  if (await banco.organizacao.findFirst({ where: { id, empresaDosAgentes: true } })) {
+    throw new ErroValidacao("A empresa dos agentes não pode ser excluída.");
+  }
   const r = await banco.organizacao.updateMany({
-    where: { id, tipo: "EMPRESA", excluidoEm: null },
+    where: { id, tipo: "EMPRESA", excluidoEm: null, empresaDosAgentes: false },
     data: { excluidoEm: new Date() },
   });
   if (r.count !== 1) throw new ErroValidacao("Organização não encontrada.");
@@ -243,4 +265,36 @@ export async function opcoesOrganizacao() {
     }),
   ]);
   return { classificacoes, agentes };
+}
+
+// ─── Empresa dos agentes (D-042) ────────────────────────────────────────────
+
+type ClienteBanco = Pick<typeof banco, "organizacao" | "vinculoOrganizacao" | "pessoa">;
+
+/** Vincula o agente à empresa dos agentes, se houver uma marcada. Usado ao cadastrar e ao aprovar agentes. */
+export async function vincularAEmpresaDosAgentes(db: ClienteBanco, pessoaId: string): Promise<void> {
+  const empresa = await db.organizacao.findFirst({ where: { empresaDosAgentes: true, excluidoEm: null }, select: { id: true } });
+  if (!empresa) return;
+  await db.vinculoOrganizacao.createMany({ data: [{ pessoaId, organizacaoId: empresa.id, gestor: false }], skipDuplicates: true });
+}
+
+/**
+ * Marca a empresa a que todos os agentes pertencem (o próprio Conciliador) e vincula todos os agentes atuais.
+ * Só quem tem conta.configurar (de fábrica, Administradores).
+ */
+export async function definirEmpresaDosAgentes(autor: AutorDaAcao, organizacaoId: string): Promise<number> {
+  garantirPermissao(autor, "conta.configurar");
+  if (!/^[0-9a-f-]{36}$/i.test(organizacaoId)) throw new ErroValidacao("Empresa não encontrada.");
+  return banco.$transaction(async (tx) => {
+    const empresa = await tx.organizacao.findFirst({ where: { id: organizacaoId, tipo: "EMPRESA", excluidoEm: null } });
+    if (!empresa) throw new ErroValidacao("Empresa não encontrada.");
+    await tx.organizacao.updateMany({ where: { empresaDosAgentes: true, id: { not: organizacaoId } }, data: { empresaDosAgentes: false } });
+    await tx.organizacao.update({ where: { id: organizacaoId }, data: { empresaDosAgentes: true } });
+    const agentes = await tx.pessoa.findMany({ where: { tipo: "AGENTE", excluidoEm: null }, select: { id: true } });
+    const r = await tx.vinculoOrganizacao.createMany({
+      data: agentes.map((a) => ({ pessoaId: a.id, organizacaoId, gestor: false })),
+      skipDuplicates: true,
+    });
+    return r.count;
+  });
 }
