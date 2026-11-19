@@ -3,6 +3,7 @@
 Uma linha por sessão, a mais recente no topo. Preenchido por `automacao/sessao.ps1 fim -Resumo "..."`.
 
 <!-- NOVAS SESSÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
+- **19/11/2026** – Trocar Organizacao/Organizacoes por Empresa/Empresas nas telas; subgrupo Pessoas (Agentes, Clientes, Equipes, Perfis) dentro de Configuracoes; criar chamados de teste: Empresa no lugar de Organização em todas as telas; subgrupo Pessoas (Agentes, Clientes, Equipes, Perfis) em Configurações (D-044); 12 chamados de verificação no banco local (#43 a #54). (26 arquivos alterados)
 - **19/11/2026** – Etapa 2, passos 5 a 9 (visões, lista, tela do ticket, lote/CSV, revisão) e ajuste do menu: Empresas, Agentes, Clientes e Aprovações dentro de Configurações: Etapa 2 (chamados e painel do atendente) concluida: passos 1 a 9, auditor (D-043) e testador; tag do filtro de visao normalizada como a gravada. 63 unitarios e 252 de integracao passando. Proximo: especificacao da Etapa 3 (portal do cliente). (115 arquivos alterados)
 - **19/11/2026** – Etapa 2, passo 4: telas de configuração do catálogo de serviços e dos campos adicionais: Etapa 2, passo 4: telas de serviços (árvore) e campos adicionais, com testes; SMTP padrão em 127.0.0.1. (13 arquivos alterados)
 - **19/11/2026** – Construir a Etapa 2 (especificação aprovada), começando pelo passo 1: esquema: Etapa 2: passos 1 a 3 construídos (esquema, regras do chamado com semente, menu lateral com seletor de fila). D-040 e D-041. (69 arquivos alterados)
