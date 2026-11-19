@@ -35,10 +35,28 @@ export async function listarEquipes(autor: AutorDaAcao) {
   });
 }
 
-export async function criarEquipe(autor: AutorDaAcao, nomeBruto: string, descricao: string) {
+type Transacao = Parameters<Parameters<typeof banco.$transaction>[0]>[0];
+
+/**
+ * Equipe nova ou reativada entra nos perfis que já acompanham todas as filas ativas (D-038): quem vê "todas"
+ * continua vendo todas. Os demais perfis só ganham a fila se o administrador marcar.
+ */
+async function incluirNosPerfisQueVeemTodas(tx: Transacao, equipeId: string) {
+  const outras = await tx.equipe.findMany({ where: { ativa: true, id: { not: equipeId } }, select: { id: true } });
+  if (!outras.length) return;
+  const perfis = await tx.perfilAcesso.findMany({ where: { tipo: "AGENTE", sistema: false }, select: { id: true, filas: { select: { equipeId: true } } } });
+  const todos = perfis.filter((p) => outras.every((o) => p.filas.some((f) => f.equipeId === o.id)));
+  await tx.perfilFila.createMany({ data: todos.map((p) => ({ perfilAcessoId: p.id, equipeId })), skipDuplicates: true });
+}
+
+export async function criarEquipe(autor: AutorDaAcao, nomeBruto: string, descricao: string): Promise<string> {
   garantirPermissao(autor, "equipes.gerenciar");
   try {
-    await banco.equipe.create({ data: { nome: nomeValido(nomeBruto, "da equipe"), descricao: descricao.trim() || null } });
+    return await banco.$transaction(async (tx) => {
+      const equipe = await tx.equipe.create({ data: { nome: nomeValido(nomeBruto, "da equipe"), descricao: descricao.trim() || null } });
+      await incluirNosPerfisQueVeemTodas(tx, equipe.id);
+      return equipe.id;
+    });
   } catch (e) {
     if (repetido(e)) throw new ErroValidacao("Já existe uma equipe com este nome.");
     throw e;
@@ -49,7 +67,10 @@ export async function alternarEquipeAtiva(autor: AutorDaAcao, id: string) {
   garantirPermissao(autor, "equipes.gerenciar");
   const equipe = await banco.equipe.findUnique({ where: { id } });
   if (!equipe) throw new ErroValidacao("Equipe não encontrada.");
-  await banco.equipe.update({ where: { id }, data: { ativa: !equipe.ativa } });
+  await banco.$transaction(async (tx) => {
+    if (!equipe.ativa) await incluirNosPerfisQueVeemTodas(tx, id);
+    await tx.equipe.update({ where: { id }, data: { ativa: !equipe.ativa } });
+  });
 }
 
 export async function adicionarMembro(autor: AutorDaAcao, equipeId: string, pessoaId: string) {

@@ -5,6 +5,7 @@ import { banco } from "@/lib/banco";
 import { ErroValidacao } from "@/lib/erros";
 import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
 import { carregarPessoaLogada } from "@/modulos/acesso/sessao";
+import { criarEquipe } from "@/modulos/configuracoes/servico";
 import { atualizarPerfil, criarPerfil } from "@/modulos/permissoes/perfis";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { escolherFila, situacaoFila, TODAS_AS_FILAS } from "./filas";
@@ -72,6 +73,16 @@ describe("fila atual (critério 9a)", () => {
     await escolherFila(pessoa, filas.get("CS")!);
     await atualizarPerfil(adm, perfilId, { nome: nomePerfil, descricao: null, escopoChamadosCliente: null, padrao: false, chaves: ["chamados.ver_todos"], filas: [filas.get("Suporte – N1")!] });
     expect((await situacaoFila(pessoa)).atual?.nome).toBe("Suporte – N1");
+  });
+
+  it("equipe nova entra nos perfis que acompanham todas; N1 não ganha a fila", async () => {
+    const adm = await agente("Administradores");
+    const nova = await criarEquipe(adm, `Equipe nova ${randomUUID().slice(0, 6)}`, "");
+    const filasDe = async (perfil: string) => (await banco.perfilFila.findMany({ where: { perfilAcessoId: perfis.get(perfil)! } })).map((f) => f.equipeId);
+    expect(await filasDe("Suporte – N2")).toContain(nova);
+    expect(await filasDe("Suporte – N1")).not.toContain(nova);
+    const n2 = await agente("Suporte – N2", ["Suporte – N2"]);
+    await expect(escolherFila(n2, TODAS_AS_FILAS)).resolves.toBeUndefined();
   });
 
   it("Administradores acompanham todas as filas sem configuração", async () => {

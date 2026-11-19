@@ -5,6 +5,7 @@ import { banco } from "@/lib/banco";
 import { ErroValidacao } from "@/lib/erros";
 import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
 import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
+import { criarEquipe } from "@/modulos/configuracoes/servico";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { abrirChamado, alterarStatus, encaminhar, responder } from "../servico";
 import { contarVisoes, listarChamadosDaVisao } from "./consulta";
@@ -41,7 +42,8 @@ beforeAll(async () => {
   n1 = await pessoaAgente(await perfil("Suporte – N1"), [(await banco.equipe.findUniqueOrThrow({ where: { nome: "Suporte – N1" } })).id]);
 
   // Fila própria do teste, acompanhada só por um perfil próprio: os conjuntos esperados ficam isolados.
-  filaTeste = (await banco.equipe.create({ data: { nome: `Fila teste ${randomUUID().slice(0, 6)}` } })).id;
+  // Pelo serviço: a fila nova entra nos perfis que acompanham todas (N2, Supervisor), como em produção.
+  filaTeste = await criarEquipe(adm, `Fila teste ${randomUUID().slice(0, 6)}`, "");
   const perfilTeste = await banco.perfilAcesso.create({
     data: {
       nome: `Perfil visões ${randomUUID().slice(0, 6)}`,
