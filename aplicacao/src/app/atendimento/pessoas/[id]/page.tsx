@@ -90,7 +90,7 @@ async function Conteudo({
     <>
       <Cabecalho
         titulo={pessoa.nome}
-        trilha={[{ rotulo: "Pessoas", href: "/atendimento/pessoas" }]}
+        trilha={[pessoa.tipo === "CLIENTE" ? { rotulo: "Clientes", href: "/atendimento/pessoas?tipo=CLIENTE" } : pessoa.tipo === "AGENTE" ? { rotulo: "Agentes", href: "/atendimento/pessoas?tipo=AGENTE" } : { rotulo: "Pessoas", href: "/atendimento/pessoas" }]}
         acoes={
           podeGerenciar &&
           autor.permissoes.has("pessoas.excluir") && (
@@ -235,7 +235,7 @@ async function Conteudo({
           )}
         </Cartao>
 
-        <Cartao titulo="Organizações">
+        <Cartao titulo="Empresas">
           <ul className="mb-4 divide-y divide-borda text-sm">
             {pessoa.vinculos.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-2">

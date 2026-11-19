@@ -25,7 +25,7 @@ async function Conteudo() {
 export default function PaginaNovaOrganizacao() {
   return (
     <main>
-      <Cabecalho titulo="Nova organização" trilha={[{ rotulo: "Organizações", href: "/atendimento/organizacoes" }]} />
+      <Cabecalho titulo="Nova empresa" trilha={[{ rotulo: "Empresas", href: "/atendimento/organizacoes" }]} />
       <Suspense fallback={null}>
         <Conteudo />
       </Suspense>

@@ -8,7 +8,7 @@ import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { formatarDocumento } from "@/modulos/documentos/cnpj-cpf";
 import { listarOrganizacoes, opcoesOrganizacao, ROTULO_SITUACAO_ORGANIZACAO } from "@/modulos/organizacoes/servico";
 
-export const metadata: Metadata = { title: "Organizações" };
+export const metadata: Metadata = { title: "Empresas" };
 
 const um = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -25,7 +25,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/o
   return (
     <>
       <Cabecalho
-        titulo="Organizações"
+        titulo="Empresas"
         acoes={
           autor.permissoes.has("organizacoes.cadastrar") && (
             <Link href="/atendimento/organizacoes/nova" className="rounded-campo bg-primaria px-4 py-2 text-sm font-semibold text-primaria-texto hover:bg-primaria-hover">

@@ -18,7 +18,7 @@ import {
 } from "../acoes";
 import { FormularioOrganizacao } from "../FormularioOrganizacao";
 
-export const metadata: Metadata = { title: "Organização" };
+export const metadata: Metadata = { title: "Empresa" };
 
 function Cartao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -55,7 +55,7 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/organizaco
     <>
       <Cabecalho
         titulo={org.nomeFantasia}
-        trilha={[{ rotulo: "Organizações", href: "/atendimento/organizacoes" }]}
+        trilha={[{ rotulo: "Empresas", href: "/atendimento/organizacoes" }]}
         acoes={
           pode("organizacoes.excluir") && (
             <BotaoAcao

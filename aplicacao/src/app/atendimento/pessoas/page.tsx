@@ -26,7 +26,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/p
   return (
     <>
       <Cabecalho
-        titulo="Pessoas"
+        titulo={filtros.tipo === "AGENTE" ? "Agentes" : filtros.tipo === "CLIENTE" ? "Clientes" : "Pessoas"}
         acoes={
           podeCadastrar && (
             <Link href="/atendimento/pessoas/nova" className="rounded-campo bg-primaria px-4 py-2 text-sm font-semibold text-primaria-texto hover:bg-primaria-hover">

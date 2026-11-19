@@ -15,13 +15,12 @@ interface ItemMenu {
   permissoes: ChavePermissao[];
 }
 
-const CADASTROS: ItemMenu[] = [
-  { rotulo: "Organizações", href: "/atendimento/organizacoes", permissoes: ["organizacoes.ver"] },
-  { rotulo: "Pessoas", href: "/atendimento/pessoas", permissoes: ["pessoas.ver"] },
-  { rotulo: "Aprovações", href: "/atendimento/pessoas/aprovacoes", permissoes: ["pessoas.aprovar_cliente", "pessoas.aprovar_agente"] },
-];
-
+// Cadastros ficam dentro de Configurações (pedido do usuário em 19/11/2026).
 const CONFIGURACOES: ItemMenu[] = [
+  { rotulo: "Empresas", href: "/atendimento/organizacoes", permissoes: ["organizacoes.ver"] },
+  { rotulo: "Agentes", href: "/atendimento/pessoas?tipo=AGENTE", permissoes: ["pessoas.ver"] },
+  { rotulo: "Clientes", href: "/atendimento/pessoas?tipo=CLIENTE", permissoes: ["pessoas.ver"] },
+  { rotulo: "Aprovações", href: "/atendimento/pessoas/aprovacoes", permissoes: ["pessoas.aprovar_cliente", "pessoas.aprovar_agente"] },
   { rotulo: "Equipes", href: "/atendimento/configuracoes/equipes", permissoes: ["equipes.gerenciar"] },
   { rotulo: "Perfis de acesso", href: "/atendimento/configuracoes/perfis", permissoes: ["perfis.gerenciar"] },
   { rotulo: "Regras de associação", href: "/atendimento/configuracoes/regras-associacao", permissoes: ["regras_associacao.gerenciar"] },
@@ -31,8 +30,8 @@ const CONFIGURACOES: ItemMenu[] = [
 ];
 
 /**
- * Menu da área de atendimento (D-037): Dashboard, grupo Tickets com as visões ativas, cadastros e grupo
- * Configurações; embaixo, a pessoa e o seletor de fila (D-038). Só esconde o que a pessoa não pode usar: cada página
+ * Menu da área de atendimento (D-037): Dashboard, grupo Tickets com as visões ativas e grupo Configurações (com os
+ * cadastros: empresas, agentes, clientes, aprovações); embaixo, a pessoa e o seletor de fila (D-038). Só esconde o que a pessoa não pode usar: cada página
  * confere de novo.
  */
 export async function MenuAtendimento() {
@@ -61,7 +60,6 @@ export async function MenuAtendimento() {
           ]
         : [],
     },
-    { itens: CADASTROS.filter(pode) },
     { titulo: "Configurações", chave: "configuracoes", itens: CONFIGURACOES.filter(pode) },
   ];
 
