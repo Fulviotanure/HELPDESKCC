@@ -29,7 +29,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/o
         acoes={
           autor.permissoes.has("organizacoes.cadastrar") && (
             <Link href="/atendimento/organizacoes/nova" className="rounded-campo bg-primaria px-4 py-2 text-sm font-semibold text-primaria-texto hover:bg-primaria-hover">
-              Nova organização
+              Nova empresa
             </Link>
           )
         }
@@ -91,7 +91,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/o
             {resultado.itens.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-texto-secundario">
-                  Nenhuma organização encontrada.
+                  Nenhuma empresa encontrada.
                 </td>
               </tr>
             )}

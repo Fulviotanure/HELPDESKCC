@@ -85,7 +85,7 @@ export async function acaoExcluirPessoa(id: string): Promise<void> {
 
 export async function acaoVincular(pessoaId: string, organizacaoId: string, _e: EstadoFormulario, dados: FormData) {
   const autor = await exigirArea("atendimento");
-  return executarAcao("Organização vinculada.", () =>
+  return executarAcao("Empresa vinculada.", () =>
     vincularOrganizacao(autor, pessoaId, organizacaoId, dados.get("gestor") === "on"),
   );
 }

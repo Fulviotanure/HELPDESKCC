@@ -74,7 +74,7 @@ export function MatrizPerfil({
               defaultValue={perfil?.escopoChamadosCliente ?? "PROPRIOS"}
               opcoes={[
                 { valor: "PROPRIOS", rotulo: "Só os próprios chamados" },
-                { valor: "ORGANIZACAO", rotulo: "Os chamados das organizações em que é gestor" },
+                { valor: "ORGANIZACAO", rotulo: "Os chamados das empresas em que é gestor" },
               ]}
             />
           )}

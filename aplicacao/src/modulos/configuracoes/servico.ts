@@ -151,7 +151,7 @@ export async function criarRegra(
   const org = UUID.test(dados.organizacaoId)
     ? await banco.organizacao.findFirst({ where: { id: dados.organizacaoId, tipo: "EMPRESA", excluidoEm: null } })
     : null;
-  if (!org) throw new ErroValidacao("Escolha a organização.");
+  if (!org) throw new ErroValidacao("Escolha a empresa.");
   if (dados.perfilAcessoId) {
     const perfil = await banco.perfilAcesso.findUnique({ where: { id: dados.perfilAcessoId } });
     // Regra de associação só sugere perfis de cliente: e-mail de fora não vira agente.

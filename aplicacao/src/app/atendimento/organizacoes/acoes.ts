@@ -21,7 +21,7 @@ export async function acaoSalvarOrganizacao(id: string | null, _e: EstadoFormula
   if ("erros" in resultado) return { erros: resultado.erros, valores: valoresDoFormulario(dados) };
   if (!id) redirect(`/atendimento/organizacoes/${resultado.id}`);
   refresh();
-  return { ok: "Organização salva." };
+  return { ok: "Empresa salva." };
 }
 
 export async function acaoExcluirOrganizacao(id: string): Promise<void> {

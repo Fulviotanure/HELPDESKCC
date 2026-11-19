@@ -43,7 +43,7 @@ async function Lista() {
                 </td>
                 <td className="px-4 py-3">{p.tipo === "AGENTE" ? "Agente" : "Cliente"}</td>
                 <td className="px-4 py-3">
-                  {p.tipo === "AGENTE" ? p._count.permissoes : p.escopoChamadosCliente === "ORGANIZACAO" ? "Chamados da organização" : "Só os próprios chamados"}
+                  {p.tipo === "AGENTE" ? p._count.permissoes : p.escopoChamadosCliente === "ORGANIZACAO" ? "Chamados da empresa" : "Só os próprios chamados"}
                 </td>
                 <td className="px-4 py-3">{p._count.pessoas}</td>
               </tr>

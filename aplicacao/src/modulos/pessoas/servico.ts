@@ -239,7 +239,7 @@ export async function criarPessoa(autor: AutorDaAcao, dados: FormData): Promise<
   }
 
   if (organizacaoId && !(await banco.organizacao.findFirst({ where: { id: organizacaoId, excluidoEm: null } }))) {
-    return { erros: { organizacaoId: "Organização inválida." } };
+    return { erros: { organizacaoId: "Empresa inválida." } };
   }
 
   try {
@@ -418,7 +418,7 @@ export async function vincularOrganizacao(autor: AutorDaAcao, pessoaId: string, 
   const org = UUID.test(organizacaoId)
     ? await banco.organizacao.findFirst({ where: { id: organizacaoId, excluidoEm: null } })
     : null;
-  if (!org) throw new ErroValidacao("Organização não encontrada.");
+  if (!org) throw new ErroValidacao("Empresa não encontrada.");
   const anterior = await banco.vinculoOrganizacao.findUnique({ where: { pessoaId_organizacaoId: { pessoaId, organizacaoId } } });
   await banco.$transaction(async (tx) => {
     await tx.vinculoOrganizacao.upsert({

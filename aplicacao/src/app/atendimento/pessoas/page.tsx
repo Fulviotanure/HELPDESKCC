@@ -39,7 +39,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/p
         <input
           name="busca"
           defaultValue={filtros.busca}
-          placeholder="Nome, e-mail, CPF ou organização"
+          placeholder="Nome, e-mail, CPF ou empresa"
           aria-label="Buscar"
           className={`${campo} min-w-64 flex-1`}
         />
@@ -73,7 +73,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/p
           <thead className="border-b border-borda text-texto-secundario">
             <tr>
               <th className="px-4 py-3 font-semibold">Nome</th>
-              <th className="px-4 py-3 font-semibold">Organizações</th>
+              <th className="px-4 py-3 font-semibold">Empresas</th>
               <th className="px-4 py-3 font-semibold">Perfil</th>
               <th className="px-4 py-3 font-semibold">Acesso</th>
             </tr>

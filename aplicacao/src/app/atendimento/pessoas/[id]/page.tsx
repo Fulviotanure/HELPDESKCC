@@ -262,12 +262,12 @@ async function Conteudo({
                 )}
               </li>
             ))}
-            {pessoa.vinculos.length === 0 && <li className="py-2 text-texto-secundario">Nenhuma organização vinculada.</li>}
+            {pessoa.vinculos.length === 0 && <li className="py-2 text-texto-secundario">Nenhuma empresa vinculada.</li>}
           </ul>
           {podeGerenciar && (
             <>
               <form className="flex flex-wrap gap-2" role="search">
-                <input name="org" defaultValue={buscaOrg} placeholder="Buscar organização para vincular" aria-label="Buscar organização" className={`${campoLinha} min-w-64 flex-1`} />
+                <input name="org" defaultValue={buscaOrg} placeholder="Buscar empresa para vincular" aria-label="Buscar empresa" className={`${campoLinha} min-w-64 flex-1`} />
                 <button type="submit" className="rounded-campo border border-borda bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
                   Buscar
                 </button>
@@ -284,7 +284,7 @@ async function Conteudo({
                       </FormularioLinha>
                     </li>
                   ))}
-                  {resultadosOrg.length === 0 && <li className="text-texto-secundario">Nenhuma organização encontrada.</li>}
+                  {resultadosOrg.length === 0 && <li className="text-texto-secundario">Nenhuma empresa encontrada.</li>}
                 </ul>
               )}
             </>

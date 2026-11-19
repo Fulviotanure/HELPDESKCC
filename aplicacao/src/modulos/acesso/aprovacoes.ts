@@ -168,7 +168,7 @@ export async function aprovarCliente(autor: PessoaLogada, pessoaId: string): Pro
   }
   const criarEmpresa = !empresa;
   if (criarEmpresa && !autor.permissoes.has("organizacoes.cadastrar")) {
-    throw new ErroPermissao("A empresa ainda não está cadastrada e seu perfil não permite cadastrar organizações.");
+    throw new ErroPermissao("A empresa ainda não está cadastrada e seu perfil não permite cadastrar empresas.");
   }
   const perfil = await perfilClienteComum();
 

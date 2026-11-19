@@ -30,10 +30,14 @@ Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **f
   - Lista de tickets por visões (filtro, colunas e ordem configurados pelo administrador; fábrica: Novos, Atribuídos
     a mim, Aguardando agente, Concluídos, Finalizados, Todos), busca, contadores no menu, tela do ticket, abertura pelo
     agente, ações em lote e exportação CSV.
-  - Menu: Dashboard (vazio por enquanto), Tickets e Configurações (Empresas, Agentes, Clientes, Aprovações...).
+  - Menu: Dashboard (vazio por enquanto), Tickets e Configurações (Empresas, subgrupo Pessoas com Agentes, Clientes,
+    Equipes e Perfis de acesso, Aprovações...). Nas telas, "Empresa" no lugar de "Organização" (D-044).
   - Consulta de CNPJ na Receita (BrasilAPI) e empresa dos agentes (D-042): Conciliador cadastrado no banco local.
   - Revisão do **auditor** (D-043) e do **testador**: achados corrigidos. Testes: 63 unitários e 252 de integração.
-  - Decisões da etapa: D-037 a D-043.
+  - Decisões da etapa: D-037 a D-044.
+  - Banco local: mais 12 chamados de verificação (#43 a #54, tag "verificacao", assunto "[Teste]"), um por situação
+    (novo, interno, encaminhado à fila e à pessoa, nota editada, aguardando cliente, cliente respondeu, resolvido,
+    fechado, cancelado, CS com observador, financeiro). O administrador vê com "Todas as filas" no seletor.
 
 ## Próximo passo
 

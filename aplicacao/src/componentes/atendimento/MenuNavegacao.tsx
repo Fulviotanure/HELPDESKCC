@@ -9,14 +9,26 @@ export interface ItemNavegacao {
   contador?: number;
 }
 
+/** Subgrupo dentro de um grupo (ex.: Pessoas em Configurações): abre e fecha como o grupo; um nível só. */
+export interface SubgrupoNavegacao {
+  titulo: string;
+  chave: string;
+  itens: ItemNavegacao[];
+}
+
+export type EntradaNavegacao = ItemNavegacao | SubgrupoNavegacao;
+
 export interface GrupoNavegacao {
   /** Grupo sem título: itens soltos. Com `chave`: grupo que abre e fecha ao clicar no título. */
   titulo?: string;
   chave?: string;
   /** Aberto enquanto a pessoa não fechar (ex.: Tickets). */
   abertoPorPadrao?: boolean;
-  itens: ItemNavegacao[];
+  itens: EntradaNavegacao[];
 }
+
+const ehSubgrupo = (e: EntradaNavegacao): e is SubgrupoNavegacao => "itens" in e;
+const links = (entradas: EntradaNavegacao[]): ItemNavegacao[] => entradas.flatMap((e) => (ehSubgrupo(e) ? e.itens : [e]));
 
 const CHAVE_ARMAZENAMENTO = "menu-atendimento-grupos";
 const ouvintes = new Set<() => void>();
@@ -73,13 +85,53 @@ export function MenuNavegacao({ grupos }: { grupos: GrupoNavegacao[] }) {
     return !consulta || [...new URLSearchParams(consulta)].every(([k, v]) => parametros.get(k) === v);
   };
   const melhor = grupos
-    .flatMap((g) => g.itens.map((i) => i.href))
+    .flatMap((g) => links(g.itens).map((i) => i.href))
     .filter(casa)
     .sort((a, b) => b.split("?")[0].length - a.split("?")[0].length || b.length - a.length)[0];
   const ativo = (href: string) => href === melhor;
 
-  const estaAberto = (g: GrupoNavegacao) => !g.chave || (salvos[g.chave] ?? (Boolean(g.abertoPorPadrao) || g.itens.some((i) => ativo(i.href))));
-  const alternar = (g: GrupoNavegacao) => salvar({ ...salvos, [g.chave!]: !estaAberto(g) });
+  const estaAberto = (g: GrupoNavegacao | SubgrupoNavegacao) =>
+    !g.chave || (salvos[g.chave] ?? (("abertoPorPadrao" in g && Boolean(g.abertoPorPadrao)) || links(g.itens).some((i) => ativo(i.href))));
+  const alternar = (g: GrupoNavegacao | SubgrupoNavegacao) => salvar({ ...salvos, [g.chave!]: !estaAberto(g) });
+
+  const link = (item: ItemNavegacao) => (
+    <li key={item.href}>
+      <Link
+        href={item.href}
+        aria-current={ativo(item.href) ? "page" : undefined}
+        className="flex items-center justify-between rounded-campo px-3 py-2 text-sm font-medium hover:bg-primaria-hover aria-[current=page]:bg-primaria-hover"
+      >
+        <span>{item.rotulo}</span>
+        {item.contador !== undefined && <span className="rounded-full bg-primaria-hover px-2 text-xs font-semibold tabular-nums">{item.contador}</span>}
+      </Link>
+    </li>
+  );
+
+  const subgrupo = (sub: SubgrupoNavegacao) => {
+    const aberto = estaAberto(sub);
+    const idLista = `menu-grupo-${sub.chave}`;
+    return (
+      <li key={sub.chave}>
+        <button
+          type="button"
+          onClick={() => alternar(sub)}
+          aria-expanded={aberto}
+          aria-controls={idLista}
+          className="flex w-full items-center justify-between rounded-campo px-3 py-2 text-left text-sm font-medium hover:bg-primaria-hover"
+        >
+          {sub.titulo}
+          <span aria-hidden="true" className={`text-xs transition-transform ${aberto ? "rotate-90" : ""}`}>
+            ▸
+          </span>
+        </button>
+        {aberto && (
+          <ul id={idLista} className="mt-1 space-y-1 border-l border-primaria-hover pl-3">
+            {sub.itens.map(link)}
+          </ul>
+        )}
+      </li>
+    );
+  };
 
   return (
     <nav className="flex-1 space-y-4" aria-label="Menu principal">
@@ -105,20 +157,7 @@ export function MenuNavegacao({ grupos }: { grupos: GrupoNavegacao[] }) {
             )}
             {aberto && (
               <ul id={idLista} className={`space-y-1 ${g.chave ? "mt-1 pl-3" : ""}`}>
-                {g.itens.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={ativo(item.href) ? "page" : undefined}
-                      className="flex items-center justify-between rounded-campo px-3 py-2 text-sm font-medium hover:bg-primaria-hover aria-[current=page]:bg-primaria-hover"
-                    >
-                      <span>{item.rotulo}</span>
-                      {item.contador !== undefined && (
-                        <span className="rounded-full bg-primaria-hover px-2 text-xs font-semibold tabular-nums">{item.contador}</span>
-                      )}
-                    </Link>
-                  </li>
-                ))}
+                {g.itens.map((e) => (ehSubgrupo(e) ? subgrupo(e) : link(e)))}
               </ul>
             )}
           </div>

@@ -20,7 +20,7 @@ async function Lista() {
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className={c.ativa ? "font-semibold" : "text-texto-secundario line-through"}>{c.nome}</span>
               <span className="flex items-center gap-4 text-texto-secundario">
-                {c._count.organizacoes} organizações · {c._count.pessoas} pessoas
+                {c._count.organizacoes} empresas · {c._count.pessoas} pessoas
                 <BotaoAcao acao={acaoAlternarClassificacao.bind(null, c.id)} rotulo={c.ativa ? "desativar" : "reativar"} />
               </span>
             </li>

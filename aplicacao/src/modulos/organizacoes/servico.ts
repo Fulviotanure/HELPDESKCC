@@ -190,14 +190,14 @@ export async function salvarOrganizacao(autor: AutorDaAcao, id: string | null, d
   try {
     if (id) {
       const existente = await banco.organizacao.findFirst({ where: { id, tipo: "EMPRESA", excluidoEm: null } });
-      if (!existente) throw new ErroValidacao("Organização não encontrada.");
+      if (!existente) throw new ErroValidacao("Empresa não encontrada.");
       await banco.organizacao.update({ where: { id }, data: dadosSalvos });
       return { id };
     }
     const criada = await banco.organizacao.create({ data: { ...dadosSalvos, tipo: "EMPRESA" } });
     return { id: criada.id };
   } catch (erro) {
-    if (violouUnico(erro, "cnpjCpf")) return { erros: { cnpjCpf: "Já existe uma organização com este CNPJ/CPF." } };
+    if (violouUnico(erro, "cnpjCpf")) return { erros: { cnpjCpf: "Já existe uma empresa com este CNPJ/CPF." } };
     throw erro;
   }
 }
@@ -212,7 +212,7 @@ export async function excluirOrganizacao(autor: AutorDaAcao, id: string): Promis
     where: { id, tipo: "EMPRESA", excluidoEm: null, empresaDosAgentes: false },
     data: { excluidoEm: new Date() },
   });
-  if (r.count !== 1) throw new ErroValidacao("Organização não encontrada.");
+  if (r.count !== 1) throw new ErroValidacao("Empresa não encontrada.");
 }
 
 // ─── Domínios e departamentos ───────────────────────────────────────────────
@@ -222,11 +222,11 @@ export async function adicionarDominio(autor: AutorDaAcao, organizacaoId: string
   const dominio = normalizarDominio(texto);
   if (!dominio) throw new ErroValidacao("Domínio inválido. Exemplo: empresa.com.br");
   const org = await banco.organizacao.findFirst({ where: { id: organizacaoId, tipo: "EMPRESA", excluidoEm: null } });
-  if (!org) throw new ErroValidacao("Organização não encontrada.");
+  if (!org) throw new ErroValidacao("Empresa não encontrada.");
   try {
     await banco.dominioOrganizacao.create({ data: { dominio, organizacaoId } });
   } catch (erro) {
-    if (violouUnico(erro)) throw new ErroValidacao("Este domínio já pertence a outra organização.");
+    if (violouUnico(erro)) throw new ErroValidacao("Este domínio já pertence a outra empresa.");
     throw erro;
   }
 }
@@ -241,7 +241,7 @@ export async function criarDepartamento(autor: AutorDaAcao, organizacaoId: strin
   const nome = nomeBruto.trim();
   if (nome.length < 2 || nome.length > 200) throw new ErroValidacao("Informe o nome do departamento.");
   const org = await banco.organizacao.findFirst({ where: { id: organizacaoId, tipo: "EMPRESA", excluidoEm: null } });
-  if (!org) throw new ErroValidacao("Organização não encontrada.");
+  if (!org) throw new ErroValidacao("Empresa não encontrada.");
   await banco.organizacao.create({ data: { tipo: "DEPARTAMENTO", organizacaoPaiId: organizacaoId, nomeFantasia: nome } });
 }
 

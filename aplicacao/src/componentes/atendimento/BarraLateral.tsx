@@ -7,7 +7,7 @@ import { obterPessoaLogada } from "@/modulos/acesso/sessao";
 import { situacaoFila, TODAS_AS_FILAS } from "@/modulos/chamados/filas";
 import { contarVisoes } from "@/modulos/chamados/visoes/consulta";
 import type { ChavePermissao } from "@/modulos/permissoes/catalogo";
-import { type GrupoNavegacao, MenuNavegacao } from "./MenuNavegacao";
+import { type EntradaNavegacao, type GrupoNavegacao, MenuNavegacao } from "./MenuNavegacao";
 
 interface ItemMenu {
   rotulo: string;
@@ -16,14 +16,26 @@ interface ItemMenu {
   permissoes: ChavePermissao[];
 }
 
-// Cadastros ficam dentro de Configurações (pedido do usuário em 19/11/2026).
-const CONFIGURACOES: ItemMenu[] = [
+interface SubgrupoMenu {
+  titulo: string;
+  chave: string;
+  itens: ItemMenu[];
+}
+
+// Cadastros ficam dentro de Configurações; Agentes, Clientes, Equipes e Perfis no subgrupo Pessoas (D-044).
+const CONFIGURACOES: (ItemMenu | SubgrupoMenu)[] = [
   { rotulo: "Empresas", href: "/atendimento/organizacoes", permissoes: ["organizacoes.ver"] },
-  { rotulo: "Agentes", href: "/atendimento/pessoas?tipo=AGENTE", permissoes: ["pessoas.ver"] },
-  { rotulo: "Clientes", href: "/atendimento/pessoas?tipo=CLIENTE", permissoes: ["pessoas.ver"] },
+  {
+    titulo: "Pessoas",
+    chave: "configuracoes-pessoas",
+    itens: [
+      { rotulo: "Agentes", href: "/atendimento/pessoas?tipo=AGENTE", permissoes: ["pessoas.ver"] },
+      { rotulo: "Clientes", href: "/atendimento/pessoas?tipo=CLIENTE", permissoes: ["pessoas.ver"] },
+      { rotulo: "Equipes", href: "/atendimento/configuracoes/equipes", permissoes: ["equipes.gerenciar"] },
+      { rotulo: "Perfis de acesso", href: "/atendimento/configuracoes/perfis", permissoes: ["perfis.gerenciar"] },
+    ],
+  },
   { rotulo: "Aprovações", href: "/atendimento/pessoas/aprovacoes", permissoes: ["pessoas.aprovar_cliente", "pessoas.aprovar_agente"] },
-  { rotulo: "Equipes", href: "/atendimento/configuracoes/equipes", permissoes: ["equipes.gerenciar"] },
-  { rotulo: "Perfis de acesso", href: "/atendimento/configuracoes/perfis", permissoes: ["perfis.gerenciar"] },
   { rotulo: "Regras de associação", href: "/atendimento/configuracoes/regras-associacao", permissoes: ["regras_associacao.gerenciar"] },
   { rotulo: "Classificações", href: "/atendimento/configuracoes/classificacoes", permissoes: ["catalogo.gerenciar"] },
   { rotulo: "Serviços", href: "/atendimento/configuracoes/servicos", permissoes: ["catalogo.gerenciar"] },
@@ -33,7 +45,7 @@ const CONFIGURACOES: ItemMenu[] = [
 
 /**
  * Menu da área de atendimento (D-037): Dashboard, grupo Tickets com as visões ativas e grupo Configurações (com os
- * cadastros: empresas, agentes, clientes, aprovações); embaixo, a pessoa e o seletor de fila (D-038). Só esconde o que a pessoa não pode usar: cada página
+ * cadastros: empresas, subgrupo Pessoas, aprovações); embaixo, a pessoa e o seletor de fila (D-038). Só esconde o que a pessoa não pode usar: cada página
  * confere de novo.
  */
 export async function MenuAtendimento() {
@@ -63,7 +75,16 @@ export async function MenuAtendimento() {
           ]
         : [],
     },
-    { titulo: "Configurações", chave: "configuracoes", itens: CONFIGURACOES.filter(pode) },
+    {
+      titulo: "Configurações",
+      chave: "configuracoes",
+      // Subgrupo some quando a pessoa não pode usar nenhum item dele.
+      itens: CONFIGURACOES.flatMap((e): EntradaNavegacao[] => {
+        if (!("itens" in e)) return pode(e) ? [{ rotulo: e.rotulo, href: e.href }] : [];
+        const itens = e.itens.filter(pode).map((i) => ({ rotulo: i.rotulo, href: i.href }));
+        return itens.length ? [{ titulo: e.titulo, chave: e.chave, itens }] : [];
+      }),
+    },
   ];
 
   return (

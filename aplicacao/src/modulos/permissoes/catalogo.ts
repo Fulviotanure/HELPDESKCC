@@ -10,11 +10,11 @@ export const GRUPOS_PERMISSAO = [
     permissoes: [{ chave: "conta.configurar", descricao: "Configurar a conta" }],
   },
   {
-    grupo: "Organizações",
+    grupo: "Empresas",
     permissoes: [
-      { chave: "organizacoes.ver", descricao: "Ver organizações" },
-      { chave: "organizacoes.cadastrar", descricao: "Cadastrar e editar organizações" },
-      { chave: "organizacoes.excluir", descricao: "Excluir organizações" },
+      { chave: "organizacoes.ver", descricao: "Ver empresas" },
+      { chave: "organizacoes.cadastrar", descricao: "Cadastrar e editar empresas" },
+      { chave: "organizacoes.excluir", descricao: "Excluir empresas" },
     ],
   },
   {

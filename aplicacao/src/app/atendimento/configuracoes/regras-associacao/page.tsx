@@ -27,12 +27,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/atendiment
     <>
       <Cabecalho titulo="Regras de associação" />
       <p className="mb-4 text-sm text-texto-secundario">
-        Ao cadastrar uma pessoa, o domínio do e-mail sugere a organização, o perfil e a classificação. O agente confirma.
+        Ao cadastrar uma pessoa, o domínio do e-mail sugere a empresa, o perfil e a classificação. O agente confirma.
       </p>
       <section className="mb-6 rounded-cartao border border-borda bg-superficie p-6">
         <h2 className="mb-3 text-lg font-semibold">Nova regra</h2>
         <form className="mb-3 flex flex-wrap gap-2" role="search">
-          <input name="org" defaultValue={busca} placeholder="Buscar a organização" aria-label="Buscar organização" className={`${campo} min-w-64 flex-1`} />
+          <input name="org" defaultValue={busca} placeholder="Buscar a empresa" aria-label="Buscar empresa" className={`${campo} min-w-64 flex-1`} />
           <button type="submit" className="rounded-campo border border-borda bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
             Buscar
           </button>
@@ -41,7 +41,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/atendiment
           (empresas.length ? (
             <FormularioLinha acao={acaoCriarRegra} rotuloBotao="Criar regra">
               <input name="dominio" required placeholder="empresa.com.br" aria-label="Domínio" className={campo} />
-              <select name="organizacaoId" required aria-label="Organização" className={campo}>
+              <select name="organizacaoId" required aria-label="Empresa" className={campo}>
                 {empresas.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.nome}
@@ -66,7 +66,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/atendiment
               </select>
             </FormularioLinha>
           ) : (
-            <p className="text-sm text-texto-secundario">Nenhuma organização encontrada.</p>
+            <p className="text-sm text-texto-secundario">Nenhuma empresa encontrada.</p>
           ))}
       </section>
       <div className="overflow-x-auto rounded-cartao border border-borda bg-superficie">
@@ -74,7 +74,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/atendiment
           <thead className="border-b border-borda text-texto-secundario">
             <tr>
               <th className="px-4 py-3 font-semibold">Domínio</th>
-              <th className="px-4 py-3 font-semibold">Organização</th>
+              <th className="px-4 py-3 font-semibold">Empresa</th>
               <th className="px-4 py-3 font-semibold">Perfil</th>
               <th className="px-4 py-3 font-semibold">Classificação</th>
               <th className="px-4 py-3" />

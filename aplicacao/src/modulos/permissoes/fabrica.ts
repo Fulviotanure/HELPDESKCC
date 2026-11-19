@@ -132,7 +132,7 @@ export const PERFIS_DE_FABRICA: readonly PerfilDeFabrica[] = [
   {
     nome: PERFIL_CLIENTES_GESTORES,
     tipo: "CLIENTE",
-    descricao: "Vê os chamados das organizações em que é gestor.",
+    descricao: "Vê os chamados das empresas em que é gestor.",
     sistema: false,
     padrao: false,
     escopoChamadosCliente: "ORGANIZACAO",

@@ -30,6 +30,11 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-044 – Empresa no lugar de Organização nas telas e subgrupo Pessoas no menu
+- **Data:** 19/11/2026 · **Situação:** Vigente
+- **Decisão:** Todo texto visível diz Empresa/Empresas (inclusive departamentos, permissões e mensagens); código, banco e rotas continuam "organizacao". Em Configurações, o subgrupo Pessoas reúne Agentes, Clientes, Equipes e Perfis de acesso; o menu aceita um nível de subgrupo, que abre sozinho na página ativa e some se a pessoa não puder usar nenhum item.
+- **Motivo:** Pedido do usuário em 19/11/2026: o termo usado na empresa é Empresa, e o menu de Configurações ficou longo.
+
 ### D-043 – Correções da revisão de segurança da Etapa 2
 - **Data:** 19/11/2026 · **Situação:** Vigente
 - **Decisão:** Leitura do cliente (cliente.ts) recebe quem pede e confere a posse: solicitante, observador ou gestor (perfil com escopo ORGANIZACAO e vínculo de gestor) da empresa do chamado; mesma resposta para não existe e não é seu. Observador cliente só se vinculado à empresa do chamado (agente livre). Campo interno já preenchido não passa a visível ao cliente. Primeiro acesso de cliente recusa o CNPJ da empresa dos agentes. Abertura recusa solicitante bloqueado, recusado ou pendente. Nota interna travada na edição. Lote e exportação exigem também chamados.ver_todos; lote valida a forma do pedido e não para em erro inesperado. Exportação CSV exige Sec-Fetch-Site same-origin ou Origin igual à URL configurada. Consulta de CNPJ: sem redirecionamento, até 100 KB, https em produção, 10 consultas por minuto por pessoa (em memória). Busca avisa quando passa de 2.000 resultados. Equipe nova só entra nos perfis que veem todas quando há pelo menos 2 outras filas ativas. Ficam pendentes: versão por ticket nas ações em lote e privilégios do banco sobre os gatilhos de interacao (Etapa 6).
