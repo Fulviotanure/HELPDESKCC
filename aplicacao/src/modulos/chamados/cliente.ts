@@ -30,26 +30,52 @@ export type ItemLinhaDoTempoCliente =
   | { tipo: "mensagem"; id: string; texto: string; autor: string; daEquipe: boolean; criadoEm: Date }
   | { tipo: "status"; id: string; rotulo: string; criadoEm: Date };
 
-/** O cliente pode ver este chamado? (público, e ele é solicitante, observador ou gestor da empresa). */
-export async function clientePodeVer(clienteId: string, chamadoId: string): Promise<boolean> {
-  if (!UUID.test(clienteId) || !UUID.test(chamadoId)) return false;
-  const [cliente, chamado] = await Promise.all([
-    banco.pessoa.findFirst({
-      where: { id: clienteId, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
-      select: { perfilAcesso: { select: { escopoChamadosCliente: true } }, vinculos: { where: { gestor: true }, select: { organizacaoId: true } } },
-    }),
-    banco.chamado.findUnique({
-      where: { id: chamadoId },
-      select: { interno: true, solicitanteId: true, organizacaoId: true, observadores: { where: { pessoaId: clienteId }, select: { pessoaId: true } } },
-    }),
-  ]);
-  if (!cliente || !chamado || chamado.interno) return false;
-  if (chamado.solicitanteId === clienteId || chamado.observadores.length > 0) return true;
-  return (
+/** Papel do cliente no chamado (especificação 03, seção 3). Só o solicitante aprova ou recusa a solução. */
+export type PapelDoCliente = "SOLICITANTE" | "OBSERVADOR" | "GESTOR";
+
+type ClienteDoBanco = Pick<typeof banco, "pessoa" | "chamado">;
+
+/**
+ * Regra única de posse do portal (D-047): cliente ativo e chamado público, e ele é solicitante, observador ou
+ * gestor (perfil com escopo ORGANIZACAO **e** vínculo de gestor) da empresa do chamado. Aceita a transação de quem
+ * chama, para a conferência valer dentro dela. null = não vê (inclusive "não existe").
+ */
+export async function papelDoCliente(clienteId: string, chamadoId: string, db: ClienteDoBanco = banco): Promise<PapelDoCliente | null> {
+  if (!UUID.test(clienteId) || !UUID.test(chamadoId)) return null;
+  // Em sequência: dentro de uma transação, o mesmo cliente do pg não aceita consultas simultâneas.
+  const cliente = await db.pessoa.findFirst({
+    where: { id: clienteId, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
+    select: { perfilAcesso: { select: { escopoChamadosCliente: true } }, vinculos: { where: { gestor: true }, select: { organizacaoId: true } } },
+  });
+  if (!cliente) return null;
+  const chamado = await db.chamado.findUnique({
+    where: { id: chamadoId },
+    select: { interno: true, solicitanteId: true, organizacaoId: true, observadores: { where: { pessoaId: clienteId }, select: { pessoaId: true } } },
+  });
+  if (!chamado || chamado.interno) return null;
+  if (chamado.solicitanteId === clienteId) return "SOLICITANTE";
+  if (chamado.observadores.length > 0) return "OBSERVADOR";
+  const gestor =
     cliente.perfilAcesso?.escopoChamadosCliente === "ORGANIZACAO" &&
     chamado.organizacaoId !== null &&
-    cliente.vinculos.some((v) => v.organizacaoId === chamado.organizacaoId)
-  );
+    cliente.vinculos.some((v) => v.organizacaoId === chamado.organizacaoId);
+  return gestor ? "GESTOR" : null;
+}
+
+/** O cliente pode ver este chamado? */
+export async function clientePodeVer(clienteId: string, chamadoId: string): Promise<boolean> {
+  return (await papelDoCliente(clienteId, chamadoId)) !== null;
+}
+
+/**
+ * Número digitado na rota do portal → id do chamado, só se o cliente puder vê-lo. Número inválido, inexistente,
+ * interno ou alheio dão o mesmo null.
+ */
+export async function chamadoDoClientePorNumero(clienteId: string, numeroBruto: string): Promise<string | null> {
+  if (!/^\d{1,9}$/.test(numeroBruto)) return null;
+  const chamado = await banco.chamado.findUnique({ where: { numero: Number(numeroBruto) }, select: { id: true } });
+  if (!chamado) return null;
+  return (await clientePodeVer(clienteId, chamado.id)) ? chamado.id : null;
 }
 
 export async function chamadoParaCliente(clienteId: string, chamadoId: string): Promise<ChamadoParaCliente | null> {

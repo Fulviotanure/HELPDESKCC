@@ -1,0 +1,138 @@
+# Módulo 03 – Portal do Cliente (Etapa 3)
+
+Situação: **aprovada em 23/11/2026; em construção (seção 8). Passo 1 concluído.** Requisitos de origem: documentação central, seções 3.1,
+5.1, 5.2, 7 e 18. Decisões: D-012, D-013, D-017, D-027, D-036, D-037, D-041, D-043.
+
+No portal o chamado se chama **chamado** e aparece como "Chamado #N" (D-013, D-017); "ticket" é só das telas do
+agente.
+
+## 1. Objetivo
+
+O cliente abre, acompanha e responde os próprios chamados, aprova a solução ou diz que não resolveu, sem nunca ver
+nota interna, campo interno, chamado interno ou chamado de outra empresa. O Cliente Gestor acompanha os chamados de
+toda a empresa. Pronto quando o **teste de isolamento entre empresas** estiver verde (seção 18 da documentação
+central).
+
+## 2. Escopo
+
+| Entra | Fica para depois |
+| --- | --- |
+| Página **Início** do cliente (D-037): aguardando minha ação, abertos, resolvidos recentes | Anexos na abertura e na resposta (Etapa 4, com o armazenamento S3) |
+| Lista "Meus chamados" com busca por número/assunto e filtro por status | E-mail de confirmação e notificações (Etapa 4) |
+| Abertura pelo portal: serviço (com orientação), campos adicionais do serviço, urgência, assunto, descrição | Pesquisa de satisfação 0–10 (Etapa 5); a aprovação desta etapa já fecha o chamado |
+| Tela do chamado: conversa estilo chat (só mensagens públicas e mudanças de status), nova resposta | Cobranças 2/4/6/30 e fechamento automático (Etapa 5) |
+| **"Aprovar solução e encerrar"** e **"Não resolvido"** (com comentário), só em Resolvido | Cancelamento pelo cliente: **não existe** (resposta do usuário, 23/11/2026) |
+| Cliente Gestor: vê e responde os chamados da empresa | Gestor abrir chamado em nome de colega ou aprovar a solução do chamado de outra pessoa |
+| Menu do portal e cabeçalho com nome, empresa e "Sair" | Base de conhecimento (Q-08) |
+
+## 3. Quem vê o quê (regra única no servidor)
+
+Uma só função de posse, `clientePodeVer` em `src/modulos/chamados/cliente.ts`, usada por **toda** leitura e ação do
+portal (D-012). Cliente = pessoa `CLIENTE`, acesso `ATIVA`, não excluída. Chamado interno nunca aparece.
+
+| Papel no chamado | Ver | Responder | Aprovar / Não resolvido |
+| --- | --- | --- | --- |
+| Solicitante | Sim | Sim | **Sim** |
+| Observador | Sim | Sim | Não |
+| Gestor da empresa do chamado (perfil com escopo `ORGANIZACAO` **e** vínculo `gestor` com a empresa) | Sim | Sim | Não |
+| Qualquer outro | Não | Não | Não |
+
+- "Não existe" e "não é seu" têm a **mesma resposta** (404 / "Chamado não encontrado"), sem diferença de tempo
+  perceptível que revele a existência.
+- O portal identifica o chamado pelo **número** (`/portal/chamados/<numero>`); o servidor converte número → id e
+  aplica a posse. Número inválido, interno ou alheio dá a mesma resposta.
+- Mudança necessária: `registrarMensagemDoCliente` passa a usar a mesma regra de posse (hoje recusa o gestor).
+- Ação de agente (`/atendimento/**` e funções que exigem permissão de agente) continua recusada para cliente
+  (critério 13 da Etapa 2).
+
+## 4. Regras das ações (no servidor)
+
+### 4.1 Abertura pelo portal
+
+Nova função `abrirChamadoPeloCliente(clienteId, dados)` (não reutiliza `abrirChamado`, que exige `chamados.editar`):
+
+- Solicitante = o próprio cliente (o formulário não tem campo de solicitante). Origem = `PORTAL`; tipo =
+  Requisição; `interno` = falso. Tags, observadores, equipe, responsável e campos internos **não** vêm do cliente:
+  o servidor ignora qualquer valor enviado.
+- Empresa: se o cliente tem um só vínculo, é ela; com vários, ele escolhe entre os **próprios** vínculos (o servidor
+  confere).
+- Mesmas validações da abertura do agente: assunto de 10 a 150, descrição obrigatória, urgência válida (padrão
+  Média), serviço **folha ativo**, campos adicionais obrigatórios do serviço.
+- Entra na fila **Suporte – N1** como `NOVO`, em "Novos" e "Aguardando agente" (D-038/D-039), igual à abertura do
+  agente.
+- Proteção contra envio duplo: botão desabilitado durante o envio e o servidor rejeita um segundo envio idêntico do
+  mesmo cliente em até 10 s (devolve o chamado já criado).
+- Depois de criado: mostra "Chamado #N aberto" e leva à tela do chamado.
+
+### 4.2 Resposta do cliente
+
+`registrarMensagemDoCliente` (já existe): marca "aguardando agente"; em Aguardando cliente ou Resolvido volta a Em
+atendimento; recusada em Fechado/Cancelado ("Este chamado já foi encerrado. Abra um novo chamado.").
+
+### 4.3 Aprovar solução e encerrar
+
+Nova função `aprovarSolucao(clienteId, chamadoId)`: só o **solicitante**, só em `RESOLVIDO` → `FECHADO`, com evento
+"Solução aprovada pelo cliente" na linha do tempo (visível ao cliente e ao agente). Em qualquer outro status, recusa
+com mensagem clara (ex.: o agente reabriu enquanto o cliente olhava a página).
+
+### 4.4 Não resolvido
+
+Nova função `recusarSolucao(clienteId, chamadoId, comentario)`: só o **solicitante**, só em `RESOLVIDO`; comentário
+**obrigatório** (mesmos limites da mensagem). Grava o comentário como mensagem pública do cliente e passa a
+`EM_ATENDIMENTO` com evento "Cliente informou que não foi resolvido"; marca "aguardando agente". (A seção 5.2 da
+documentação central e a D-010 preveem isso; a nota 0–10 vem na Etapa 5.)
+
+## 5. Telas
+
+Visual pela identidade visual (`04_identidade_visual.md`), só com tokens. Funciona em celular (largura de 360 px).
+
+| Rota | Conteúdo |
+| --- | --- |
+| `/portal` | **Início**: blocos "Aguardando sua resposta" (destaque; Aguardando cliente e Resolvido à espera de aprovação), "Em aberto" e "Resolvidos recentemente" (últimos 30 dias); botão "Abrir chamado" |
+| `/portal/chamados` | Lista: Chamado #N, assunto, serviço, urgência, status (rótulo do portal, seção 5.2 da documentação central), última atualização; busca por número/assunto; filtro por status; paginação. Gestor tem o seletor **"Meus chamados / Todos da empresa"** e a coluna Solicitante |
+| `/portal/chamados/novo` | Abertura (seção 4.1): serviço em árvore e a orientação do serviço escolhido, campos adicionais, urgência, assunto, descrição |
+| `/portal/chamados/<numero>` | Cabeçalho (Chamado #N, assunto, status); dados visíveis ao cliente (serviço, responsável, status, justificativa, tags, campos adicionais **não internos**); conversa estilo chat (mensagens da equipe à esquerda, do cliente à direita; mudanças de status como linhas discretas); caixa de resposta (some em Fechado/Cancelado); em Resolvido, para o solicitante, os botões "Aprovar solução e encerrar" e "Não resolvido" |
+
+Menu do portal: Início, Meus chamados, Abrir chamado, Sair. A página provisória atual de `/portal` é substituída.
+
+## 6. Dados de verificação
+
+Sem semente fictícia nova neste banco (D-046: não rodar `banco:semente`). Os testes de integração criam os próprios
+dados no banco `chamados_teste`: duas empresas, cliente comum, cliente gestor e observador em cada uma, chamado
+interno, nota interna e campo interno.
+
+## 7. Critérios de aceite e testes
+
+| # | Critério | Teste |
+| --- | --- | --- |
+| 1 | **Isolamento entre empresas:** cliente e gestor da empresa A não veem, listam, buscam, respondem nem aprovam chamado da empresa B (por número, por id e pela busca); resposta igual à de chamado inexistente | Segurança |
+| 2 | Cliente comum vê só os chamados em que é solicitante ou observador; gestor vê os da empresa inteira; gestor sem vínculo `gestor` ou com perfil de escopo próprio não vê os de colegas | Segurança |
+| 3 | **Vazamento:** nenhuma tela ou ação do portal devolve nota interna, evento interno, campo interno ou chamado interno | Segurança |
+| 4 | Abertura: origem Portal, solicitante = o cliente, entra em Suporte – N1 como Novo; tags, observadores, equipe, responsável, interno e empresa alheia enviados pelo cliente são ignorados ou recusados | Integração + segurança |
+| 5 | Abertura valida assunto 10–150, serviço folha ativo e campos adicionais obrigatórios; envio duplo em 10 s não cria dois chamados | Integração |
+| 6 | Resposta: solicitante, observador e gestor respondem; Aguardando cliente/Resolvido → Em atendimento; Fechado/Cancelado recusa | Integração |
+| 7 | Aprovar: só o solicitante e só em Resolvido → Fechado, com evento; observador e gestor recusados; status mudado no meio recusado | Integração + segurança |
+| 8 | Não resolvido: só o solicitante, só em Resolvido, comentário obrigatório; vira mensagem pública + Em atendimento + aguardando agente | Integração |
+| 9 | Cliente não acessa rota nem ação de `/atendimento`; agente não usa as ações do portal | Segurança |
+| 10 | Início mostra os blocos certos; a lista respeita busca, filtro e o seletor do gestor | Integração + manual (captura) |
+| 11 | Telas funcionam em 360 px e em modo claro | Manual (captura) |
+
+Antes de integrar: revisão do **auditor** (isolamento, posse, vazamento) e do **testador**.
+
+## 8. Ordem de construção (um commit por passo)
+
+1. ✅ Posse única (`papelDoCliente`, também dentro da transação): `registrarMensagemDoCliente` com a regra do gestor;
+   leitura por número (`chamadoDoClientePorNumero`); testes 1, 2, 3 e 6 em `portal.integracao.test.ts`.
+2. Ações do cliente: `abrirChamadoPeloCliente`, `aprovarSolucao`, `recusarSolucao`, consultas da lista e do Início;
+   testes 4, 5, 7 e 8.
+3. Layout e menu do portal; tela do chamado (conversa, resposta, aprovar/não resolvido).
+4. Abertura pelo portal (formulário com serviço, orientação e campos adicionais).
+5. Lista com busca, filtro e seletor do gestor; página Início; teste 10.
+6. Teste 9, conferência manual (critérios 10 e 11), revisão do auditor e do testador, correções.
+
+## 9. Respostas do usuário (23/11/2026)
+
+- Anexos e e-mail de confirmação ficam para a Etapa 4.
+- Em Resolvido, o cliente pode aprovar ou dizer "Não resolvido" (com comentário), que reabre.
+- O cliente **não** cancela chamado no portal.
+- Cliente Gestor vê e responde os chamados da empresa; aprovar a solução é só do solicitante.

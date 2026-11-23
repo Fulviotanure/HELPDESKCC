@@ -22,6 +22,7 @@ import {
   transicaoPermitida,
   URGENCIAS,
 } from "./regras";
+import { papelDoCliente } from "./cliente";
 
 /**
  * Regras do chamado no servidor (especificação 02, seção 4; D-038, D-039). Toda alteração:
@@ -386,21 +387,14 @@ export async function registrarMensagemDoCliente(clienteId: string, chamadoId: s
   exigirUuid(clienteId, "Ticket não encontrado.");
   await banco.$transaction(async (tx) => {
     const c = await carregarParaAlterar(tx, chamadoId);
-    const cliente = await tx.pessoa.findFirst({
-      where: { id: clienteId, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
-      select: { id: true },
-    });
-    const participa =
-      cliente &&
-      (c.solicitanteId === cliente.id ||
-        (await tx.chamadoObservador.findUnique({ where: { chamadoId_pessoaId: { chamadoId: c.id, pessoaId: cliente.id } } })));
+    // Regra única de posse do portal (D-047): solicitante, observador ou gestor da empresa.
     // Mesma resposta para "não existe" e "não é seu": não revela chamados de outros.
-    if (!cliente || !participa || c.interno) throw new ErroValidacao("Ticket não encontrado.");
+    if (!(await papelDoCliente(clienteId, c.id, tx))) throw new ErroValidacao("Ticket não encontrado.");
     if (statusEncerrado(c.status)) throw new ErroValidacao("Este ticket já foi encerrado. Abra um novo ticket.");
     const agora = new Date();
-    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: cliente.id, texto, criadoEm: agora } });
+    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: clienteId, texto, criadoEm: agora } });
     const para: StatusChamado = c.status === "AGUARDANDO_CLIENTE" || c.status === "RESOLVIDO" ? "EM_ATENDIMENTO" : c.status;
-    await eventoDeStatus(tx, c, para, cliente.id);
+    await eventoDeStatus(tx, c, para, clienteId);
     await salvar(tx, c.id, { aguardandoAgenteDesde: c.aguardandoAgenteDesde ?? agora, ...efeitosDoStatus(c.status, para, agora) });
   });
 }
