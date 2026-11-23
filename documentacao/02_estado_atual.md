@@ -38,14 +38,32 @@ Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **f
   - Banco local: mais 12 chamados de verificação (#43 a #54, tag "verificacao", assunto "[Teste]"), um por situação
     (novo, interno, encaminhado à fila e à pessoa, nota editada, aguardando cliente, cliente respondeu, resolvido,
     fechado, cancelado, CS com observador, financeiro). O administrador vê com "Todas as filas" no seletor.
+- 19/11/2026: **agentes reais do Movidesk no banco local** (D-045), exceção controlada à D-006.
+  `npm run migracao:agentes -- "<planilha.csv>" [--gravar]` lê a "Exportação de Pessoas", que fica **fora do
+  projeto**, em `C:\Users\fulvi\Desktop\PROJETOS\dados-movidesk\`. Resultado: 26 agentes criados (18 sem acesso, que
+  entram pelo Google, e 8 bloqueados, que eram inativos no Movidesk); 1 já existia e não foi alterado; 4 ficaram de
+  fora (3 sem e-mail e 1 com e-mail de fora do domínio). Testes: 71 unitários e 254 de integração.
+- 19/11/2026: **empresas e clientes reais no banco local; fictícios excluídos** (D-046).
+  `npm run migracao:empresas -- "<planilha.csv>" [--limite 10] [--gravar]` importou as 10 primeiras empresas (6 ativas
+  e 4 inativas, 4 com CS responsável casado; 1 CS ficou sem correspondente) e os 15 clientes delas (8 sem acesso e
+  7 bloqueados). `npm run banco:excluir-ficticios -- --gravar` excluiu logicamente 6 agentes, 8 clientes, 4 empresas e
+  2 departamentos `.exemplo`. **Único login ativo agora: o administrador inicial (Google).** Os outros agentes reais
+  ficam ativos no primeiro login com o Google. As contas `@...exemplo` com `SENHA_DEMONSTRACAO` não entram mais.
+  **Não rodar `banco:semente` neste banco:** ela reaproveitaria os fictícios excluídos. Os 54 chamados de teste
+  continuam no banco, ligados a pessoas excluídas. Testes: 78 unitários e 258 de integração.
 
 ## Próximo passo
 
 1. **Usuário:** gerar um novo *client secret* no Google Cloud (o atual foi exposto no chat em 18/11/2026), trocar em
    `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
 2. **Usuário:** conferir a Etapa 2 no navegador e dizer o que entra no Dashboard.
-3. **Etapa 3 – Portal do cliente** (abertura, acompanhamento, resposta, aprovação, Cliente Gestor; seção 18 de
-   `00_documentacao_central.md`): escrever a especificação e aprovar antes de construir.
+3. **Usuário:** decidir o que fazer com os 54 chamados de teste ligados aos fictícios excluídos: deixar como estão ou
+   recriar o banco local do zero (migrações + inicialização + importações; apaga tudo, inclusive o cadastro do
+   Conciliador, que teria de ser refeito).
+4. **Etapa 3 – Portal do cliente** (abertura, acompanhamento, resposta, aprovação, Cliente Gestor; seção 18 de
+   `00_documentacao_central.md`): especificação aprovada em 23/11/2026 (`modulos/03_portal_do_cliente.md`, D-047).
+   **Passo 1 feito** (regra única de posse, gestor responde, leitura por número; 78 unitários e 272 de integração).
+   Próximo: **passo 2** (abertura pelo cliente, aprovar/recusar solução, consultas da lista e do Início).
 
 ## Pendências conhecidas
 

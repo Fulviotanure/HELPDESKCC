@@ -4,6 +4,11 @@
 !.env.exemplo
 *.local.json
 
+# Planilhas soltas na raiz (exportações com dados reais ficam fora do projeto, D-045)
+/*.csv
+/*.xlsx
+/*.xls
+
 # Dependências e gerados
 node_modules/
 .next/

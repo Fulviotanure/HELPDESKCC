@@ -35,6 +35,9 @@ npm run dev                       # http://localhost:3000
 | `npm run banco:estudio` | Prisma Studio (ver dados no navegador) |
 | `npm run banco:inicializar` | Perfis, equipes e classificações de fábrica + administrador inicial (D-028). Seguro em produção |
 | `npm run banco:semente` | Inicialização + dados fictícios (4 empresas, 6 agentes, 8 clientes). Nunca em produção |
+| `npm run migracao:agentes -- "<planilha.csv>" [--gravar]` | Agentes reais da exportação do Movidesk → banco local (D-045). Sem `--gravar`, só simula |
+| `npm run migracao:empresas -- "<planilha.csv>" [--limite 10] [--gravar]` | N primeiras empresas e seus clientes → banco local (D-046). Rodar depois de `migracao:agentes` |
+| `npm run banco:excluir-ficticios [-- --gravar]` | Exclusão lógica de pessoas e empresas `.exemplo` da semente (D-046). Sem `--gravar`, só simula |
 
 O Prisma 7 não gera o cliente sozinho depois de `banco:migrar`: rode `npm run banco:gerar`.
 
@@ -53,6 +56,7 @@ O Prisma 7 não gera o cliente sozinho depois de `banco:migrar`: rode `npm run b
 | `src/modulos/acesso/` | Sessão (`sessao.ts`: `exigirArea`, `exigirPermissao`), regras de entrada, Google, primeiro acesso, aprovações, convite, inicialização |
 | `src/modulos/permissoes/` | Catálogo de permissões, perfis de fábrica, regras das proteções, serviço de perfis |
 | `src/modulos/organizacoes/`, `pessoas/`, `configuracoes/` | Serviços de cadastro (toda função confere a permissão de novo); consulta de CNPJ na BrasilAPI e empresa dos agentes (D-042) |
+| `src/modulos/migracao/` | Leitor de CSV e planilha do Movidesk, importação de agentes (D-045), empresas e clientes, e exclusão dos fictícios (D-046); executores em `prisma/importar-*.ts` e `prisma/excluir-ficticios.ts` |
 | `src/modulos/documentos/` | CNPJ (numérico e alfanumérico, D-029) e CPF |
 | `src/modulos/chamados/` | `numero.ts` (D-017); Etapa 2: `regras.ts` (status, puro), `servico.ts` (abrir, responder, nota, encaminhar, status, dados — trava de linha + versão), `cliente.ts` (**única** leitura para o cliente), `leitura.ts` (tela do agente), `filas.ts` (D-038), `lote.ts` (lote e CSV), `catalogo.ts`/`arvore.ts` (serviços e campos), `visoes/` (filtro validado → consulta) |
 | `src/componentes/` | Componentes de interface (formulários, abas, paginação, barra lateral) |

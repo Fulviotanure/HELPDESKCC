@@ -254,6 +254,19 @@ Senha dos usuários fictícios vem do `.env` (`SENHA_DEMONSTRACAO`), nunca do c�
 Separado da semente: a **inicialização** (`npm run banco:inicializar`, também em produção) cria perfis e equipes de
 fábrica e o administrador inicial de `ADMINISTRADOR_INICIAL_EMAIL` se ainda não existirem (D-028).
 
+**Agentes reais no banco local (D-045):** `npm run migracao:agentes -- "<planilha.csv>" [--gravar]` importa os
+agentes da "Exportação de Pessoas" do Movidesk. A planilha fica fora do projeto; sem `--gravar`, o comando só simula; a
+saída mostra só contagens. Só entram agentes com e-mail do domínio da empresa (D-035). Perfis e equipes são casados
+pelo nome. Ativos ficam `SEM_ACESSO` (ativados no primeiro login pelo Google) e inativos ficam `BLOQUEADA`. Todos
+são vinculados à empresa dos agentes. Quem já existe nunca é alterado. Código em `src/modulos/migracao/`.
+
+**Empresas e clientes reais no banco local (D-046):** `npm run migracao:empresas -- "<planilha.csv>" [--limite 10]
+[--gravar]` importa as N primeiras empresas de cliente com endereço, classificação, situação e campos adicionais. O CS
+responsável é procurado entre os agentes pelo nome. Entram também os clientes ligados a essas empresas pela coluna
+"Organizações": ativo fica `SEM_ACESSO` e inativo fica `BLOQUEADA`; o vínculo de gestor vem do perfil.
+`npm run banco:excluir-ficticios [-- --gravar]` faz exclusão lógica de pessoas e empresas `.exemplo` (e dos
+departamentos delas). Os chamados ficam.
+
 ## 7. Critérios de aceite e testes
 
 | # | Critério | Teste |

@@ -17,6 +17,9 @@
     "banco:estudio": "prisma studio",
     "banco:inicializar": "tsx --conditions=react-server prisma/inicializar.ts",
     "banco:semente": "tsx --conditions=react-server prisma/semente.ts",
+    "banco:excluir-ficticios": "tsx --conditions=react-server prisma/excluir-ficticios.ts",
+    "migracao:agentes": "tsx --conditions=react-server prisma/importar-agentes.ts",
+    "migracao:empresas": "tsx --conditions=react-server prisma/importar-empresas.ts",
     "test:integracao": "vitest run --project integracao"
   },
   "dependencies": {
