@@ -1,7 +1,9 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import type { StatusChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
-import { ROTULO_STATUS_PORTAL } from "./regras";
+import { lerNumeroChamado } from "./numero";
+import { ROTULO_STATUS_PORTAL, ROTULO_URGENCIA } from "./regras";
 
 /**
  * Única porta de leitura de um chamado para o cliente (critério 6). Lista fechada de campos (`select`), nunca
@@ -127,4 +129,157 @@ export async function linhaDoTempoDoCliente(clienteId: string, chamadoId: string
     const status = (i.depois as { status?: StatusChamado } | null)?.status;
     return status && status in ROTULO_STATUS_PORTAL ? [{ tipo: "status", id: i.id, rotulo: ROTULO_STATUS_PORTAL[status], criadoEm: i.criadoEm }] : [];
   });
+}
+
+// ─── Lista e Início do portal (especificação 03, seção 5) ──────────────────
+
+/** Filtros de status do portal, pelos rótulos que o cliente vê. */
+export const FILTROS_STATUS_PORTAL = {
+  abertos: { rotulo: "Abertos", status: ["NOVO", "EM_ATENDIMENTO"] },
+  aguardando: { rotulo: "Aguardando sua resposta", status: ["AGUARDANDO_CLIENTE"] },
+  resolvidos: { rotulo: "Resolvidos", status: ["RESOLVIDO"] },
+  fechados: { rotulo: "Fechados", status: ["FECHADO"] },
+  cancelados: { rotulo: "Cancelados", status: ["CANCELADO"] },
+} as const satisfies Record<string, { rotulo: string; status: StatusChamado[] }>;
+export type FiltroStatusPortal = keyof typeof FILTROS_STATUS_PORTAL;
+
+export const POR_PAGINA_PORTAL = 20;
+const DIAS_RESOLVIDOS_RECENTES = 30;
+const ITENS_POR_BLOCO_INICIO = 10;
+
+export interface ItemListaCliente {
+  numero: number;
+  assunto: string;
+  servico: string | null;
+  urgencia: string;
+  status: string;
+  solicitante: string;
+  atualizadoEm: Date;
+}
+
+const SELECAO_ITEM = {
+  numero: true,
+  assunto: true,
+  urgencia: true,
+  status: true,
+  atualizadoEm: true,
+  servico: { select: { nome: true } },
+  solicitante: { select: { nome: true } },
+} satisfies Prisma.ChamadoSelect;
+
+function paraItem(c: Prisma.ChamadoGetPayload<{ select: typeof SELECAO_ITEM }>): ItemListaCliente {
+  return {
+    numero: c.numero,
+    assunto: c.assunto,
+    servico: c.servico?.nome ?? null,
+    urgencia: ROTULO_URGENCIA[c.urgencia],
+    status: ROTULO_STATUS_PORTAL[c.status],
+    solicitante: c.solicitante.nome,
+    atualizadoEm: c.atualizadoEm,
+  };
+}
+
+/** Empresas em que o cliente ativo é gestor (perfil de escopo ORGANIZACAO e vínculo gestor); null se não é cliente ativo. */
+async function empresasDoGestor(clienteId: string): Promise<string[] | null> {
+  if (!UUID.test(clienteId)) return null;
+  const cliente = await banco.pessoa.findFirst({
+    where: { id: clienteId, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
+    select: { perfilAcesso: { select: { escopoChamadosCliente: true } }, vinculos: { where: { gestor: true }, select: { organizacaoId: true } } },
+  });
+  if (!cliente) return null;
+  return cliente.perfilAcesso?.escopoChamadosCliente === "ORGANIZACAO" ? cliente.vinculos.map((v) => v.organizacaoId) : [];
+}
+
+/**
+ * Filtro de banco equivalente a `papelDoCliente` para listas: "meus" = solicitante ou observador; "empresa" soma os
+ * chamados das empresas em que é gestor. Nunca chamado interno.
+ */
+function filtroVisivel(clienteId: string, empresas: string[], escopo: "meus" | "empresa"): Prisma.ChamadoWhereInput {
+  const ou: Prisma.ChamadoWhereInput[] = [{ solicitanteId: clienteId }, { observadores: { some: { pessoaId: clienteId } } }];
+  if (escopo === "empresa" && empresas.length) ou.push({ organizacaoId: { in: empresas } });
+  return { interno: false, OR: ou };
+}
+
+export interface FiltrosListaCliente {
+  escopo?: string;
+  busca?: string;
+  status?: string;
+  pagina?: number;
+}
+
+export interface ListaCliente {
+  itens: ItemListaCliente[];
+  total: number;
+  pagina: number;
+  paginas: number;
+  ehGestor: boolean;
+  escopo: "meus" | "empresa";
+}
+
+/** Lista "Meus chamados" com busca por número/assunto, filtro de status, seletor do gestor e paginação. */
+export async function listarChamadosDoCliente(clienteId: string, filtros: FiltrosListaCliente = {}): Promise<ListaCliente | null> {
+  const empresas = await empresasDoGestor(clienteId);
+  if (empresas === null) return null;
+  const ehGestor = empresas.length > 0;
+  const escopo = ehGestor && filtros.escopo === "empresa" ? "empresa" : "meus";
+
+  const condicoes: Prisma.ChamadoWhereInput[] = [filtroVisivel(clienteId, empresas, escopo)];
+  const filtroStatus = FILTROS_STATUS_PORTAL[filtros.status as FiltroStatusPortal];
+  if (filtroStatus && Object.hasOwn(FILTROS_STATUS_PORTAL, filtros.status!)) condicoes.push({ status: { in: [...filtroStatus.status] } });
+  const busca = (filtros.busca ?? "").trim().slice(0, 150);
+  if (busca) {
+    const numero = lerNumeroChamado(busca);
+    condicoes.push(
+      numero !== null && numero <= 999_999_999
+        ? { OR: [{ numero }, { assunto: { contains: busca, mode: "insensitive" } }] }
+        : { assunto: { contains: busca, mode: "insensitive" } },
+    );
+  }
+  const where: Prisma.ChamadoWhereInput = { AND: condicoes };
+
+  const total = await banco.chamado.count({ where });
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA_PORTAL));
+  const pedida = Number.isSafeInteger(filtros.pagina) && filtros.pagina! > 0 ? filtros.pagina! : 1;
+  const pagina = Math.min(pedida, paginas);
+  const itens = await banco.chamado.findMany({
+    where,
+    orderBy: [{ atualizadoEm: "desc" }, { numero: "desc" }],
+    skip: (pagina - 1) * POR_PAGINA_PORTAL,
+    take: POR_PAGINA_PORTAL,
+    select: SELECAO_ITEM,
+  });
+  return { itens: itens.map(paraItem), total, pagina, paginas, ehGestor, escopo };
+}
+
+export interface InicioCliente {
+  aguardando: ItemListaCliente[];
+  abertos: ItemListaCliente[];
+  resolvidosRecentes: ItemListaCliente[];
+}
+
+/**
+ * Página Início: chamados em que a pessoa é solicitante ou observadora (a visão da empresa inteira fica na lista).
+ * "Aguardando sua resposta" = Aguardando cliente + Resolvido à espera da aprovação dela (só o solicitante aprova).
+ */
+export async function inicioDoCliente(clienteId: string): Promise<InicioCliente | null> {
+  const empresas = await empresasDoGestor(clienteId);
+  if (empresas === null) return null;
+  const meus = filtroVisivel(clienteId, empresas, "meus");
+  const desde = new Date(Date.now() - DIAS_RESOLVIDOS_RECENTES * 24 * 60 * 60 * 1000);
+  const aguardandoMinhaAprovacao: Prisma.ChamadoWhereInput = { status: "RESOLVIDO", solicitanteId: clienteId };
+  const consulta = (where: Prisma.ChamadoWhereInput) =>
+    banco.chamado.findMany({
+      where: { AND: [meus, where] },
+      orderBy: [{ atualizadoEm: "desc" }, { numero: "desc" }],
+      take: ITENS_POR_BLOCO_INICIO,
+      select: SELECAO_ITEM,
+    });
+  const aguardando = await consulta({ OR: [{ status: "AGUARDANDO_CLIENTE" }, aguardandoMinhaAprovacao] });
+  const abertos = await consulta({ status: { in: ["NOVO", "EM_ATENDIMENTO"] } });
+  const resolvidosRecentes = await consulta({
+    status: { in: ["RESOLVIDO", "FECHADO"] },
+    atualizadoEm: { gte: desde },
+    NOT: aguardandoMinhaAprovacao,
+  });
+  return { aguardando: aguardando.map(paraItem), abertos: abertos.map(paraItem), resolvidosRecentes: resolvidosRecentes.map(paraItem) };
 }

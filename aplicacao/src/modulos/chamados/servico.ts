@@ -306,6 +306,149 @@ export async function abrirChamado(autor: AutorDaAcao, dados: DadosAbertura): Pr
   return chamado;
 }
 
+// ─── Ações do cliente no portal (especificação 03, seção 4; D-047) ─────────
+
+export interface DadosAberturaCliente {
+  organizacaoId?: string | null;
+  servicoId: string;
+  urgencia?: string;
+  assunto: string;
+  descricao: string;
+  campos?: ValoresCampos;
+}
+
+/** Janela em que um segundo envio idêntico do mesmo cliente devolve o chamado já criado (envio duplo). */
+export const JANELA_ENVIO_DUPLO_MS = 10_000;
+
+/**
+ * Abertura pelo portal. Solicitante = o próprio cliente; origem PORTAL; nunca interno. Só lê os campos desta lista:
+ * tags, observadores, equipe, responsável e interno não existem aqui. Campos adicionais: só os visíveis ao cliente
+ * (os internos o N1 completa depois). Entra na fila de entrada como Novo e "aguardando agente" (a descrição é do
+ * cliente).
+ */
+export async function abrirChamadoPeloCliente(clienteId: string, dados: DadosAberturaCliente): Promise<ResultadoAbertura> {
+  exigirUuid(clienteId, "Acesso negado.");
+  const cliente = await banco.pessoa.findFirst({
+    where: { id: clienteId, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
+    include: { vinculos: { where: { organizacao: { excluidoEm: null } }, select: { organizacaoId: true } } },
+  });
+  if (!cliente) throw new ErroPermissao();
+
+  const erros: ErrosCampos = {};
+  const assunto = normalizarAssunto(dados.assunto ?? "");
+  if (!assunto) erros.assunto = `O assunto precisa ter de ${LIMITES.assuntoMin} a ${LIMITES.assuntoMax} caracteres.`;
+  const descricao = normalizarTexto(dados.descricao ?? "", LIMITES.descricaoMax);
+  if (!descricao) erros.descricao = `Descreva o pedido (até ${LIMITES.descricaoMax} caracteres).`;
+  const urgencia = (dados.urgencia || "MEDIA") as UrgenciaChamado;
+  if (!URGENCIAS.includes(urgencia)) erros.urgencia = "Urgência inválida.";
+
+  const vinculadas = cliente.vinculos.map((v) => v.organizacaoId);
+  let organizacaoId: string | null = null;
+  const pedida = dados.organizacaoId || null;
+  if (pedida) {
+    if (!vinculadas.includes(pedida)) erros.organizacaoId = "Escolha uma das suas empresas.";
+    else organizacaoId = pedida;
+  } else if (vinculadas.length === 1) {
+    organizacaoId = vinculadas[0];
+  } else {
+    erros.organizacaoId = vinculadas.length ? "Escolha a empresa." : "Seu cadastro não está ligado a nenhuma empresa. Fale com o suporte.";
+  }
+
+  const servico = await servicoEscolhivel(banco, dados.servicoId ?? "");
+  let valores: { campoId: string; valor: string }[] = [];
+  if (!servico) erros.servicoId = "Escolha um serviço.";
+  else {
+    const visiveis = (await camposDoServico(banco, servico)).filter((d) => d.campo.visivelCliente);
+    valores = validarCampos(visiveis, dados.campos ?? {}, erros);
+  }
+  if (Object.keys(erros).length || !servico || !assunto || !descricao) return { erros };
+
+  const fila = await banco.equipe.findUnique({ where: { nome: FILA_DE_ENTRADA } });
+  if (!fila) throw new Error(`Fila de entrada "${FILA_DE_ENTRADA}" não existe: rode banco:inicializar.`);
+
+  return banco.$transaction(async (tx) => {
+    // Serializa as aberturas do mesmo cliente: dois cliques simultâneos não passam juntos pela conferência abaixo.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${clienteId}))`;
+    const agora = new Date();
+    const repetido = await tx.chamado.findFirst({
+      where: {
+        solicitanteId: clienteId,
+        origem: "PORTAL",
+        assunto,
+        descricao,
+        servicoId: servico.id,
+        criadoEm: { gte: new Date(agora.getTime() - JANELA_ENVIO_DUPLO_MS) },
+      },
+      select: { id: true, numero: true },
+    });
+    if (repetido) return repetido;
+    const criado = await tx.chamado.create({
+      data: {
+        solicitanteId: clienteId,
+        organizacaoId,
+        equipeId: fila.id,
+        servicoId: servico.id,
+        urgencia,
+        assunto,
+        descricao,
+        origem: "PORTAL",
+        interno: false,
+        novoNaFilaDesde: agora,
+        aguardandoAgenteDesde: agora,
+        criadoPorId: clienteId,
+        criadoEm: agora,
+        valores: { create: valores },
+      },
+      select: { id: true, numero: true },
+    });
+    await registrarEvento(tx, criado.id, clienteId, "CHAMADO_ABERTO", null, {
+      equipe: fila.nome,
+      origem: "PORTAL",
+      servico: servico.nome,
+      urgencia,
+      interno: false,
+    });
+    return criado;
+  });
+}
+
+const MENSAGEM_SO_SOLICITANTE = "Só quem abriu o chamado pode aprovar ou recusar a solução.";
+const MENSAGEM_NAO_RESOLVIDO = "Este chamado não está mais aguardando aprovação. Recarregue a página.";
+
+/** Trava o chamado e confere que o cliente é o solicitante e que está Resolvido. */
+async function carregarParaDecisaoDoCliente(tx: Transacao, clienteId: string, chamadoId: string) {
+  exigirUuid(clienteId);
+  const c = await carregarParaAlterar(tx, chamadoId);
+  const papel = await papelDoCliente(clienteId, c.id, tx);
+  if (!papel) throw new ErroValidacao("Ticket não encontrado.");
+  if (papel !== "SOLICITANTE") throw new ErroValidacao(MENSAGEM_SO_SOLICITANTE);
+  if (c.status !== "RESOLVIDO") throw new ErroValidacao(MENSAGEM_NAO_RESOLVIDO);
+  return c;
+}
+
+/** "Aprovar solução e encerrar": só o solicitante, só em Resolvido → Fechado. */
+export async function aprovarSolucao(clienteId: string, chamadoId: string): Promise<void> {
+  await banco.$transaction(async (tx) => {
+    const c = await carregarParaDecisaoDoCliente(tx, clienteId, chamadoId);
+    const agora = new Date();
+    await eventoDeStatus(tx, c, "FECHADO", clienteId, { motivo: "Solução aprovada pelo cliente" });
+    await salvar(tx, c.id, { ...efeitosDoStatus(c.status, "FECHADO", agora), resolvidoEm: c.resolvidoEm, fechadoEm: agora });
+  });
+}
+
+/** "Não resolvido": só o solicitante, só em Resolvido; o comentário vira mensagem pública e o chamado reabre. */
+export async function recusarSolucao(clienteId: string, chamadoId: string, comentarioBruto: string): Promise<void> {
+  const texto = normalizarTexto(comentarioBruto ?? "");
+  if (!texto) throw new ErroValidacao(`Conte o que ainda não foi resolvido (até ${LIMITES.mensagemMax} caracteres).`);
+  await banco.$transaction(async (tx) => {
+    const c = await carregarParaDecisaoDoCliente(tx, clienteId, chamadoId);
+    const agora = new Date();
+    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: clienteId, texto, criadoEm: agora } });
+    await eventoDeStatus(tx, c, "EM_ATENDIMENTO", clienteId, { motivo: "Cliente informou que não foi resolvido" });
+    await salvar(tx, c.id, { ...efeitosDoStatus(c.status, "EM_ATENDIMENTO", agora), aguardandoAgenteDesde: agora });
+  });
+}
+
 // ─── Mensagens e notas ──────────────────────────────────────────────────────
 
 /** Resposta pública do agente (seção 4). Não envia e-mail nesta etapa (Etapa 4). */

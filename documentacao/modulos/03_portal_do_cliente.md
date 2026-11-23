@@ -1,6 +1,6 @@
 # Módulo 03 – Portal do Cliente (Etapa 3)
 
-Situação: **aprovada em 23/11/2026; em construção (seção 8). Passo 1 concluído.** Requisitos de origem: documentação central, seções 3.1,
+Situação: **aprovada em 23/11/2026; em construção (seção 8). Passos 1 e 2 concluídos.** Requisitos de origem: documentação central, seções 3.1,
 5.1, 5.2, 7 e 18. Decisões: D-012, D-013, D-017, D-027, D-036, D-037, D-041, D-043.
 
 No portal o chamado se chama **chamado** e aparece como "Chamado #N" (D-013, D-017); "ticket" é só das telas do
@@ -58,6 +58,8 @@ Nova função `abrirChamadoPeloCliente(clienteId, dados)` (não reutiliza `abrir
   confere).
 - Mesmas validações da abertura do agente: assunto de 10 a 150, descrição obrigatória, urgência válida (padrão
   Média), serviço **folha ativo**, campos adicionais obrigatórios do serviço.
+- Campos adicionais: o cliente só preenche os **visíveis ao cliente**. Valor enviado para campo interno é recusado;
+  campo interno obrigatório não é cobrado do cliente (o N1 completa depois).
 - Entra na fila **Suporte – N1** como `NOVO`, em "Novos" e "Aguardando agente" (D-038/D-039), igual à abertura do
   agente.
 - Proteção contra envio duplo: botão desabilitado durante o envio e o servidor rejeita um segundo envio idêntico do
@@ -72,7 +74,7 @@ atendimento; recusada em Fechado/Cancelado ("Este chamado já foi encerrado. Abr
 ### 4.3 Aprovar solução e encerrar
 
 Nova função `aprovarSolucao(clienteId, chamadoId)`: só o **solicitante**, só em `RESOLVIDO` → `FECHADO`, com evento
-"Solução aprovada pelo cliente" na linha do tempo (visível ao cliente e ao agente). Em qualquer outro status, recusa
+de status de motivo "Solução aprovada pelo cliente" (o agente vê o motivo; o cliente vê a linha "Fechado"). Em qualquer outro status, recusa
 com mensagem clara (ex.: o agente reabriu enquanto o cliente olhava a página).
 
 ### 4.4 Não resolvido
@@ -88,7 +90,7 @@ Visual pela identidade visual (`04_identidade_visual.md`), só com tokens. Funci
 
 | Rota | Conteúdo |
 | --- | --- |
-| `/portal` | **Início**: blocos "Aguardando sua resposta" (destaque; Aguardando cliente e Resolvido à espera de aprovação), "Em aberto" e "Resolvidos recentemente" (últimos 30 dias); botão "Abrir chamado" |
+| `/portal` | **Início** (só chamados em que a pessoa é solicitante ou observadora, também para o gestor): blocos "Aguardando sua resposta" (destaque; Aguardando cliente e Resolvido à espera de aprovação), "Em aberto" e "Resolvidos recentemente" (últimos 30 dias); botão "Abrir chamado" |
 | `/portal/chamados` | Lista: Chamado #N, assunto, serviço, urgência, status (rótulo do portal, seção 5.2 da documentação central), última atualização; busca por número/assunto; filtro por status; paginação. Gestor tem o seletor **"Meus chamados / Todos da empresa"** e a coluna Solicitante |
 | `/portal/chamados/novo` | Abertura (seção 4.1): serviço em árvore e a orientação do serviço escolhido, campos adicionais, urgência, assunto, descrição |
 | `/portal/chamados/<numero>` | Cabeçalho (Chamado #N, assunto, status); dados visíveis ao cliente (serviço, responsável, status, justificativa, tags, campos adicionais **não internos**); conversa estilo chat (mensagens da equipe à esquerda, do cliente à direita; mudanças de status como linhas discretas); caixa de resposta (some em Fechado/Cancelado); em Resolvido, para o solicitante, os botões "Aprovar solução e encerrar" e "Não resolvido" |
@@ -123,8 +125,8 @@ Antes de integrar: revisão do **auditor** (isolamento, posse, vazamento) e do *
 
 1. ✅ Posse única (`papelDoCliente`, também dentro da transação): `registrarMensagemDoCliente` com a regra do gestor;
    leitura por número (`chamadoDoClientePorNumero`); testes 1, 2, 3 e 6 em `portal.integracao.test.ts`.
-2. Ações do cliente: `abrirChamadoPeloCliente`, `aprovarSolucao`, `recusarSolucao`, consultas da lista e do Início;
-   testes 4, 5, 7 e 8.
+2. ✅ Ações do cliente (`servico.ts`): `abrirChamadoPeloCliente`, `aprovarSolucao`, `recusarSolucao`; consultas
+   (`cliente.ts`): `listarChamadosDoCliente`, `inicioDoCliente`; testes 4, 5, 7, 8 e a parte automática do 10.
 3. Layout e menu do portal; tela do chamado (conversa, resposta, aprovar/não resolvido).
 4. Abertura pelo portal (formulário com serviço, orientação e campos adicionais).
 5. Lista com busca, filtro e seletor do gestor; página Início; teste 10.

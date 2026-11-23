@@ -62,8 +62,9 @@ Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **f
    Conciliador, que teria de ser refeito).
 4. **Etapa 3 – Portal do cliente** (abertura, acompanhamento, resposta, aprovação, Cliente Gestor; seção 18 de
    `00_documentacao_central.md`): especificação aprovada em 23/11/2026 (`modulos/03_portal_do_cliente.md`, D-047).
-   **Passo 1 feito** (regra única de posse, gestor responde, leitura por número; 78 unitários e 272 de integração).
-   Próximo: **passo 2** (abertura pelo cliente, aprovar/recusar solução, consultas da lista e do Início).
+   **Passos 1 e 2 feitos** (regra única de posse, gestor responde, leitura por número; abertura pelo cliente,
+   aprovar/recusar solução, lista e Início no servidor; 78 unitários e 291 de integração).
+   Próximo: **passo 3** (layout e menu do portal; tela do chamado com conversa, resposta e aprovar/não resolvido).
 
 ## Pendências conhecidas
 
