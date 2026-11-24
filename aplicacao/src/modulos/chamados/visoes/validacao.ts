@@ -2,13 +2,14 @@
  * Validação das visões (critério 8): o filtro, as colunas e a ordenação vêm de JSON salvo ou enviado pela tela e só
  * passam se baterem com a lista fechada de campos, operadores e valores. Nada daqui vira SQL direto.
  */
-import { LIMITES, normalizarTag } from "../regras";
+import { LIMITES, normalizarTag, STATUS as STATUS_CHAMADO, URGENCIAS as URGENCIAS_CHAMADO } from "../regras";
 import { CHAVES_COLUNAS, type ChaveColuna, type Condicao, EU, FILA_ATUAL, type Filtro, MINHAS_EQUIPES, SEM_RESPONSAVEL } from "./definicoes";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
-const STATUS = ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "FECHADO", "CANCELADO"];
-const URGENCIAS = ["NORMAL", "URGENTE"];
+// Fonte única em regras.ts (auditoria da Etapa 3, B5).
+const STATUS: string[] = [...STATUS_CHAMADO];
+const URGENCIAS: string[] = [...URGENCIAS_CHAMADO];
 const ORIGENS = ["PORTAL", "EMAIL", "WHATSAPP", "TELEFONE", "API", "INTERNO"];
 
 export const LIMITES_VISAO = { condicoes: 20, valores: 200, nome: 60, ultimosDias: 3650 } as const;

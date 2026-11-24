@@ -30,6 +30,11 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-053 – Revisão da Etapa 3: agente no portal só como solicitante; armazenamento do navegador por pessoa
+- **Data:** 24/11/2026 · **Situação:** Vigente
+- **Decisão:** Agente com portal.usar_como_cliente só tem papel SOLICITANTE no portal: ser observador de chamado de cliente (permitido no atendimento) não o faz ver nem responder pelo caminho do cliente (papelDoCliente e filtroVisivel em cliente.ts). O que o atendimento guarda no navegador (rascunhos de ação pública e interna, abas com assuntos, barra, filtros; chaves atendimento-* e menu-atendimento-*) é apagado ao clicar em Sair (BotaoSair) e quando outra pessoa entra no mesmo navegador (DonoDoArmazenamento, chave atendimento-dono). Texto só com caracteres invisíveis conta como vazio (normalizarTexto). Mensagens do portal usam 'chamado'.
+- **Motivo:** Achados M1, M2 e B1 do auditor e defeito 1 do testador em 24/11/2026: D-048 diz solicitante comum; computador compartilhado não pode expor rascunho de nota interna de outro agente.
+
 ### D-052 – Texto formatado nas mensagens: Tiptap no navegador, HTML limpo no servidor
 - **Data:** 24/11/2026 · **Situação:** Vigente
 - **Decisão:** Respostas públicas e ações internas do agente usam editor Tiptap 3.32.3 (@tiptap/react, @tiptap/pm, @tiptap/starter-kit; MIT; só no navegador) com negrito, itálico, sublinhado, listas, citação, link e limpar formatação. O HTML vai ao servidor e é limpo com sanitize-html 2.18.1 contra lista fechada (p, br, strong, em, u, s, ul, ol, li, blockquote, a, code, pre; links só http/https/mailto, sempre target _blank e rel noopener noreferrer nofollow) antes de gravar e de novo ao exibir (componente de servidor ConteudoMensagem). Nova coluna interacao.html (opcional); interacao.texto continua sempre preenchido com a versão em texto puro (buscas, e-mail, telas antigas). Mensagem só com marcação ou script conta como vazia. Editar nota interna é em texto puro e apaga a versão formatada (a anterior fica no histórico). Portal do cliente continua com caixa de texto simples e exibe a versão formatada das respostas. Botão de anexo aparece desabilitado até a Etapa 4. Regras em src/modulos/chamados/texto-rico.ts.

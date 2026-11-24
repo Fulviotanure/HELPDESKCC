@@ -11,7 +11,7 @@ import { criarEquipe } from "@/modulos/configuracoes/servico";
 import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { escolherFila, TODAS_AS_FILAS } from "../filas";
-import { abrirChamado, alterarDados, encaminhar, registrarMensagemDoCliente, responder } from "../servico";
+import { abrirChamado, alterarDados, alterarStatus, encaminhar, registrarMensagemDoCliente, responder } from "../servico";
 import { contarFiltro, contarVisoes, contextoDe, listarChamadosDaVisao, montarWhere } from "./consulta";
 import { EU, FILA_ATUAL, MINHAS_EQUIPES, SEM_RESPONSAVEL, VISOES_DE_FABRICA } from "./definicoes";
 import {
@@ -229,6 +229,36 @@ describe("filtros: cada campo (critério 9)", () => {
   });
 });
 
+describe("visões de fábrica Urgentes e Não assumidos (D-050, D-051; testador)", () => {
+  const condicoesDe = (chave: string) => VISOES_DE_FABRICA.find((v) => v.chave === chave)!.filtros.condicoes;
+
+  it("Urgentes: só os urgentes abertos da fila atual (t2 é urgente, mas de outra fila)", async () => {
+    expect(await trazidos(agA, condicoesDe("urgentes"))).toEqual(["t1"]);
+    expect(await trazidos(semFila, condicoesDe("urgentes"))).toEqual([]);
+  });
+
+  it("Não assumidos: abertos da fila atual sem agente (t1 e t4 têm agente; t2 é de outra fila)", async () => {
+    expect(await trazidos(agA, condicoesDe("nao-assumidos"))).toEqual(["t3"]);
+  });
+
+  it("chamado urgente encerrado sai de Urgentes; desmarcar urgente também tira", async () => {
+    const c = await abrir({ urgencia: "URGENTE" });
+    await encaminhar(n1, c.id, { equipeId: filaF });
+    const urgentes = async () => {
+      const f = validarFiltro({ condicoes: condicoesDe("urgentes") });
+      if ("erro" in f) throw new Error(f.erro);
+      return (await banco.chamado.findMany({ where: { AND: [await montarWhere(f.ok, await contextoDe(agA)), { id: c.id }] }, select: { id: true } })).length;
+    };
+    expect(await urgentes()).toBe(1);
+    await alterarDados(n1, c.id, { urgencia: "NORMAL" });
+    expect(await urgentes()).toBe(0);
+    await alterarDados(n1, c.id, { urgencia: "URGENTE" });
+    expect(await urgentes()).toBe(1);
+    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Encerrado no teste." });
+    expect(await urgentes()).toBe(0);
+  });
+});
+
 describe("filtros de período (fuso de Brasília)", () => {
   it("criado em: intervalo usa o dia de Brasília (23:30 de 09/03 é dia 09)", async () => {
     expect(await trazidos(agA, [{ campo: "criadoEm", de: "2026-03-09", ate: "2026-03-09" }])).toEqual(["t1"]);
@@ -332,8 +362,14 @@ describe("configuração: colunas na ordem salva e permissões (critérios 8 e 1
       });
       const lista = await listarChamadosDaVisao(agA, id);
       expect(lista!.visao.colunas).toEqual(["numero", "tags", "status"]);
+      // Ordenação padrão da visão, crescente, dentro de cada grupo: urgentes sempre primeiro (D-050). Ajuste do testador
+      // em 24/11/2026: a versão anterior exigia ordem numérica pura e só passava porque o único urgente da fila F
+      // tinha o menor número.
       const nums = lista!.itens.map((c) => c.numero);
-      expect(nums).toEqual([...nums].sort((a, b) => a - b)); // ordenação padrão da visão, crescente
+      const esperado = [...lista!.itens]
+        .sort((a, b) => Number(b.urgencia === "URGENTE") - Number(a.urgencia === "URGENTE") || a.numero - b.numero)
+        .map((c) => c.numero);
+      expect(nums).toEqual(esperado);
       expect((await contarVisoes(agA)).has(id)).toBe(true);
       await alternarVisaoAtiva(adm, id);
       expect(await listarChamadosDaVisao(agA, id)).toBeNull();

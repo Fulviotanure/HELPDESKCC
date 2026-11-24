@@ -12,7 +12,7 @@ disposição a que a equipe já está acostumada e corrigir o que incomoda.
 | --- | --- | --- |
 | 1 | Urgência com só dois níveis: **Normal** e **Urgente** | Banco, regras, telas |
 | 2 | Chamado urgente marcado em **vermelho**; **sem coluna de urgência** na lista | Lista de tickets |
-| 3 | **Só o N1** marca um chamado como urgente | Regra no servidor |
+| 3 | Quem marca um chamado como urgente (pedido inicial: "só o N1"; resposta 7.2: **todos os agentes**) | Regra no servidor |
 | 4 | Coluna **Agente** na lista: mostra se o chamado já foi assumido e por quem | Lista de tickets |
 | 5 | **Abas** no topo, como no Movidesk: cada ticket aberto vira uma aba | Layout do atendimento |
 | 6 | **Página inicial** com atalhos: Tickets, Configurações, Dashboard, Avisos e Links úteis | `/atendimento` |
@@ -39,6 +39,14 @@ disposição a que a equipe já está acostumada e corrigir o que incomoda.
 - **Linha do tempo:** marcar e desmarcar como urgente gera evento com autor e data (eventos antigos com Alta, Média
   ou Baixa continuam legíveis).
 - **Portal:** o cliente não vê a urgência.
+- **Reversão da migração** (auditoria, B2). A migração junta quatro níveis em dois, e o caminho de volta tem limites:
+  - **Antes de aplicar em produção:** guardar uma cópia das tabelas `chamado` (id, urgencia) e `visao_chamados`
+    (`pg_dump -t`). A volta exata é restaurar essa cópia.
+  - **Sem a cópia:** recriar o enum com os 4 valores (`ALTER TYPE ... ADD VALUE 'ALTA'` etc.). O nível original de
+    cada chamado se reconstrói pelos eventos: o `depois.urgencia` do último `URGENCIA_ALTERADA` ou, se não houver
+    nenhum, a urgência do `CHAMADO_ABERTO`. Os dois guardam o valor antigo no JSON.
+  - **Visões salvas:** a coluna "urgencia" e a ordenação por ela não voltam sozinhas. Readicionar pela tela de
+    visões.
 
 ## 3. Lista de tickets
 
@@ -164,7 +172,7 @@ Cada fase termina com testes, documentação e um commit.
 
 | Fase | Entrega | Testes principais (situação) |
 | --- | --- | --- |
-| ✅ **A. Urgência** | Migração do enum (4 → 2 níveis); permissão `chamados.marcar_urgente`; ação "Marcar/desmarcar urgente" com evento; portal sem urgência; formulários ajustados | Integração: sem permissão é recusado; cliente não define urgência; migração dos valores; evento na linha do tempo |
+| ✅ **A. Urgência** | Migração do enum (4 → 2 níveis); qualquer agente com `chamados.editar` marca e desmarca (sem permissão nova, resposta 7.2), com evento; portal sem urgência; formulários ajustados | Integração: cliente não define urgência; urgentes no topo; filtro só aceita os níveis novos; evento na linha do tempo. A conversão de dados da migração não tem teste automático (reversão na seção 2) |
 | ✅ **B. Lista** | Largura total; coluna Agente com "Não assumido" e filtro; linha urgente em vermelho; coluna Urgência removida das visões; urgentes primeiro | Integração do filtro "Não assumido" e da ordenação; visões antigas com a coluna de urgência continuam abrindo |
 | ✅ **C. Barra lateral e abas** | Barra recolhível com preferência guardada; faixa de abas (Início fixo, um ticket por aba, fechar, limite de 10) | Unitários da lógica das abas (abrir, fechar, limite, sem duplicar); conferência visual |
 | ✅ **D. Página inicial** | Cartões Tickets (contadores), Dashboard, Configurações, Avisos e Links úteis; cadastros de avisos e links | Integração: contadores respeitam permissões; só Administradores cadastram |

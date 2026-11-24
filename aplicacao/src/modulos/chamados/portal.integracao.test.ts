@@ -19,11 +19,13 @@ import {
 import {
   abrirChamado,
   abrirChamadoPeloCliente,
+  alterarDados,
   alterarStatus,
   aprovarSolucao,
   assumir,
   recusarSolucao,
   registrarMensagemDoCliente,
+  editarNotaInterna,
   registrarNotaInterna,
   responder,
 } from "./servico";
@@ -718,5 +720,172 @@ describe("acesso cruzado (critério 9, com a D-048)", () => {
     expect(agenteNoPortal({ ...base, situacaoAcesso: "BLOQUEADA" })).toBe(false);
     expect(agenteNoPortal({ ...base, excluida: true })).toBe(false);
     expect(agenteNoPortal({ ...base, permissoes: new Set<string>() })).toBe(false);
+  });
+});
+
+// ─── Verificação independente do testador (24/11/2026): bordas dos critérios 1, 5, 6, 7, 10 e D-048/D-050 ──────
+
+describe("testador: bordas do portal", () => {
+  it("critério 1: aprovar, recusar e responder no chamado de outra empresa dão exatamente a mensagem de inexistente", async () => {
+    const c = await resolvido(A.comum, A.orgId);
+    const msg = (p: Promise<unknown>) => p.then(() => "aceito", (e: Error) => e.message);
+    const inexistente = {
+      aprovar: await msg(aprovarSolucao(B.comum, randomUUID(), 9)),
+      recusar: await msg(recusarSolucao(B.comum, randomUUID(), "Não resolveu.")),
+      responder: await msg(registrarMensagemDoCliente(B.comum, randomUUID(), "Oi")),
+    };
+    for (const quem of [B.comum, B.observador, B.gestor]) {
+      expect(await msg(aprovarSolucao(quem, c.id, 9))).toBe(inexistente.aprovar);
+      expect(await msg(recusarSolucao(quem, c.id, "Não resolveu."))).toBe(inexistente.recusar);
+      expect(await msg(registrarMensagemDoCliente(quem, c.id, "Oi"))).toBe(inexistente.responder);
+    }
+    expect((await banco.chamado.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("RESOLVIDO");
+  });
+
+  it("critério 1: gestor de B não encontra o chamado de A pela lista da empresa, pela busca nem no Início", async () => {
+    const porNumero = await listarChamadosDoCliente(B.gestor, { escopo: "empresa", busca: String(A.chamado.numero) });
+    expect(porNumero?.itens).toEqual([]);
+    const porAssunto = await listarChamadosDoCliente(B.gestor, { escopo: "empresa", busca: "Chamado do teste do portal" });
+    expect(porAssunto?.itens.some((i) => i.numero === A.chamado.numero)).toBe(false);
+    const inicio = await inicioDoCliente(B.gestor);
+    const todos = [...(inicio?.aguardando ?? []), ...(inicio?.abertos ?? []), ...(inicio?.resolvidosRecentes ?? [])];
+    expect(todos.some((i) => i.numero === A.chamado.numero)).toBe(false);
+  });
+
+  it("critério 10: o Início do gestor mostra só os chamados dele (não os da empresa inteira)", async () => {
+    const doColega = await abrir(A.colega, A.orgId);
+    const doGestor = await abrir(A.gestor, A.orgId);
+    const abertos = ((await inicioDoCliente(A.gestor))?.abertos ?? []).map((i) => i.numero);
+    expect(abertos).toContain(doGestor.numero);
+    expect(abertos).not.toContain(doColega.numero);
+    expect(abertos).not.toContain(A.chamado.numero);
+  });
+
+  it("critério 5: assunto com 10 e 150 caracteres passa; 9 e 151 são recusados; serviço inativo é recusado", async () => {
+    const base = { servicoId, descricao: "Descrição fictícia de limite." };
+    for (const assunto of ["a".repeat(9), "b".repeat(151)]) {
+      expect(await abrirChamadoPeloCliente(A.colega, { ...base, assunto })).toEqual({ erros: expect.objectContaining({ assunto: expect.any(String) }) });
+    }
+    for (const assunto of [`L${sufixo()}`.padEnd(10, "x"), `M${sufixo()}`.padEnd(150, "y")]) {
+      const r = await abrirChamadoPeloCliente(A.colega, { ...base, assunto });
+      expect("id" in r, `assunto com ${assunto.length}`).toBe(true);
+    }
+    const inativo = (await banco.servico.create({ data: { nome: `Serviço inativo ${sufixo()}`, ativo: false } })).id;
+    expect(await abrirChamadoPeloCliente(A.colega, { ...base, servicoId: inativo, assunto: "Serviço inativo no portal" })).toEqual({
+      erros: expect.objectContaining({ servicoId: expect.any(String) }),
+    });
+  });
+
+  it("critério 5: passado o intervalo de 10 s, o mesmo envio cria um chamado novo", async () => {
+    const d = { servicoId, assunto: `Reenvio tardio ${sufixo()} portal`, descricao: "Mesmo texto." };
+    const r1 = await abrirChamadoPeloCliente(A.colega, d);
+    if (!("id" in r1)) throw new Error(JSON.stringify(r1.erros));
+    await banco.$executeRaw`UPDATE chamado SET "criadoEm" = now() - interval '11 seconds' WHERE id = ${r1.id}::uuid`;
+    const r2 = await abrirChamadoPeloCliente(A.colega, d);
+    if (!("id" in r2)) throw new Error(JSON.stringify(r2.erros));
+    expect(r2.id).not.toBe(r1.id);
+    expect(await banco.chamado.count({ where: { solicitanteId: A.colega, assunto: d.assunto } })).toBe(2);
+  });
+
+  it("critério 6: observador responde em Resolvido (volta a Em atendimento); ninguém responde em Fechado", async () => {
+    const c = await resolvido(A.comum, A.orgId, { observadorIds: [A.observador] });
+    await registrarMensagemDoCliente(A.observador, c.id, "Do observador, ainda com dúvida.");
+    const depois = await banco.chamado.findUniqueOrThrow({ where: { id: c.id } });
+    expect(depois.status).toBe("EM_ATENDIMENTO");
+    expect(depois.aguardandoAgenteDesde).not.toBeNull();
+
+    const f = await resolvido(A.comum, A.orgId, { observadorIds: [A.observador] });
+    await aprovarSolucao(A.comum, f.id, 10);
+    for (const quem of [A.comum, A.observador, A.gestor]) {
+      await expect(registrarMensagemDoCliente(quem, f.id, "Depois de fechado")).rejects.toThrow(/encerrado/);
+    }
+    expect(await banco.interacao.count({ where: { chamadoId: f.id, texto: "Depois de fechado" } })).toBe(0);
+  });
+
+  it("critério 7: duas aprovações simultâneas fecham uma vez só; aprovar e recusar juntos têm um único efeito", async () => {
+    const c = await resolvido(A.comum, A.orgId);
+    const duas = await Promise.allSettled([aprovarSolucao(A.comum, c.id, 9), aprovarSolucao(A.comum, c.id, 8)]);
+    expect(duas.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await banco.interacao.count({ where: { chamadoId: c.id, evento: "STATUS_ALTERADO", depois: { path: ["status"], equals: "FECHADO" } } })).toBe(1);
+
+    const d = await resolvido(A.comum, A.orgId);
+    const mistas = await Promise.allSettled([aprovarSolucao(A.comum, d.id, 9), recusarSolucao(A.comum, d.id, "Ainda com erro.")]);
+    expect(mistas.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const recusou = mistas[1].status === "fulfilled";
+    expect((await banco.chamado.findUniqueOrThrow({ where: { id: d.id } })).status).toBe(recusou ? "EM_ATENDIMENTO" : "FECHADO");
+    expect(await banco.interacao.count({ where: { chamadoId: d.id, texto: "Ainda com erro." } })).toBe(recusou ? 1 : 0);
+  });
+
+  it("D-050: chamado marcado Urgente pelo agente não expõe urgência ao cliente (tela, conversa, lista e Início)", async () => {
+    const c = await abrir(A.comum, A.orgId, { assunto: "Chamado marcado pelo agente" });
+    await alterarDados(n1, c.id, { urgencia: "URGENTE" });
+    expect((await banco.chamado.findUniqueOrThrow({ where: { id: c.id } })).urgencia).toBe("URGENTE");
+    const lista = await listarChamadosDoCliente(A.comum, { busca: String(c.numero) });
+    expect(lista?.itens.map((i) => i.numero)).toEqual([c.numero]);
+    for (const parte of [await chamadoParaCliente(A.comum, c.id), await linhaDoTempoDoCliente(A.comum, c.id), lista, await inicioDoCliente(A.comum)]) {
+      expect(JSON.stringify(parte)).not.toMatch(/urgen/i);
+    }
+  });
+
+  it("D-048: agente com a permissão, mas bloqueado ou excluído, perde o portal", async () => {
+    const adm = await banco.pessoa.create({
+      data: {
+        nome: `Admin bloqueado ${sufixo()}`,
+        email: `admb-${randomUUID()}@conciliadorcontabil.com.br`,
+        tipo: "AGENTE",
+        perfilAcessoId: perfis.get("Administradores")!,
+        situacaoAcesso: "ATIVA",
+        vinculos: { create: { organizacaoId: A.orgId } },
+      },
+    });
+    expect(await pessoaDoPortal(adm.id)).not.toBeNull();
+    await banco.pessoa.update({ where: { id: adm.id }, data: { situacaoAcesso: "BLOQUEADA" } });
+    expect(await pessoaDoPortal(adm.id)).toBeNull();
+    await expect(abrirChamadoPeloCliente(adm.id, { servicoId, assunto: "Admin bloqueado no portal", descricao: "x" })).rejects.toBeInstanceOf(ErroPermissao);
+    await banco.pessoa.update({ where: { id: adm.id }, data: { situacaoAcesso: "ATIVA", excluidoEm: new Date() } });
+    expect(await pessoaDoPortal(adm.id)).toBeNull();
+    expect(await listarChamadosDoCliente(adm.id)).toBeNull();
+  });
+});
+
+// ─── Correções da revisão do auditor e do testador (24/11/2026) ─────────────
+
+describe("correções da revisão", () => {
+  it("M1: agente com a permissão do portal e observador de chamado de cliente não o vê nem responde pelo portal", async () => {
+    const admin = await banco.pessoa.create({
+      data: {
+        nome: `Admin observador ${sufixo()}`,
+        email: `ao-${randomUUID()}@conciliadorcontabil.com.br`,
+        tipo: "AGENTE",
+        perfilAcessoId: perfis.get("Administradores")!,
+        situacaoAcesso: "ATIVA",
+      },
+    });
+    const c = await abrir(A.comum, A.orgId, { observadorIds: [admin.id] });
+    expect(await pessoaDoPortal(admin.id)).not.toBeNull();
+    expect(await papelDoCliente(admin.id, c.id)).toBeNull();
+    expect((await listarChamadosDoCliente(admin.id))?.itens.map((i) => i.numero)).not.toContain(c.numero);
+    const inicio = await inicioDoCliente(admin.id);
+    expect([...inicio!.abertos, ...inicio!.aguardando].map((i) => i.numero)).not.toContain(c.numero);
+    await expect(registrarMensagemDoCliente(admin.id, c.id, "Pelo caminho do cliente")).rejects.toThrow("Chamado não encontrado.");
+  });
+
+  it("mensagens do portal dizem 'chamado' (D-013, D-017)", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
+    await expect(registrarMensagemDoCliente(A.comum, c.id, "x")).rejects.toThrow("Este chamado já foi encerrado. Abra um novo chamado.");
+    await expect(registrarMensagemDoCliente(B.comum, A.chamado.id, "x")).rejects.toThrow("Chamado não encontrado.");
+    await expect(aprovarSolucao(A.comum, randomUUID(), 10)).rejects.toThrow("Chamado não encontrado.");
+  });
+
+  it("editar ação interna formatada apaga a versão formatada e guarda o texto anterior", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    await registrarNotaInterna(n1, c.id, { html: "<p><strong>Versão 1</strong></p>" });
+    const nota = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, tipo: "NOTA_INTERNA" } });
+    expect(nota.html).toBe("<p><strong>Versão 1</strong></p>");
+    await editarNotaInterna(n1, nota.id, "Versão 2");
+    const depois = await banco.interacao.findUniqueOrThrow({ where: { id: nota.id }, include: { versoes: true } });
+    expect(depois).toMatchObject({ texto: "Versão 2", html: null });
+    expect(depois.versoes.map((v) => v.textoAnterior)).toEqual(["Versão 1"]);
   });
 });

@@ -102,10 +102,14 @@ export function normalizarAssunto(texto: string): string | null {
   return a.length >= LIMITES.assuntoMin && a.length <= LIMITES.assuntoMax ? a : null;
 }
 
-/** Texto de mensagem, nota ou descrição: sem espaços nas pontas; null se vazio ou longo demais. */
+/** Caracteres invisíveis (largura zero, BOM): sozinhos não contam como texto (auditoria da Etapa 3, B1). */
+const INVISIVEIS = /[​-‍⁠﻿]/g;
+
+/** Texto de mensagem, nota ou descrição: sem espaços nas pontas; null se vazio (ou só invisível) ou longo demais. */
 export function normalizarTexto(texto: string, max: number = LIMITES.mensagemMax): string | null {
   const t = texto.replace(/\r\n/g, "\n").trim();
-  return t.length > 0 && t.length <= max ? t : null;
+  if (!t.replace(INVISIVEIS, "").trim()) return null;
+  return t.length <= max ? t : null;
 }
 
 /** Uma tag: espaços internos unificados, sem bordas, minúsculas. Usada ao gravar e ao filtrar (visões). */
@@ -152,6 +156,8 @@ export function validarAvaliacao(notaBruta: unknown, comentarioBruto: string | n
   const textoNota = String(notaBruta ?? "").trim();
   const nota = /^\d{1,2}$/.test(textoNota) ? Number(textoNota) : NaN;
   if (!(nota >= 0 && nota <= 10)) throw new ErroValidacao("Dê uma nota de 0 a 10 para o atendimento.");
+  // Longo demais é erro (não some em silêncio): a regra vale no servidor, não só no maxLength da tela.
+  if ((comentarioBruto ?? "").trim().length > LIMITES.mensagemMax) throw new ErroValidacao(`O comentário pode ter até ${LIMITES.mensagemMax} caracteres.`);
   const comentario = normalizarTexto(comentarioBruto ?? "") || null;
   if (nota <= NOTA_BAIXA_MAX && !comentario) throw new ErroValidacao("Para notas de 0 a 6, conte o que poderia ter sido melhor.");
   return { nota, comentario };

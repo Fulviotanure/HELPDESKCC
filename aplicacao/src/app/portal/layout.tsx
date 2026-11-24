@@ -4,12 +4,12 @@ import { BotaoSair } from "@/componentes/BotaoSair";
 import { Logo } from "@/componentes/Logo";
 import { MenuPortal, MenuPortalEstatico } from "@/componentes/portal/MenuPortal";
 import { banco } from "@/lib/banco";
-import { obterPessoaLogada } from "@/modulos/acesso/sessao";
+import { agenteNoPortal, obterPessoaLogada } from "@/modulos/acesso/sessao";
 
 /** Nome e empresa(s) de quem está no portal. Só exibe: cada página confere o acesso com exigirPortal(). */
 async function Identificacao() {
   const pessoa = await obterPessoaLogada();
-  if (!pessoa || (pessoa.tipo !== "CLIENTE" && !pessoa.permissoes.has("portal.usar_como_cliente"))) return null;
+  if (!pessoa || (pessoa.tipo !== "CLIENTE" && !agenteNoPortal(pessoa))) return null;
   const agente = pessoa.tipo === "AGENTE";
   const vinculos = await banco.vinculoOrganizacao.findMany({
     where: { pessoaId: pessoa.id, organizacao: { excluidoEm: null } },

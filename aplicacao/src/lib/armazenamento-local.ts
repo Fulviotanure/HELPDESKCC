@@ -55,3 +55,35 @@ export function criarArmazenamento(chave: string): Armazenamento {
     gravar,
   };
 }
+
+/** Prefixos das chaves do atendimento (barra, abas, rascunhos, filtros). */
+const PREFIXOS = ["atendimento-", "menu-atendimento-"];
+const CHAVE_DONO = "atendimento-dono";
+
+/**
+ * Apaga tudo o que o atendimento guardou neste navegador (ao sair, ou quando outra pessoa entra no mesmo navegador):
+ * rascunhos de ação interna e assuntos das abas não podem ficar para a próxima pessoa (auditoria, M2).
+ */
+export function limparArmazenamentoDoAtendimento(): void {
+  try {
+    const chaves: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && PREFIXOS.some((p) => k.startsWith(p))) chaves.push(k);
+    }
+    for (const k of chaves) window.localStorage.removeItem(k);
+  } catch {
+    // navegador sem armazenamento: nada a limpar
+  }
+}
+
+/** Se o que está guardado é de outra pessoa, apaga e marca a pessoa atual como dona. */
+export function garantirDonoDoArmazenamento(pessoaId: string): void {
+  try {
+    if (window.localStorage.getItem(CHAVE_DONO) === pessoaId) return;
+    limparArmazenamentoDoAtendimento();
+    window.localStorage.setItem(CHAVE_DONO, pessoaId);
+  } catch {
+    // sem armazenamento
+  }
+}

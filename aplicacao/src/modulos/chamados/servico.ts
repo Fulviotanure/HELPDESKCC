@@ -73,10 +73,10 @@ async function registrarEvento(
 }
 
 /** Trava a linha do chamado até o fim da transação e confere a versão enviada pela tela. */
-async function carregarParaAlterar(tx: Transacao, chamadoId: string, versao?: number) {
-  exigirUuid(chamadoId);
+async function carregarParaAlterar(tx: Transacao, chamadoId: string, versao?: number, naoEncontrado = "Ticket não encontrado.") {
+  exigirUuid(chamadoId, naoEncontrado);
   const travado = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM chamado WHERE id = ${chamadoId}::uuid FOR UPDATE`;
-  if (!travado.length) throw new ErroValidacao("Ticket não encontrado.");
+  if (!travado.length) throw new ErroValidacao(naoEncontrado);
   const chamado = await tx.chamado.findUniqueOrThrow({
     where: { id: chamadoId },
     include: { equipe: { select: { nome: true } }, responsavel: { select: { nome: true } } },
@@ -416,13 +416,15 @@ export async function abrirChamadoPeloCliente(clienteId: string, dados: DadosAbe
 
 const MENSAGEM_SO_SOLICITANTE = "Só quem abriu o chamado pode aprovar ou recusar a solução.";
 const MENSAGEM_NAO_RESOLVIDO = "Este chamado não está mais aguardando aprovação. Recarregue a página.";
+/** No portal o nome é "chamado" (D-013, D-017); "não existe" e "não é seu" dão a mesma resposta. */
+const NAO_ENCONTRADO_CLIENTE = "Chamado não encontrado.";
 
 /** Trava o chamado e confere que o cliente é o solicitante e que está Resolvido. */
 async function carregarParaDecisaoDoCliente(tx: Transacao, clienteId: string, chamadoId: string) {
-  exigirUuid(clienteId);
-  const c = await carregarParaAlterar(tx, chamadoId);
+  exigirUuid(clienteId, NAO_ENCONTRADO_CLIENTE);
+  const c = await carregarParaAlterar(tx, chamadoId, undefined, NAO_ENCONTRADO_CLIENTE);
   const papel = await papelDoCliente(clienteId, c.id, tx);
-  if (!papel) throw new ErroValidacao("Ticket não encontrado.");
+  if (!papel) throw new ErroValidacao(NAO_ENCONTRADO_CLIENTE);
   if (papel !== "SOLICITANTE") throw new ErroValidacao(MENSAGEM_SO_SOLICITANTE);
   if (c.status !== "RESOLVIDO") throw new ErroValidacao(MENSAGEM_NAO_RESOLVIDO);
   return c;
@@ -538,13 +540,13 @@ export async function editarNotaInterna(autor: AutorDaAcao, interacaoId: string,
 export async function registrarMensagemDoCliente(clienteId: string, chamadoId: string, textoBruto: string): Promise<void> {
   const texto = normalizarTexto(textoBruto ?? "");
   if (!texto) throw new ErroValidacao(`Escreva a mensagem (até ${LIMITES.mensagemMax} caracteres).`);
-  exigirUuid(clienteId, "Ticket não encontrado.");
+  exigirUuid(clienteId, NAO_ENCONTRADO_CLIENTE);
   await banco.$transaction(async (tx) => {
-    const c = await carregarParaAlterar(tx, chamadoId);
+    const c = await carregarParaAlterar(tx, chamadoId, undefined, NAO_ENCONTRADO_CLIENTE);
     // Regra única de posse do portal (D-047): solicitante, observador ou gestor da empresa.
     // Mesma resposta para "não existe" e "não é seu": não revela chamados de outros.
-    if (!(await papelDoCliente(clienteId, c.id, tx))) throw new ErroValidacao("Ticket não encontrado.");
-    if (statusEncerrado(c.status)) throw new ErroValidacao("Este ticket já foi encerrado. Abra um novo ticket.");
+    if (!(await papelDoCliente(clienteId, c.id, tx))) throw new ErroValidacao(NAO_ENCONTRADO_CLIENTE);
+    if (statusEncerrado(c.status)) throw new ErroValidacao("Este chamado já foi encerrado. Abra um novo chamado.");
     const agora = new Date();
     await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: clienteId, texto, criadoEm: agora } });
     const para: StatusChamado = c.status === "AGUARDANDO_CLIENTE" || c.status === "RESOLVIDO" ? "EM_ATENDIMENTO" : c.status;

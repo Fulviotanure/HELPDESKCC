@@ -54,7 +54,8 @@ Atualizado em 24/11/2026. Lido no **início** de toda sessão e reescrito no **f
 - 23–24/11/2026: **Etapa 3 – Portal do cliente, passos 1 a 5** (`modulos/03_portal_do_cliente.md`, D-047): regra
   única de posse, abertura pelo portal, aprovar/recusar solução, lista e Início do cliente, tela do chamado. Visão de
   cliente para administrador (D-048, chamados de teste #55 a #59, tag `teste-portal`). Avaliação 0–10 ao aprovar
-  (D-049). Falta o passo 6 (teste 9 e revisão do auditor e do testador).
+  (D-049). Passo 6 feito em 24/11/2026: teste 9, conferência visual, revisão do auditor e do testador e
+  correções (D-053). **Etapa 3 concluída.**
 - 24/11/2026: **reformulação da interface do atendimento, fases A a E** (`modulos/04_reformulacao_da_interface.md`):
   - Urgência só Normal/Urgente (D-050): Alta virou Urgente; qualquer agente marca; cliente não escolhe; urgentes em
     vermelho e sempre no topo; sem coluna de urgência; visões de fábrica novas Urgentes e Não assumidos.
@@ -64,7 +65,8 @@ Atualizado em 24/11/2026. Lido no **início** de toda sessão e reescrito no **f
     chat, filtro "Visualizar" e caixa de resposta fixa no rodapé.
   - Texto formatado (D-052): Tiptap no navegador, HTML limpo no servidor com sanitize-html (coluna
     `interacao.html`). Anexos: botão desabilitado até a Etapa 4.
-  - Testes: 92 unitários e 306 de integração; conferência visual no Chrome headless.
+  - Testes (depois da revisão): 109 unitários e 324 de integração; `next build` ok; conferência visual no Chrome
+    headless.
 
 ## Próximo passo
 
@@ -77,8 +79,9 @@ Atualizado em 24/11/2026. Lido no **início** de toda sessão e reescrito no **f
 4. **Usuário:** conferir no navegador a interface nova do atendimento (abas, barra recolhível, Início, lista com
    urgentes em vermelho, tela do ticket com a caixa no rodapé) e o portal (avaliação no chamado #59). Recarregar a
    página: o servidor foi reiniciado.
-5. **Etapa 3, passo 6:** teste 9 (cliente não acessa o atendimento; agente sem a permissão não usa as ações do
-   portal), revisão do auditor e do testador sobre o portal e a interface nova, correções.
+5. **Usuário:** decidir dois pontos da revisão: (a) as tags do chamado continuam visíveis ao cliente (inclusive as
+   de uso interno, como `teste-portal`)? (b) em Resolvido, resposta do observador/gestor (ou do solicitante sem
+   aprovar) deve reabrir o chamado, como hoje, ou a caixa de resposta some e só valem "Aprovar" e "Não resolvido"?
 6. **Etapa 4:** e-mail e anexos (o botão de anexo da caixa de resposta já está no lugar, desabilitado).
 
 ## Pendências conhecidas

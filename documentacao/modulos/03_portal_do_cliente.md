@@ -1,6 +1,6 @@
 # Módulo 03 – Portal do Cliente (Etapa 3)
 
-Situação: **aprovada em 23/11/2026; em construção (seção 8). Passos 1 a 5 concluídos; visão de cliente (D-048) feita.** Requisitos de origem: documentação central, seções 3.1,
+Situação: **aprovada em 23/11/2026; construída e revisada em 24/11/2026 (passos 1 a 6, seção 8); visão de cliente (D-048) e avaliação (D-049) feitas.** Requisitos de origem: documentação central, seções 3.1,
 5.1, 5.2, 7 e 18. Decisões: D-012, D-013, D-017, D-027, D-036, D-037, D-041, D-043, D-047, D-048.
 
 No portal o chamado se chama **chamado** e aparece como "Chamado #N" (D-013, D-017); "ticket" é só das telas do
@@ -19,7 +19,7 @@ central).
 | --- | --- |
 | Página **Início** do cliente (D-037): aguardando minha ação, abertos, resolvidos recentes | Anexos na abertura e na resposta (Etapa 4, com o armazenamento S3) |
 | Lista "Meus chamados" com busca por número/assunto e filtro por status | E-mail de confirmação e notificações (Etapa 4) |
-| Abertura pelo portal: serviço (com orientação), campos adicionais do serviço, assunto, descrição (sem urgência: entra Normal, D-050) | Pesquisa de satisfação 0–10 (Etapa 5); a aprovação desta etapa já fecha o chamado |
+| Abertura pelo portal: serviço (com orientação), campos adicionais do serviço, assunto, descrição (sem urgência: entra Normal, D-050) | Pesquisa de satisfação por e-mail (Etapa 5). A nota 0–10 ao aprovar já existe (D-049) |
 | Tela do chamado: conversa estilo chat (só mensagens públicas e mudanças de status), nova resposta | Cobranças 2/4/6/30 e fechamento automático (Etapa 5) |
 | **"Aprovar solução e encerrar"** e **"Não resolvido"** (com comentário), só em Resolvido | Cancelamento pelo cliente: **não existe** (resposta do usuário, 23/11/2026) |
 | Cliente Gestor: vê e responde os chamados da empresa | Gestor abrir chamado em nome de colega ou aprovar a solução do chamado de outra pessoa |
@@ -93,7 +93,7 @@ com mensagem clara (ex.: o agente reabriu enquanto o cliente olhava a página).
 Nova função `recusarSolucao(clienteId, chamadoId, comentario)`: só o **solicitante**, só em `RESOLVIDO`; comentário
 **obrigatório** (mesmos limites da mensagem). Grava o comentário como mensagem pública do cliente e passa a
 `EM_ATENDIMENTO` com evento "Cliente informou que não foi resolvido"; marca "aguardando agente". (A seção 5.2 da
-documentação central e a D-010 preveem isso; a nota 0–10 vem na Etapa 5.)
+documentação central e a D-010 preveem isso. A nota 0–10 ao aprovar entrou com a D-049, seção 4.3.)
 
 ## 5. Telas
 
@@ -147,7 +147,20 @@ Antes de integrar: revisão do **auditor** (isolamento, posse, vazamento) e do *
    leva ao chamado com o aviso "Chamado #N aberto".
 5. ✅ Lista (`app/portal/chamados`: busca, filtro de situação, seletor "Meus / Todos da empresa" do gestor,
    paginação) e página Início (`app/portal`), com o componente `componentes/portal/ListaChamados.tsx`.
-6. Teste 9, conferência manual (critérios 10 e 11), revisão do auditor e do testador, correções.
+6. ✅ Teste 9 (`acesso/protecao-rotas.test.ts`: toda página, rota e ação do atendimento e do portal chama a guarda
+   certa; acesso cruzado no `portal.integracao.test.ts`), conferência visual dos critérios 10 e 11 (360 px e modo
+   claro, Chrome headless; roteiro em `testes/roteiros_manuais/portal_criterios_10_11.md`), revisão do auditor e do
+   testador e correções:
+   - agente com `portal.usar_como_cliente` que é observador de chamado de cliente não o vê nem responde pelo portal:
+     no portal o agente é só solicitante (D-053);
+   - rascunhos, abas e preferências do atendimento no navegador são apagados ao sair e quando outra pessoa entra no
+     mesmo navegador (D-053);
+   - texto só com caracteres invisíveis conta como vazio; comentário de avaliação longo demais dá erro;
+   - mensagens do portal dizem "chamado" ("Chamado não encontrado.", "Este chamado já foi encerrado...");
+   - regra de status e urgência das visões com fonte única em `regras.ts`; plano de reversão da migração de
+     urgência (especificação 04, seção 2).
+   Pontos levados ao usuário: tags visíveis ao cliente (B3) e resposta de observador/gestor reabrindo chamado
+   Resolvido sem passar pela avaliação (B4).
 
 ## 9. Respostas do usuário (23/11/2026)
 

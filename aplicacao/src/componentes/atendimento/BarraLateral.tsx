@@ -5,6 +5,7 @@ import { obterPessoaLogada } from "@/modulos/acesso/sessao";
 import { situacaoFila, TODAS_AS_FILAS } from "@/modulos/chamados/filas";
 import { contarVisoes } from "@/modulos/chamados/visoes/consulta";
 import type { ChavePermissao } from "@/modulos/permissoes/catalogo";
+import { DonoDoArmazenamento } from "./DonoDoArmazenamento";
 import { ConformeBarra } from "./EstruturaAtendimento";
 import { LogoBarra } from "./LogoBarra";
 import { type EntradaNavegacao, type GrupoNavegacao, MenuNavegacao } from "./MenuNavegacao";
@@ -101,6 +102,7 @@ export async function MenuAtendimento() {
 
   return (
     <>
+      <DonoDoArmazenamento pessoaId={pessoa.id} />
       <MenuNavegacao grupos={grupos} />
       <ConformeBarra
         expandida={

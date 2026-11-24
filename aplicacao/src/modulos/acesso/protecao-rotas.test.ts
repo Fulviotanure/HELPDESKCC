@@ -14,10 +14,12 @@ function arquivos(pasta: string): string[] {
   });
 }
 
-/** Corpo de cada função exportada de um arquivo "use server". */
+/** Corpo de cada função exportada de um arquivo "use server" (`export async function` ou `export const x = async`). */
 function acoesExportadas(fonte: string): { nome: string; corpo: string }[] {
-  const partes = fonte.split(/\nexport async function /).slice(1);
-  return partes.map((p) => ({ nome: p.slice(0, p.indexOf("(")), corpo: p }));
+  // Comentários fora: a guarda citada num comentário não protege nada.
+  const semComentarios = fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const partes = semComentarios.split(/\nexport (?:async function |const (?=\w+\s*=\s*async))/).slice(1);
+  return partes.map((p) => ({ nome: p.match(/^\w+/)?.[0] ?? "?", corpo: p }));
 }
 
 const GUARDA_ATENDIMENTO = /exigirPermissao\(|exigirAlgumaPermissao\(|exigirArea\("atendimento"\)/;
@@ -31,14 +33,18 @@ describe("proteção das rotas e ações (critério 9)", () => {
 
   it("toda ação de servidor do atendimento exige agente com permissão (e nunca aceita a guarda do portal)", () => {
     const semGuarda: string[] = [];
+    let conferidas = 0;
     for (const arquivo of atendimento.filter((a) => /\.tsx?$/.test(a))) {
       const fonte = readFileSync(arquivo, "utf-8");
       if (!fonte.startsWith('"use server"')) continue;
       for (const acao of acoesExportadas(fonte)) {
+        conferidas++;
         if (!GUARDA_ATENDIMENTO.test(acao.corpo) || GUARDA_PORTAL.test(acao.corpo)) semGuarda.push(`${relative(APP, arquivo)} › ${acao.nome}`);
       }
     }
     expect(semGuarda).toEqual([]);
+    // Sem isto, um erro no leitor (achar zero ações) passaria em silêncio. Eram 67 em 24/11/2026.
+    expect(conferidas).toBeGreaterThan(50);
   });
 
   it("toda ação de servidor do portal passa por exigirPortal", () => {
@@ -64,6 +70,17 @@ describe("proteção das rotas e ações (critério 9)", () => {
       }
     }
     expect(semGuarda).toEqual([]);
+  });
+
+  it('"use server" só no início do arquivo (ação embutida em componente escaparia desta verificação)', () => {
+    const embutidas = [...atendimento, ...portal]
+      .filter((a) => /\.tsx?$/.test(a))
+      .filter((a) => {
+        const fonte = readFileSync(a, "utf-8");
+        return /["']use server["']/.test(fonte.replace(/^["']use server["'];?/, ""));
+      })
+      .map((a) => relative(APP, a));
+    expect(embutidas).toEqual([]);
   });
 
   it("exceções: a rota de exportação responde 401/403 (download, sem redirecionar) e o serviço confere a permissão", () => {

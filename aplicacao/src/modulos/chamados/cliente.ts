@@ -88,6 +88,9 @@ export async function papelDoCliente(clienteId: string, chamadoId: string, db: C
   });
   if (!chamado || chamado.interno) return null;
   if (chamado.solicitanteId === clienteId) return "SOLICITANTE";
+  // D-048: o agente no portal é só solicitante comum. Observador de chamado de cliente (permitido no atendimento)
+  // não o faz ver nem responder pelo caminho do cliente (auditoria da Etapa 3, M1).
+  if (quem.tipo === "AGENTE") return null;
   if (chamado.observadores.length > 0) return "OBSERVADOR";
   return chamado.organizacaoId !== null && quem.empresasGestor.includes(chamado.organizacaoId) ? "GESTOR" : null;
 }
@@ -213,18 +216,17 @@ function paraItem(c: Prisma.ChamadoGetPayload<{ select: typeof SELECAO_ITEM }>):
   };
 }
 
-/** Empresas em que quem usa o portal é gestor; null se não usa o portal. */
-async function empresasDoGestor(clienteId: string): Promise<string[] | null> {
-  return (await pessoaDoPortal(clienteId))?.empresasGestor ?? null;
-}
+
 
 /**
  * Filtro de banco equivalente a `papelDoCliente` para listas: "meus" = solicitante ou observador; "empresa" soma os
  * chamados das empresas em que é gestor. Nunca chamado interno.
  */
-function filtroVisivel(clienteId: string, empresas: string[], escopo: "meus" | "empresa"): Prisma.ChamadoWhereInput {
-  const ou: Prisma.ChamadoWhereInput[] = [{ solicitanteId: clienteId }, { observadores: { some: { pessoaId: clienteId } } }];
-  if (escopo === "empresa" && empresas.length) ou.push({ organizacaoId: { in: empresas } });
+function filtroVisivel(quem: PessoaDoPortal, escopo: "meus" | "empresa"): Prisma.ChamadoWhereInput {
+  // Agente no portal (D-048): só os que ele mesmo abriu.
+  if (quem.tipo === "AGENTE") return { interno: false, solicitanteId: quem.id };
+  const ou: Prisma.ChamadoWhereInput[] = [{ solicitanteId: quem.id }, { observadores: { some: { pessoaId: quem.id } } }];
+  if (escopo === "empresa" && quem.empresasGestor.length) ou.push({ organizacaoId: { in: quem.empresasGestor } });
   return { interno: false, OR: ou };
 }
 
@@ -246,12 +248,12 @@ export interface ListaCliente {
 
 /** Lista "Meus chamados" com busca por número/assunto, filtro de status, seletor do gestor e paginação. */
 export async function listarChamadosDoCliente(clienteId: string, filtros: FiltrosListaCliente = {}): Promise<ListaCliente | null> {
-  const empresas = await empresasDoGestor(clienteId);
-  if (empresas === null) return null;
-  const ehGestor = empresas.length > 0;
+  const quem = await pessoaDoPortal(clienteId);
+  if (!quem) return null;
+  const ehGestor = quem.empresasGestor.length > 0;
   const escopo = ehGestor && filtros.escopo === "empresa" ? "empresa" : "meus";
 
-  const condicoes: Prisma.ChamadoWhereInput[] = [filtroVisivel(clienteId, empresas, escopo)];
+  const condicoes: Prisma.ChamadoWhereInput[] = [filtroVisivel(quem, escopo)];
   const filtroStatus = FILTROS_STATUS_PORTAL[filtros.status as FiltroStatusPortal];
   if (filtroStatus && Object.hasOwn(FILTROS_STATUS_PORTAL, filtros.status!)) condicoes.push({ status: { in: [...filtroStatus.status] } });
   const busca = (filtros.busca ?? "").trim().slice(0, 150);
@@ -290,9 +292,9 @@ export interface InicioCliente {
  * "Aguardando sua resposta" = Aguardando cliente + Resolvido à espera da aprovação dela (só o solicitante aprova).
  */
 export async function inicioDoCliente(clienteId: string): Promise<InicioCliente | null> {
-  const empresas = await empresasDoGestor(clienteId);
-  if (empresas === null) return null;
-  const meus = filtroVisivel(clienteId, empresas, "meus");
+  const quem = await pessoaDoPortal(clienteId);
+  if (!quem) return null;
+  const meus = filtroVisivel(quem, "meus");
   const desde = new Date(Date.now() - DIAS_RESOLVIDOS_RECENTES * 24 * 60 * 60 * 1000);
   const aguardandoMinhaAprovacao: Prisma.ChamadoWhereInput = { status: "RESOLVIDO", solicitanteId: clienteId };
   const consulta = (where: Prisma.ChamadoWhereInput) =>
