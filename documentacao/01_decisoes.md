@@ -30,6 +30,11 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-048 – Visão de cliente para agente: portal.usar_como_cliente
+- **Data:** 24/11/2026 · **Situação:** Vigente
+- **Decisão:** Nova permissão portal.usar_como_cliente (grupo Atendimento; fábrica: só Administradores, via TODAS_PERMISSOES). Quem a tem vê o item 'Portal do cliente' no menu do atendimento e usa o portal como solicitante comum, nunca gestor, com a(s) empresa(s) do seu vínculo (empresa dos agentes, D-042). Regra única em pessoaDoPortal (cliente.ts) e exigirPortal (sessao.ts). Chamado aberto assim é normal: origem Portal, público, entra em Suporte - N1. Na conversa do portal, mensagem do agente que é o solicitante aparece do lado do cliente. Chamados de teste: npm run banco:teste-portal (tag teste-portal, assunto [Teste]). Exceção à regra da Etapa 2 'agente só é solicitante de chamado interno', que continua valendo para a abertura pelo atendimento.
+- **Motivo:** Pedido do usuário em 24/11/2026: conferir o portal com o próprio login e abrir chamados fictícios como Conciliador, sem criar clientes fictícios nem ativar clientes reais (D-046).
+
 ### D-047 – Escopo e regras do portal do cliente (Etapa 3)
 - **Data:** 23/11/2026 · **Situação:** Vigente
 - **Decisão:** Etapa 3 sem anexos nem e-mail (ficam na Etapa 4). Em Resolvido o solicitante aprova (vira Fechado) ou diz Não resolvido com comentário obrigatório (vira Em atendimento). Cliente não cancela chamado. Cliente Gestor (escopo ORGANIZACAO + vínculo gestor) vê e responde os chamados da empresa; aprovar e recusar a solução é só do solicitante; observador vê e responde. Uma única regra de posse no servidor para toda leitura e ação do portal; abertura pelo portal ignora tags, observadores, equipe, responsável e interno vindos do cliente. Especificação: documentacao/modulos/03_portal_do_cliente.md.

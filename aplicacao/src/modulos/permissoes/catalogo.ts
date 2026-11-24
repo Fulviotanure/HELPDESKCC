@@ -61,6 +61,7 @@ export const GRUPOS_PERMISSAO = [
       { chave: "chamados.ver_todos", descricao: "Ver todos os chamados" },
       { chave: "chamados.editar", descricao: "Editar chamados" },
       { chave: "chamados.exportar", descricao: "Exportar chamados (CSV)" },
+      { chave: "portal.usar_como_cliente", descricao: "Usar o portal do cliente como solicitante (conferência e testes)" },
       { chave: "comentarios.editar_de_outros", descricao: "Editar comentários de outros agentes" },
       { chave: "macros.gerenciar_compartilhadas", descricao: "Gerenciar macros compartilhadas" },
       { chave: "base_conhecimento.gerenciar", descricao: "Gerenciar base de conhecimento" },

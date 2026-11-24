@@ -63,7 +63,13 @@ export async function MenuAtendimento() {
   ]);
 
   const grupos: GrupoNavegacao[] = [
-    { itens: [{ rotulo: "Dashboard", href: "/atendimento/dashboard" }] },
+    {
+      itens: [
+        { rotulo: "Dashboard", href: "/atendimento/dashboard" },
+        // Visão de cliente (D-048): o agente usa o portal como solicitante, com a empresa dos agentes.
+        ...(pessoa.permissoes.has("portal.usar_como_cliente") ? [{ rotulo: "Portal do cliente", href: "/portal" }] : []),
+      ],
+    },
     {
       titulo: "Tickets",
       chave: "tickets",

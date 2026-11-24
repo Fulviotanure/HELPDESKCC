@@ -2,26 +2,26 @@
 import { redirect } from "next/navigation";
 import { type EstadoFormulario, valoresDoFormulario } from "@/componentes/formulario";
 import { executarAcao, texto } from "@/lib/acao";
-import { exigirArea } from "@/modulos/acesso/sessao";
+import { exigirPortal } from "@/modulos/acesso/sessao";
 import { abrirChamadoPeloCliente, aprovarSolucao, recusarSolucao, registrarMensagemDoCliente } from "@/modulos/chamados/servico";
 
 // Ações do portal do cliente (especificação 03, seção 4). A posse e as regras ficam no serviço (D-012, D-047):
 // o id do chamado vem da tela, mas o servidor confere de novo quem pode o quê.
 
 export async function acaoResponderCliente(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  const cliente = await exigirArea("portal");
+  const cliente = await exigirPortal();
   const mensagem = String(dados.get("texto") ?? "");
   const r = await executarAcao("Mensagem enviada.", () => registrarMensagemDoCliente(cliente.id, chamadoId, mensagem));
   return r.erro ? { ...r, valores: { texto: mensagem } } : r;
 }
 
 export async function acaoAprovarSolucao(chamadoId: string): Promise<EstadoFormulario> {
-  const cliente = await exigirArea("portal");
+  const cliente = await exigirPortal();
   return executarAcao("Obrigado! O chamado foi encerrado.", () => aprovarSolucao(cliente.id, chamadoId));
 }
 
 export async function acaoRecusarSolucao(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  const cliente = await exigirArea("portal");
+  const cliente = await exigirPortal();
   const comentario = String(dados.get("comentario") ?? "");
   const r = await executarAcao("Recebemos seu retorno. O chamado voltou para atendimento.", () => recusarSolucao(cliente.id, chamadoId, comentario));
   return r.erro ? { ...r, valores: { comentario } } : r;
@@ -29,7 +29,7 @@ export async function acaoRecusarSolucao(chamadoId: string, _e: EstadoFormulario
 
 /** Abertura pelo portal: só lê os campos que o cliente pode mandar; o resto o serviço define (seção 4.1). */
 export async function acaoAbrirChamadoCliente(_e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  const cliente = await exigirArea("portal");
+  const cliente = await exigirPortal();
   const campos: Record<string, string> = {};
   for (const [chave, valor] of dados.entries()) {
     if (chave.startsWith("campo_") && typeof valor === "string") campos[chave.slice(6)] = valor;

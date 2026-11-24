@@ -64,8 +64,9 @@ Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **f
    `00_documentacao_central.md`): especificação aprovada em 23/11/2026 (`modulos/03_portal_do_cliente.md`, D-047).
    **Passos 1 a 5 feitos** (regra única de posse, gestor responde, leitura por número; abertura pelo cliente,
    aprovar/recusar solução, lista e Início no servidor; layout do portal e tela do chamado; 78 unitários e 291 de
-   integração; `next build` ok). Passos 4 e 5: abertura pelo portal, lista e Início. Próximo: **passo 6** (teste 9, conferência visual logado como cliente, revisão do auditor e do testador).
-   Pendente para a conferência visual: não há login de cliente ativo no banco local (D-046).
+   integração; `next build` ok). Passos 4 e 5: abertura pelo portal, lista e Início. Visão de cliente (D-048): item "Portal do cliente" no menu do administrador; chamados de teste #55 a #58 (tag
+   `teste-portal`) abertos como Conciliador (296 testes de integração). Próximo: **usuário confere o portal** pelo
+   menu; depois **passo 6** (teste 9, revisão do auditor e do testador).
 
 ## Pendências conhecidas
 

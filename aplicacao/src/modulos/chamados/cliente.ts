@@ -42,19 +42,46 @@ export type PapelDoCliente = "SOLICITANTE" | "OBSERVADOR" | "GESTOR";
 
 type ClienteDoBanco = Pick<typeof banco, "pessoa" | "chamado">;
 
+/** Permissão que deixa um agente usar o portal como solicitante (D-048). */
+export const PERMISSAO_PORTAL_AGENTE = "portal.usar_como_cliente";
+
+/** Quem está no portal: empresas em que é gestor (vazio para cliente comum e para agente). */
+export interface PessoaDoPortal {
+  id: string;
+  tipo: "CLIENTE" | "AGENTE";
+  empresasGestor: string[];
+}
+
 /**
- * Regra única de posse do portal (D-047): cliente ativo e chamado público, e ele é solicitante, observador ou
- * gestor (perfil com escopo ORGANIZACAO **e** vínculo de gestor) da empresa do chamado. Aceita a transação de quem
- * chama, para a conferência valer dentro dela. null = não vê (inclusive "não existe").
+ * Quem pode usar o portal (D-047, D-048): cliente ativo; ou agente ativo com a permissão portal.usar_como_cliente,
+ * que no portal é sempre solicitante comum (nunca gestor). null = não usa o portal.
+ */
+export async function pessoaDoPortal(pessoaId: string, db: Pick<typeof banco, "pessoa"> = banco): Promise<PessoaDoPortal | null> {
+  if (!UUID.test(pessoaId)) return null;
+  const p = await db.pessoa.findFirst({
+    where: { id: pessoaId, situacaoAcesso: "ATIVA", excluidoEm: null, tipo: { in: ["CLIENTE", "AGENTE"] } },
+    select: {
+      tipo: true,
+      perfilAcesso: { select: { escopoChamadosCliente: true, permissoes: { where: { chave: PERMISSAO_PORTAL_AGENTE }, select: { chave: true } } } },
+      vinculos: { where: { gestor: true }, select: { organizacaoId: true } },
+    },
+  });
+  if (!p) return null;
+  if (p.tipo === "AGENTE") return p.perfilAcesso?.permissoes.length ? { id: pessoaId, tipo: "AGENTE", empresasGestor: [] } : null;
+  const gestor = p.perfilAcesso?.escopoChamadosCliente === "ORGANIZACAO";
+  return { id: pessoaId, tipo: "CLIENTE", empresasGestor: gestor ? p.vinculos.map((v) => v.organizacaoId) : [] };
+}
+
+/**
+ * Regra única de posse do portal (D-047): quem usa o portal (`pessoaDoPortal`) e chamado público, e ela é
+ * solicitante, observadora ou gestora da empresa do chamado. Aceita a transação de quem chama, para a conferência
+ * valer dentro dela. null = não vê (inclusive "não existe").
  */
 export async function papelDoCliente(clienteId: string, chamadoId: string, db: ClienteDoBanco = banco): Promise<PapelDoCliente | null> {
   if (!UUID.test(clienteId) || !UUID.test(chamadoId)) return null;
   // Em sequência: dentro de uma transação, o mesmo cliente do pg não aceita consultas simultâneas.
-  const cliente = await db.pessoa.findFirst({
-    where: { id: clienteId, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
-    select: { perfilAcesso: { select: { escopoChamadosCliente: true } }, vinculos: { where: { gestor: true }, select: { organizacaoId: true } } },
-  });
-  if (!cliente) return null;
+  const quem = await pessoaDoPortal(clienteId, db);
+  if (!quem) return null;
   const chamado = await db.chamado.findUnique({
     where: { id: chamadoId },
     select: { interno: true, solicitanteId: true, organizacaoId: true, observadores: { where: { pessoaId: clienteId }, select: { pessoaId: true } } },
@@ -62,11 +89,7 @@ export async function papelDoCliente(clienteId: string, chamadoId: string, db: C
   if (!chamado || chamado.interno) return null;
   if (chamado.solicitanteId === clienteId) return "SOLICITANTE";
   if (chamado.observadores.length > 0) return "OBSERVADOR";
-  const gestor =
-    cliente.perfilAcesso?.escopoChamadosCliente === "ORGANIZACAO" &&
-    chamado.organizacaoId !== null &&
-    cliente.vinculos.some((v) => v.organizacaoId === chamado.organizacaoId);
-  return gestor ? "GESTOR" : null;
+  return chamado.organizacaoId !== null && quem.empresasGestor.includes(chamado.organizacaoId) ? "GESTOR" : null;
 }
 
 /** O cliente pode ver este chamado? */
@@ -126,14 +149,17 @@ export async function chamadoParaCliente(clienteId: string, chamadoId: string): 
 /** Só mensagens públicas e mudanças de status (com o rótulo do portal, sem motivo nem autor do evento). */
 export async function linhaDoTempoDoCliente(clienteId: string, chamadoId: string): Promise<ItemLinhaDoTempoCliente[] | null> {
   if (!(await clientePodeVer(clienteId, chamadoId))) return null;
-  const itens = await banco.interacao.findMany({
-    where: { chamadoId, OR: [{ tipo: "MENSAGEM_PUBLICA" }, { tipo: "EVENTO", evento: "STATUS_ALTERADO" }] },
-    orderBy: { criadoEm: "asc" },
-    select: { id: true, tipo: true, texto: true, depois: true, criadoEm: true, autor: { select: { nome: true, tipo: true } } },
-  });
+  const [itens, chamado] = await Promise.all([
+    banco.interacao.findMany({
+      where: { chamadoId, OR: [{ tipo: "MENSAGEM_PUBLICA" }, { tipo: "EVENTO", evento: "STATUS_ALTERADO" }] },
+      orderBy: { criadoEm: "asc" },
+      select: { id: true, tipo: true, texto: true, depois: true, criadoEm: true, autorId: true, autor: { select: { nome: true, tipo: true } } },
+    }),
+    banco.chamado.findUniqueOrThrow({ where: { id: chamadoId }, select: { solicitanteId: true } }),
+  ]);
   return itens.flatMap((i): ItemLinhaDoTempoCliente[] => {
     if (i.tipo === "MENSAGEM_PUBLICA") {
-      return [{ tipo: "mensagem", id: i.id, texto: i.texto ?? "", autor: i.autor?.nome ?? "", daEquipe: i.autor?.tipo === "AGENTE", criadoEm: i.criadoEm }];
+      return [{ tipo: "mensagem", id: i.id, texto: i.texto ?? "", autor: i.autor?.nome ?? "", daEquipe: i.autor?.tipo === "AGENTE" && i.autorId !== chamado.solicitanteId, criadoEm: i.criadoEm }];
     }
     const status = (i.depois as { status?: StatusChamado } | null)?.status;
     return status && status in ROTULO_STATUS_PORTAL ? [{ tipo: "status", id: i.id, rotulo: ROTULO_STATUS_PORTAL[status], criadoEm: i.criadoEm }] : [];
@@ -192,15 +218,9 @@ function paraItem(c: Prisma.ChamadoGetPayload<{ select: typeof SELECAO_ITEM }>):
   };
 }
 
-/** Empresas em que o cliente ativo é gestor (perfil de escopo ORGANIZACAO e vínculo gestor); null se não é cliente ativo. */
+/** Empresas em que quem usa o portal é gestor; null se não usa o portal. */
 async function empresasDoGestor(clienteId: string): Promise<string[] | null> {
-  if (!UUID.test(clienteId)) return null;
-  const cliente = await banco.pessoa.findFirst({
-    where: { id: clienteId, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
-    select: { perfilAcesso: { select: { escopoChamadosCliente: true } }, vinculos: { where: { gestor: true }, select: { organizacaoId: true } } },
-  });
-  if (!cliente) return null;
-  return cliente.perfilAcesso?.escopoChamadosCliente === "ORGANIZACAO" ? cliente.vinculos.map((v) => v.organizacaoId) : [];
+  return (await pessoaDoPortal(clienteId))?.empresasGestor ?? null;
 }
 
 /**

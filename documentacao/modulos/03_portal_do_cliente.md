@@ -1,7 +1,7 @@
 # Módulo 03 – Portal do Cliente (Etapa 3)
 
-Situação: **aprovada em 23/11/2026; em construção (seção 8). Passos 1 a 5 concluídos.** Requisitos de origem: documentação central, seções 3.1,
-5.1, 5.2, 7 e 18. Decisões: D-012, D-013, D-017, D-027, D-036, D-037, D-041, D-043.
+Situação: **aprovada em 23/11/2026; em construção (seção 8). Passos 1 a 5 concluídos; visão de cliente (D-048) feita.** Requisitos de origem: documentação central, seções 3.1,
+5.1, 5.2, 7 e 18. Decisões: D-012, D-013, D-017, D-027, D-036, D-037, D-041, D-043, D-047, D-048.
 
 No portal o chamado se chama **chamado** e aparece como "Chamado #N" (D-013, D-017); "ticket" é só das telas do
 agente.
@@ -44,6 +44,11 @@ portal (D-012). Cliente = pessoa `CLIENTE`, acesso `ATIVA`, não excluída. Cham
 - Mudança necessária: `registrarMensagemDoCliente` passa a usar a mesma regra de posse (hoje recusa o gestor).
 - Ação de agente (`/atendimento/**` e funções que exigem permissão de agente) continua recusada para cliente
   (critério 13 da Etapa 2).
+- **Visão de cliente (D-048):** agente ativo com a permissão `portal.usar_como_cliente` (fábrica: só Administradores)
+  usa o portal como **solicitante comum, nunca gestor**, com a empresa do seu vínculo (empresa dos agentes). Item
+  "Portal do cliente" no menu do atendimento; no portal, selo "visão de cliente" e link "Voltar ao atendimento".
+  Regra em `pessoaDoPortal` (`cliente.ts`) e `exigirPortal` (`sessao.ts`). Chamados de teste:
+  `npm run banco:teste-portal [-- --gravar]` (tag `teste-portal`, assunto "[Teste]").
 
 ## 4. Regras das ações (no servidor)
 

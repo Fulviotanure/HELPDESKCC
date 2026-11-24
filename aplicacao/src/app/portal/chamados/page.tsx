@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Paginacao } from "@/componentes/Paginacao";
 import { ListaChamados } from "@/componentes/portal/ListaChamados";
-import { exigirArea } from "@/modulos/acesso/sessao";
+import { exigirPortal } from "@/modulos/acesso/sessao";
 import { FILTROS_STATUS_PORTAL, listarChamadosDoCliente } from "@/modulos/chamados/cliente";
 
 export const metadata: Metadata = { title: "Meus chamados" };
@@ -16,7 +16,7 @@ function um(valor: string | string[] | undefined): string {
 
 /** Lista do portal (especificação 03, seção 5). Os filtros são só da URL; o servidor decide o que a pessoa vê. */
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/portal/chamados">["searchParams"] }) {
-  const cliente = await exigirArea("portal");
+  const cliente = await exigirPortal();
   const sp = await searchParams;
   const filtros = { escopo: um(sp.escopo), busca: um(sp.busca), status: um(sp.status), pagina: Number(um(sp.pagina)) || 1 };
   const lista = await listarChamadosDoCliente(cliente.id, filtros);

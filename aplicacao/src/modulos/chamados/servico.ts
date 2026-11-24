@@ -22,7 +22,7 @@ import {
   transicaoPermitida,
   URGENCIAS,
 } from "./regras";
-import { papelDoCliente } from "./cliente";
+import { papelDoCliente, pessoaDoPortal } from "./cliente";
 
 /**
  * Regras do chamado no servidor (especificação 02, seção 4; D-038, D-039). Toda alteração:
@@ -328,11 +328,12 @@ export const JANELA_ENVIO_DUPLO_MS = 10_000;
  */
 export async function abrirChamadoPeloCliente(clienteId: string, dados: DadosAberturaCliente): Promise<ResultadoAbertura> {
   exigirUuid(clienteId, "Acesso negado.");
-  const cliente = await banco.pessoa.findFirst({
-    where: { id: clienteId, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
+  // Cliente ativo ou agente com portal.usar_como_cliente (D-048).
+  if (!(await pessoaDoPortal(clienteId))) throw new ErroPermissao();
+  const cliente = await banco.pessoa.findUniqueOrThrow({
+    where: { id: clienteId },
     include: { vinculos: { where: { organizacao: { excluidoEm: null } }, select: { organizacaoId: true } } },
   });
-  if (!cliente) throw new ErroPermissao();
 
   const erros: ErrosCampos = {};
   const assunto = normalizarAssunto(dados.assunto ?? "");

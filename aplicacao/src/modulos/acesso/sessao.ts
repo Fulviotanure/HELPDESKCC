@@ -70,6 +70,18 @@ export async function exigirArea(area: Area): Promise<PessoaLogada> {
   return pessoa;
 }
 
+/**
+ * Portal do cliente: cliente ativo, ou agente ativo com a permissão portal.usar_como_cliente (D-048), que usa o
+ * portal como solicitante. Os demais seguem o redirecionamento normal (exigirArea).
+ */
+export async function exigirPortal(): Promise<PessoaLogada> {
+  const pessoa = await obterPessoaLogada();
+  if (pessoa?.tipo === "AGENTE" && pessoa.situacaoAcesso === "ATIVA" && !pessoa.excluida && pessoa.permissoes.has("portal.usar_como_cliente")) {
+    return pessoa;
+  }
+  return exigirArea("portal");
+}
+
 /** Agente ativo com a permissão; senão 403. Use no início de toda página e ação protegida. */
 export async function exigirPermissao(chave: ChavePermissao): Promise<PessoaLogada> {
   const pessoa = await exigirArea("atendimento");

@@ -5,7 +5,7 @@ import { type ReactNode, Suspense } from "react";
 import { SeloStatus } from "@/componentes/chamados/Selos";
 import { DecisaoSolucao, ResponderChamado } from "@/componentes/portal/FormulariosChamado";
 import { formatarDataHora } from "@/lib/datas";
-import { exigirArea } from "@/modulos/acesso/sessao";
+import { exigirPortal } from "@/modulos/acesso/sessao";
 import { chamadoDoClientePorNumero, chamadoParaCliente, linhaDoTempoDoCliente } from "@/modulos/chamados/cliente";
 import { statusEncerrado } from "@/modulos/chamados/regras";
 import { acaoAprovarSolucao, acaoRecusarSolucao, acaoResponderCliente } from "../../acoes";
@@ -40,7 +40,7 @@ function Bolha({ daEquipe, autor, quando, children }: { daEquipe: boolean; autor
  * cliente pode ver; número alheio, interno ou inexistente dá a mesma página "não encontrado".
  */
 async function Conteudo({ params, searchParams }: PageProps<"/portal/chamados/[numero]">) {
-  const cliente = await exigirArea("portal");
+  const cliente = await exigirPortal();
   const { numero } = await params;
   const recemAberto = (await searchParams).aberto === "1";
   const id = await chamadoDoClientePorNumero(cliente.id, numero);

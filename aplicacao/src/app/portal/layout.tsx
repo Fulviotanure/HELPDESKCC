@@ -6,10 +6,11 @@ import { MenuPortal, MenuPortalEstatico } from "@/componentes/portal/MenuPortal"
 import { banco } from "@/lib/banco";
 import { obterPessoaLogada } from "@/modulos/acesso/sessao";
 
-/** Nome e empresa(s) de quem está no portal. Só exibe: cada página confere o acesso com exigirArea("portal"). */
+/** Nome e empresa(s) de quem está no portal. Só exibe: cada página confere o acesso com exigirPortal(). */
 async function Identificacao() {
   const pessoa = await obterPessoaLogada();
-  if (!pessoa || pessoa.tipo !== "CLIENTE") return null;
+  if (!pessoa || (pessoa.tipo !== "CLIENTE" && !pessoa.permissoes.has("portal.usar_como_cliente"))) return null;
+  const agente = pessoa.tipo === "AGENTE";
   const vinculos = await banco.vinculoOrganizacao.findMany({
     where: { pessoaId: pessoa.id, organizacao: { excluidoEm: null } },
     select: { organizacao: { select: { nomeFantasia: true } } },
@@ -19,10 +20,19 @@ async function Identificacao() {
   return (
     <div className="flex items-center gap-4 text-right">
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold">{pessoa.nome}</p>
+        <p className="truncate text-sm font-semibold">
+          {pessoa.nome}
+          {agente && <span className="ml-2 rounded bg-aviso/15 px-1.5 py-0.5 text-xs text-aviso">visão de cliente</span>}
+        </p>
         {empresas && <p className="truncate text-xs text-texto-secundario">{empresas}</p>}
       </div>
-      <BotaoSair />
+      {agente ? (
+        <Link href="/atendimento" className="text-sm font-semibold text-link hover:underline">
+          Voltar ao atendimento
+        </Link>
+      ) : (
+        <BotaoSair />
+      )}
     </div>
   );
 }

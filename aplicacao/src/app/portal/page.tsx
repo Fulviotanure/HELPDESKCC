@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { ListaChamados } from "@/componentes/portal/ListaChamados";
-import { exigirArea } from "@/modulos/acesso/sessao";
+import { exigirPortal } from "@/modulos/acesso/sessao";
 import { inicioDoCliente } from "@/modulos/chamados/cliente";
 
 export const metadata: Metadata = { title: "Início" };
@@ -18,7 +18,7 @@ function Bloco({ titulo, destaque = false, children }: { titulo: string; destaqu
 
 /** Página Início do cliente (D-037; especificação 03, seção 5). */
 async function Conteudo() {
-  const cliente = await exigirArea("portal");
+  const cliente = await exigirPortal();
   const inicio = await inicioDoCliente(cliente.id);
   if (!inicio) return null;
   const primeiroNome = cliente.nome.split(" ")[0];

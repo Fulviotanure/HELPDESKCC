@@ -7,7 +7,15 @@ import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
 import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
 import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
-import { chamadoDoClientePorNumero, chamadoParaCliente, inicioDoCliente, linhaDoTempoDoCliente, listarChamadosDoCliente, papelDoCliente } from "./cliente";
+import {
+  chamadoDoClientePorNumero,
+  chamadoParaCliente,
+  inicioDoCliente,
+  linhaDoTempoDoCliente,
+  listarChamadosDoCliente,
+  papelDoCliente,
+  pessoaDoPortal,
+} from "./cliente";
 import {
   abrirChamado,
   abrirChamadoPeloCliente,
@@ -533,3 +541,100 @@ describe("lista e Início (critério 10)", () => {
     expect(await inicioDoCliente(bloqueado)).toBeNull();
   });
 });
+
+// ─── Visão de cliente para agente (D-048) ──────────────────────────────────
+
+describe("agente com portal.usar_como_cliente (D-048)", () => {
+  let adminId = "";
+  let conciliador = "";
+
+  beforeAll(async () => {
+    conciliador = (
+      await banco.organizacao.create({
+        data: {
+          tipo: "EMPRESA",
+          nomeFantasia: `Empresa dos agentes ${sufixo()}`,
+          razaoSocial: "Empresa dos Agentes Ltda",
+          cnpjCpf: completarCnpj(String(Math.floor(Math.random() * 1e8)).padStart(8, "0") + "0001"),
+        },
+      })
+    ).id;
+    adminId = (
+      await banco.pessoa.create({
+        data: {
+          nome: `Admin portal ${sufixo()}`,
+          email: `adm-${randomUUID()}@conciliadorcontabil.com.br`,
+          tipo: "AGENTE",
+          perfilAcessoId: perfis.get("Administradores")!,
+          situacaoAcesso: "ATIVA",
+          vinculos: { create: { organizacaoId: conciliador } },
+        },
+      })
+    ).id;
+  });
+
+  const dados = { servicoId: "", assunto: "Teste da visão de cliente", descricao: "Chamado de teste aberto por agente." };
+
+  it("Administradores tem a permissão; N1 não", async () => {
+    expect(await pessoaDoPortal(adminId)).toEqual({ id: adminId, tipo: "AGENTE", empresasGestor: [] });
+    expect(await pessoaDoPortal(n1.id)).toBeNull();
+  });
+
+  it("abre pelo portal: origem Portal, público, empresa dos agentes, fila de entrada", async () => {
+    const r = await abrirChamadoPeloCliente(adminId, { ...dados, servicoId });
+    if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
+    const c = await banco.chamado.findUniqueOrThrow({ where: { id: r.id }, include: { equipe: true } });
+    expect(c).toMatchObject({ origem: "PORTAL", interno: false, solicitanteId: adminId, organizacaoId: conciliador, status: "NOVO" });
+    expect(c.equipe.nome).toBe("Suporte – N1");
+    expect(await papelDoCliente(adminId, r.id)).toBe("SOLICITANTE");
+    expect(numerosDe((await listarChamadosDoCliente(adminId))?.itens)).toContain(r.numero);
+  });
+
+  it("nunca é gestor: não vê chamados de outros da empresa dos agentes nem de clientes", async () => {
+    const colega = await abrirChamado(n1, {
+      solicitanteId: n1.id,
+      servicoId,
+      assunto: "Interno de outro agente",
+      descricao: "x",
+      origem: "INTERNO",
+    });
+    if (!("id" in colega)) throw new Error(JSON.stringify(colega.erros));
+    expect(await papelDoCliente(adminId, colega.id)).toBeNull();
+    expect(await papelDoCliente(adminId, A.chamado.id)).toBeNull();
+    expect((await listarChamadosDoCliente(adminId, { escopo: "empresa" }))?.ehGestor).toBe(false);
+  });
+
+  it("na conversa do portal, a mensagem do agente solicitante aparece do lado do cliente", async () => {
+    const r = await abrirChamadoPeloCliente(adminId, { ...dados, servicoId, assunto: "Conversa da visão de cliente" });
+    if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
+    await registrarMensagemDoCliente(adminId, r.id, "Mensagem como cliente.");
+    await assumir(n1, r.id);
+    await responder(n1, r.id, "Resposta do suporte.");
+    const linha = (await linhaDoTempoDoCliente(adminId, r.id)) ?? [];
+    const msgs = linha.filter((i) => i.tipo === "mensagem") as { texto: string; daEquipe: boolean }[];
+    expect(msgs.map((m) => [m.texto, m.daEquipe])).toEqual([
+      ["Mensagem como cliente.", false],
+      ["Resposta do suporte.", true],
+    ]);
+  });
+
+  it("perdendo a permissão (perfil sem ela), perde o portal na hora", async () => {
+    const semPermissao = await banco.pessoa.create({
+      data: {
+        nome: `Agente sem portal ${sufixo()}`,
+        email: `asp-${randomUUID()}@conciliadorcontabil.com.br`,
+        tipo: "AGENTE",
+        perfilAcessoId: perfis.get("Supervisor")!,
+        situacaoAcesso: "ATIVA",
+        vinculos: { create: { organizacaoId: conciliador } },
+      },
+    });
+    await expect(abrirChamadoPeloCliente(semPermissao.id, { ...dados, servicoId })).rejects.toBeInstanceOf(ErroPermissao);
+    expect(await listarChamadosDoCliente(semPermissao.id)).toBeNull();
+    expect(await inicioDoCliente(semPermissao.id)).toBeNull();
+  });
+});
+
+function numerosDe(itens: { numero: number }[] | undefined) {
+  return (itens ?? []).map((i) => i.numero);
+}

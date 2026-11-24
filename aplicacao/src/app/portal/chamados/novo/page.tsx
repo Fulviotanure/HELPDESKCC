@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FormularioAbertura } from "@/componentes/portal/FormularioAbertura";
 import { banco } from "@/lib/banco";
-import { exigirArea } from "@/modulos/acesso/sessao";
+import { exigirPortal } from "@/modulos/acesso/sessao";
 import { catalogoParaFormulario } from "@/modulos/chamados/leitura";
 import { acaoAbrirChamadoCliente } from "../../acoes";
 
 export const metadata: Metadata = { title: "Abrir chamado" };
 
 async function Conteudo() {
-  const cliente = await exigirArea("portal");
+  const cliente = await exigirPortal();
   const [catalogo, vinculos] = await Promise.all([
     catalogoParaFormulario(),
     banco.vinculoOrganizacao.findMany({
