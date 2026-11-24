@@ -86,6 +86,12 @@ Atualizado em 24/11/2026. Lido no **início** de toda sessão e reescrito no **f
 
 ## Pendências conhecidas
 
+- `npm audit --omit=dev` (24/11/2026): 3 alertas altos em `effect` <=3.22.0 (GHSA-7589-6fvf-x4pw, ReDoS), que vem
+  só do CLI do Prisma (`prisma` → `@prisma/config` → `effect`). O CLI roda em migração e geração, não dentro da
+  aplicação. O conserto automático rebaixaria para o Prisma 6 (proibido sem decisão). Sessão de 24/11 encerrada
+  com `-Forcar` por isso. Saídas: esperar versão do Prisma 7 com `effect` corrigido, ou `overrides` no
+  `package.json` (decisão do usuário).
+
 - **Usuário:** no `aplicacao/.env`, trocar `SMTP_HOST="localhost"` por `SMTP_HOST="127.0.0.1"` (com "localhost" o
   envio às vezes tenta o IPv6 e falha: testes de convite intermitentes em 19/11/2026).
 
