@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import type { StatusChamado } from "@/generated/prisma/enums";
+import type { StatusChamado, UrgenciaChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
 import { lerNumeroChamado } from "./numero";
 import { ROTULO_STATUS_PORTAL, ROTULO_URGENCIA } from "./regras";
@@ -161,7 +161,9 @@ export interface ItemListaCliente {
   assunto: string;
   servico: string | null;
   urgencia: string;
+  codigoUrgencia: UrgenciaChamado;
   status: string;
+  codigoStatus: StatusChamado;
   solicitante: string;
   atualizadoEm: Date;
 }
@@ -182,7 +184,9 @@ function paraItem(c: Prisma.ChamadoGetPayload<{ select: typeof SELECAO_ITEM }>):
     assunto: c.assunto,
     servico: c.servico?.nome ?? null,
     urgencia: ROTULO_URGENCIA[c.urgencia],
+    codigoUrgencia: c.urgencia,
     status: ROTULO_STATUS_PORTAL[c.status],
+    codigoStatus: c.status,
     solicitante: c.solicitante.nome,
     atualizadoEm: c.atualizadoEm,
   };

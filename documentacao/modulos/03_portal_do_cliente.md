@@ -1,6 +1,6 @@
 # Módulo 03 – Portal do Cliente (Etapa 3)
 
-Situação: **aprovada em 23/11/2026; em construção (seção 8). Passos 1 a 4 concluídos.** Requisitos de origem: documentação central, seções 3.1,
+Situação: **aprovada em 23/11/2026; em construção (seção 8). Passos 1 a 5 concluídos.** Requisitos de origem: documentação central, seções 3.1,
 5.1, 5.2, 7 e 18. Decisões: D-012, D-013, D-017, D-027, D-036, D-037, D-041, D-043.
 
 No portal o chamado se chama **chamado** e aparece como "Chamado #N" (D-013, D-017); "ticket" é só das telas do
@@ -133,7 +133,8 @@ Antes de integrar: revisão do **auditor** (isolamento, posse, vazamento) e do *
 4. ✅ Abertura pelo portal (`app/portal/chamados/novo`): serviço, orientação, campos adicionais visíveis ao cliente
    (os internos nem chegam ao navegador), urgência, assunto e descrição; empresa só para quem tem mais de uma; depois
    leva ao chamado com o aviso "Chamado #N aberto".
-5. Lista com busca, filtro e seletor do gestor; página Início; teste 10.
+5. ✅ Lista (`app/portal/chamados`: busca, filtro de situação, seletor "Meus / Todos da empresa" do gestor,
+   paginação) e página Início (`app/portal`), com o componente `componentes/portal/ListaChamados.tsx`.
 6. Teste 9, conferência manual (critérios 10 e 11), revisão do auditor e do testador, correções.
 
 ## 9. Respostas do usuário (23/11/2026)

@@ -1,46 +1,65 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
-import { formatarDataHora } from "@/lib/datas";
+import { type ReactNode, Suspense } from "react";
+import { ListaChamados } from "@/componentes/portal/ListaChamados";
 import { exigirArea } from "@/modulos/acesso/sessao";
-import { listarChamadosDoCliente } from "@/modulos/chamados/cliente";
+import { inicioDoCliente } from "@/modulos/chamados/cliente";
 
-export const metadata: Metadata = { title: "Portal do cliente" };
+export const metadata: Metadata = { title: "Início" };
 
-// Provisória: a página Início (blocos) entra no passo 5 da especificação 03.
+function Bloco({ titulo, destaque = false, children }: { titulo: string; destaque?: boolean; children: ReactNode }) {
+  return (
+    <section className={destaque ? "rounded-cartao border-l-4 border-aviso pl-3" : undefined}>
+      <h2 className="mb-2 text-lg font-semibold">{titulo}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** Página Início do cliente (D-037; especificação 03, seção 5). */
 async function Conteudo() {
   const cliente = await exigirArea("portal");
-  const lista = await listarChamadosDoCliente(cliente.id);
-  const itens = lista?.itens ?? [];
+  const inicio = await inicioDoCliente(cliente.id);
+  if (!inicio) return null;
+  const primeiroNome = cliente.nome.split(" ")[0];
+
   return (
     <>
-      <h1 className="text-2xl font-semibold">Olá, {cliente.nome}</h1>
-      <p className="mt-1 text-sm text-texto-secundario">Seus chamados mais recentes.</p>
-      {itens.length === 0 ? (
-        <p className="mt-6 text-sm text-texto-secundario">Você ainda não tem chamados.</p>
-      ) : (
-        <ul className="mt-6 divide-y divide-borda rounded-cartao border border-borda bg-superficie">
-          {itens.map((c) => (
-            <li key={c.numero}>
-              <Link href={`/portal/chamados/${c.numero}`} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 hover:bg-selecao">
-                <span className="min-w-0">
-                  <span className="text-texto-secundario">#{c.numero}</span> <span className="font-medium">{c.assunto}</span>
-                </span>
-                <span className="text-xs text-texto-secundario">
-                  {c.status} · {formatarDataHora(c.atualizadoEm)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Olá, {primeiroNome}</h1>
+          <p className="mt-1 text-sm text-texto-secundario">Acompanhe seus chamados com a equipe de suporte.</p>
+        </div>
+        <Link href="/portal/chamados/novo" className="rounded-campo bg-primaria px-4 py-2 text-sm font-semibold text-primaria-texto hover:bg-primaria-hover">
+          Abrir chamado
+        </Link>
+      </div>
+
+      <div className="space-y-8">
+        {inicio.aguardando.length > 0 && (
+          <Bloco titulo={`Aguardando sua resposta (${inicio.aguardando.length})`} destaque>
+            <ListaChamados itens={inicio.aguardando} vazio="" />
+          </Bloco>
+        )}
+        <Bloco titulo="Em aberto">
+          <ListaChamados itens={inicio.abertos} vazio="Nenhum chamado em aberto." />
+        </Bloco>
+        <Bloco titulo="Resolvidos recentemente">
+          <ListaChamados itens={inicio.resolvidosRecentes} vazio="Nenhum chamado resolvido nos últimos 30 dias." />
+        </Bloco>
+        <p className="text-sm">
+          <Link href="/portal/chamados" className="font-semibold text-link hover:underline">
+            Ver todos os meus chamados →
+          </Link>
+        </p>
+      </div>
     </>
   );
 }
 
-export default function PaginaPortal() {
+export default function PaginaInicioPortal() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<p className="text-sm text-texto-secundario">Carregando…</p>}>
       <Conteudo />
     </Suspense>
   );
