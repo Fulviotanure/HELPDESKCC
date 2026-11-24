@@ -39,9 +39,10 @@ function Bolha({ daEquipe, autor, quando, children }: { daEquipe: boolean; autor
  * Tela do chamado no portal (especificação 03, seção 5). Toda leitura passa por cliente.ts, que só devolve o que o
  * cliente pode ver; número alheio, interno ou inexistente dá a mesma página "não encontrado".
  */
-async function Conteudo({ params }: { params: PageProps<"/portal/chamados/[numero]">["params"] }) {
+async function Conteudo({ params, searchParams }: PageProps<"/portal/chamados/[numero]">) {
   const cliente = await exigirArea("portal");
   const { numero } = await params;
+  const recemAberto = (await searchParams).aberto === "1";
   const id = await chamadoDoClientePorNumero(cliente.id, numero);
   if (!id) notFound();
   const [chamado, linha] = await Promise.all([chamadoParaCliente(cliente.id, id), linhaDoTempoDoCliente(cliente.id, id)]);
@@ -57,6 +58,11 @@ async function Conteudo({ params }: { params: PageProps<"/portal/chamados/[numer
           ← Meus chamados
         </Link>
       </nav>
+      {recemAberto && (
+        <p role="status" className="mb-4 rounded-cartao border border-sucesso bg-sucesso/10 px-4 py-3 text-sm">
+          <span className="font-semibold">Chamado #{chamado.numero} aberto.</span> A equipe de suporte vai responder por aqui.
+        </p>
+      )}
       <header className="mb-6">
         <p className="text-sm text-texto-secundario">Chamado #{chamado.numero}</p>
         <h1 className="mt-1 text-2xl font-semibold break-words">{chamado.assunto}</h1>
@@ -123,10 +129,10 @@ async function Conteudo({ params }: { params: PageProps<"/portal/chamados/[numer
   );
 }
 
-export default function PaginaChamadoDoCliente({ params }: PageProps<"/portal/chamados/[numero]">) {
+export default function PaginaChamadoDoCliente(props: PageProps<"/portal/chamados/[numero]">) {
   return (
     <Suspense fallback={<p className="text-sm text-texto-secundario">Carregando…</p>}>
-      <Conteudo params={params} />
+      <Conteudo {...props} />
     </Suspense>
   );
 }

@@ -1,8 +1,9 @@
 "use server";
-import type { EstadoFormulario } from "@/componentes/formulario";
-import { executarAcao } from "@/lib/acao";
+import { redirect } from "next/navigation";
+import { type EstadoFormulario, valoresDoFormulario } from "@/componentes/formulario";
+import { executarAcao, texto } from "@/lib/acao";
 import { exigirArea } from "@/modulos/acesso/sessao";
-import { aprovarSolucao, recusarSolucao, registrarMensagemDoCliente } from "@/modulos/chamados/servico";
+import { abrirChamadoPeloCliente, aprovarSolucao, recusarSolucao, registrarMensagemDoCliente } from "@/modulos/chamados/servico";
 
 // Ações do portal do cliente (especificação 03, seção 4). A posse e as regras ficam no serviço (D-012, D-047):
 // o id do chamado vem da tela, mas o servidor confere de novo quem pode o quê.
@@ -24,4 +25,23 @@ export async function acaoRecusarSolucao(chamadoId: string, _e: EstadoFormulario
   const comentario = String(dados.get("comentario") ?? "");
   const r = await executarAcao("Recebemos seu retorno. O chamado voltou para atendimento.", () => recusarSolucao(cliente.id, chamadoId, comentario));
   return r.erro ? { ...r, valores: { comentario } } : r;
+}
+
+/** Abertura pelo portal: só lê os campos que o cliente pode mandar; o resto o serviço define (seção 4.1). */
+export async function acaoAbrirChamadoCliente(_e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const cliente = await exigirArea("portal");
+  const campos: Record<string, string> = {};
+  for (const [chave, valor] of dados.entries()) {
+    if (chave.startsWith("campo_") && typeof valor === "string") campos[chave.slice(6)] = valor;
+  }
+  const r = await abrirChamadoPeloCliente(cliente.id, {
+    organizacaoId: texto(dados, "organizacaoId") || null,
+    servicoId: texto(dados, "servicoId"),
+    urgencia: texto(dados, "urgencia"),
+    assunto: texto(dados, "assunto"),
+    descricao: String(dados.get("descricao") ?? ""),
+    campos,
+  });
+  if ("erros" in r) return { erro: "Confira os campos destacados.", erros: r.erros, valores: valoresDoFormulario(dados) };
+  redirect(`/portal/chamados/${r.numero}?aberto=1`);
 }
