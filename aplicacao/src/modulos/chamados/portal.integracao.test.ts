@@ -400,7 +400,7 @@ describe("abertura pelo portal (critérios 4 e 5)", () => {
 describe("aprovar solução (critério 7)", () => {
   it("solicitante aprova: Resolvido → Fechado, com evento e datas", async () => {
     const c = await resolvido(A.comum, A.orgId);
-    await aprovarSolucao(A.comum, c.id);
+    await aprovarSolucao(A.comum, c.id, 9);
     const depois = await banco.chamado.findUniqueOrThrow({ where: { id: c.id } });
     expect(depois.status).toBe("FECHADO");
     expect(depois.fechadoEm).not.toBeNull();
@@ -411,21 +411,41 @@ describe("aprovar solução (critério 7)", () => {
     expect(linha?.at(-1)).toMatchObject({ tipo: "status", rotulo: "Fechado" });
   });
 
+  it("grava a avaliação (D-049): nota e comentário; nota baixa sem comentário é recusada", async () => {
+    const c = await resolvido(A.comum, A.orgId);
+    await expect(aprovarSolucao(A.comum, c.id, 6, "  ")).rejects.toThrow(/notas de 0 a 6/);
+    await expect(aprovarSolucao(A.comum, c.id, "")).rejects.toThrow(/nota de 0 a 10/);
+    await expect(aprovarSolucao(A.comum, c.id, 11)).rejects.toThrow(/nota de 0 a 10/);
+    await expect(aprovarSolucao(A.comum, c.id, "7.5")).rejects.toThrow(/nota de 0 a 10/);
+    expect((await banco.chamado.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("RESOLVIDO");
+    await aprovarSolucao(A.comum, c.id, "3", "Demorou para responder.");
+    const depois = await banco.chamado.findUniqueOrThrow({ where: { id: c.id } });
+    expect(depois).toMatchObject({ status: "FECHADO", avaliacaoNota: 3, avaliacaoComentario: "Demorou para responder." });
+    expect(depois.avaliadoEm).not.toBeNull();
+  });
+
+  it("nota alta dispensa comentário; o banco recusa nota fora de 0 a 10", async () => {
+    const c = await resolvido(A.comum, A.orgId);
+    await aprovarSolucao(A.comum, c.id, 10);
+    expect(await banco.chamado.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ avaliacaoNota: 10, avaliacaoComentario: null });
+    await expect(banco.chamado.update({ where: { id: c.id }, data: { avaliacaoNota: 11 } })).rejects.toThrow();
+  });
+
   it("observador e gestor não aprovam; outra empresa recebe 'não encontrado'", async () => {
     const c = await resolvido(A.comum, A.orgId, { observadorIds: [A.observador] });
-    await expect(aprovarSolucao(A.observador, c.id)).rejects.toThrow(/Só quem abriu/);
-    await expect(aprovarSolucao(A.gestor, c.id)).rejects.toThrow(/Só quem abriu/);
-    await expect(aprovarSolucao(B.gestor, c.id)).rejects.toThrow(/não encontrado/);
-    await expect(aprovarSolucao(A.comum, randomUUID())).rejects.toThrow(/não encontrado/);
+    await expect(aprovarSolucao(A.observador, c.id, 9)).rejects.toThrow(/Só quem abriu/);
+    await expect(aprovarSolucao(A.gestor, c.id, 9)).rejects.toThrow(/Só quem abriu/);
+    await expect(aprovarSolucao(B.gestor, c.id, 9)).rejects.toThrow(/não encontrado/);
+    await expect(aprovarSolucao(A.comum, randomUUID(), 9)).rejects.toThrow(/não encontrado/);
     expect((await banco.chamado.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("RESOLVIDO");
   });
 
   it("fora de Resolvido é recusado (ex.: o agente reabriu enquanto o cliente olhava)", async () => {
     const c = await resolvido(A.comum, A.orgId);
     await responder(n1, c.id, "Reabrindo para conferir.");
-    await expect(aprovarSolucao(A.comum, c.id)).rejects.toThrow(/não está mais aguardando/);
+    await expect(aprovarSolucao(A.comum, c.id, 9)).rejects.toThrow(/não está mais aguardando/);
     const novo = await abrir(A.comum, A.orgId);
-    await expect(aprovarSolucao(A.comum, novo.id)).rejects.toThrow(/não está mais aguardando/);
+    await expect(aprovarSolucao(A.comum, novo.id, 9)).rejects.toThrow(/não está mais aguardando/);
   });
 });
 
@@ -449,7 +469,7 @@ describe("não resolvido (critério 8)", () => {
     await expect(recusarSolucao(A.observador, c.id, "Não resolveu.")).rejects.toThrow(/Só quem abriu/);
     await expect(recusarSolucao(A.gestor, c.id, "Não resolveu.")).rejects.toThrow(/Só quem abriu/);
     await expect(recusarSolucao(B.comum, c.id, "Não resolveu.")).rejects.toThrow(/não encontrado/);
-    await aprovarSolucao(A.comum, c.id);
+    await aprovarSolucao(A.comum, c.id, 9);
     await expect(recusarSolucao(A.comum, c.id, "Mudei de ideia.")).rejects.toThrow(/não está mais aguardando/);
     expect(await banco.interacao.count({ where: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: { not: n1.id } } })).toBe(0);
   });
@@ -523,7 +543,7 @@ describe("lista e Início (critério 10)", () => {
     await responder(n1, aguardando.id, "Preciso do extrato.", "AGUARDAR_CLIENTE");
     const paraAprovar = await resolvido(quem, E.orgId);
     const fechado = await resolvido(quem, E.orgId);
-    await aprovarSolucao(quem, fechado.id);
+    await aprovarSolucao(quem, fechado.id, 9);
     const observado = await resolvido(E.colega, E.orgId, { observadorIds: [quem] });
 
     const inicio = await inicioDoCliente(quem);

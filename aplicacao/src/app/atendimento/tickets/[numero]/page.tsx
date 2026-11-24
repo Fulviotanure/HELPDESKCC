@@ -109,6 +109,17 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
             </dl>
           </Bloco>
 
+          {chamado.avaliacaoNota !== null && (
+            <Bloco titulo="Avaliação do cliente">
+              <p className="text-2xl font-semibold">
+                {chamado.avaliacaoNota}
+                <span className="text-sm font-normal text-texto-secundario"> / 10</span>
+              </p>
+              {chamado.avaliacaoComentario && <p className="mt-2 text-sm whitespace-pre-wrap">{chamado.avaliacaoComentario}</p>}
+              <p className="mt-2 text-xs text-texto-secundario">{formatarDataHora(chamado.avaliadoEm)}</p>
+            </Bloco>
+          )}
+
           {podeEditar && !encerrado && (
             <Bloco titulo="Status">
               <FormStatus key={chamado.versao} acao={acaoAlterarStatus.bind(null, chamado.id)} versao={chamado.versao} destinos={[...destinosPermitidos(chamado.status)]} />

@@ -15,9 +15,12 @@ export async function acaoResponderCliente(chamadoId: string, _e: EstadoFormular
   return r.erro ? { ...r, valores: { texto: mensagem } } : r;
 }
 
-export async function acaoAprovarSolucao(chamadoId: string): Promise<EstadoFormulario> {
+export async function acaoAprovarSolucao(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
   const cliente = await exigirPortal();
-  return executarAcao("Obrigado! O chamado foi encerrado.", () => aprovarSolucao(cliente.id, chamadoId));
+  const nota = String(dados.get("nota") ?? "");
+  const comentario = String(dados.get("comentario") ?? "");
+  const r = await executarAcao("Obrigado pela avaliação! O chamado foi encerrado.", () => aprovarSolucao(cliente.id, chamadoId, nota, comentario));
+  return r.erro ? { ...r, valores: { nota, comentario } } : r;
 }
 
 export async function acaoRecusarSolucao(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {

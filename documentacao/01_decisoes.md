@@ -30,6 +30,11 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-049 – Avaliação do atendimento ao aprovar a solução
+- **Data:** 24/11/2026 · **Situação:** Vigente
+- **Decisão:** Ao aprovar a solução no portal, o solicitante dá nota obrigatória de 0 a 10 ao atendimento do Conciliador; comentário de fechamento opcional, obrigatório para notas de 0 a 6. Gravado no chamado (avaliacaoNota, avaliacaoComentario, avaliadoEm; restrição 0-10 no banco) e no evento de fechamento. A equipe vê no painel do chamado; alimenta relatórios/Dashboard. Não resolvido segue sem nota.
+- **Motivo:** Pedido do usuário em 24/11/2026; escala 0-10 no estilo NPS (0-6 = detrator) para medir satisfação.
+
 ### D-048 – Visão de cliente para agente: portal.usar_como_cliente
 - **Data:** 24/11/2026 · **Situação:** Vigente
 - **Decisão:** Nova permissão portal.usar_como_cliente (grupo Atendimento; fábrica: só Administradores, via TODAS_PERMISSOES). Quem a tem vê o item 'Portal do cliente' no menu do atendimento e usa o portal como solicitante comum, nunca gestor, com a(s) empresa(s) do seu vínculo (empresa dos agentes, D-042). Regra única em pessoaDoPortal (cliente.ts) e exigirPortal (sessao.ts). Chamado aberto assim é normal: origem Portal, público, entra em Suporte - N1. Na conversa do portal, mensagem do agente que é o solicitante aparece do lado do cliente. Chamados de teste: npm run banco:teste-portal (tag teste-portal, assunto [Teste]). Exceção à regra da Etapa 2 'agente só é solicitante de chamado interno', que continua valendo para a abertura pelo atendimento.

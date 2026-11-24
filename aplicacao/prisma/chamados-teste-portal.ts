@@ -78,7 +78,7 @@ async function principal() {
       await assumir(logado, r.id);
       if (c.fim === "AGUARDANDO_CLIENTE") await responder(logado, r.id, "Pode enviar o arquivo OFX original, sem edição?", "AGUARDAR_CLIENTE");
       else await responder(logado, r.id, "Ajustamos a regra. Confira, por favor.", "RESOLVER");
-      if (c.fim === "FECHADO") await aprovarSolucao(admin.id, r.id);
+      if (c.fim === "FECHADO") await aprovarSolucao(admin.id, r.id, 9, "Teste: atendimento rápido.");
     }
     console.log(`Chamado #${r.numero}: ${c.fim}`);
   }

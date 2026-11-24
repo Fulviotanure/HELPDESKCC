@@ -3,6 +3,7 @@
  * Especificação: documentacao/modulos/02_chamados_e_painel.md, seções 3.2 e 4.
  */
 import type { OrigemChamado, StatusChamado, UrgenciaChamado } from "@/generated/prisma/enums";
+import { ErroValidacao } from "@/lib/erros";
 
 export const ROTULO_STATUS: Record<StatusChamado, string> = {
   NOVO: "Novo",
@@ -139,4 +140,17 @@ export function normalizarValorCampo(
     case "LISTA":
       return opcoes.includes(v) ? v : null;
   }
+}
+
+/** D-049: nota até este valor é baixa e exige comentário. */
+export const NOTA_BAIXA_MAX = 6;
+
+/** Valida a avaliação (nota inteira 0–10 obrigatória; comentário obrigatório em nota baixa). */
+export function validarAvaliacao(notaBruta: unknown, comentarioBruto: string | null | undefined): { nota: number; comentario: string | null } {
+  const textoNota = String(notaBruta ?? "").trim();
+  const nota = /^\d{1,2}$/.test(textoNota) ? Number(textoNota) : NaN;
+  if (!(nota >= 0 && nota <= 10)) throw new ErroValidacao("Dê uma nota de 0 a 10 para o atendimento.");
+  const comentario = normalizarTexto(comentarioBruto ?? "") || null;
+  if (nota <= NOTA_BAIXA_MAX && !comentario) throw new ErroValidacao("Para notas de 0 a 6, conte o que poderia ter sido melhor.");
+  return { nota, comentario };
 }

@@ -561,6 +561,10 @@ model Chamado {
   resolvidoEm        DateTime?
   fechadoEm          DateTime?
   canceladoEm        DateTime?
+  // Avaliação do cliente ao aprovar a solução (D-049): nota 0 a 10 (restrição no banco); comentário obrigatório até 6.
+  avaliacaoNota       Int?
+  avaliacaoComentario String?
+  avaliadoEm          DateTime?
   // Controle de edição simultânea: atualização com versão desatualizada é recusada.
   versao             Int       @default(1)
   criadoPorId        String?   @db.Uuid

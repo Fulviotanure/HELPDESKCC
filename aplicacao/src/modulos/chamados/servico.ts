@@ -21,6 +21,7 @@ import {
   statusEncerrado,
   transicaoPermitida,
   URGENCIAS,
+  validarAvaliacao,
 } from "./regras";
 import { papelDoCliente, pessoaDoPortal } from "./cliente";
 
@@ -427,13 +428,21 @@ async function carregarParaDecisaoDoCliente(tx: Transacao, clienteId: string, ch
   return c;
 }
 
-/** "Aprovar solução e encerrar": só o solicitante, só em Resolvido → Fechado. */
-export async function aprovarSolucao(clienteId: string, chamadoId: string): Promise<void> {
+/** "Aprovar solução e encerrar": só o solicitante, só em Resolvido → Fechado, com avaliação (D-049). */
+export async function aprovarSolucao(clienteId: string, chamadoId: string, notaBruta: unknown, comentarioBruto?: string | null): Promise<void> {
+  const { nota, comentario } = validarAvaliacao(notaBruta, comentarioBruto);
   await banco.$transaction(async (tx) => {
     const c = await carregarParaDecisaoDoCliente(tx, clienteId, chamadoId);
     const agora = new Date();
-    await eventoDeStatus(tx, c, "FECHADO", clienteId, { motivo: "Solução aprovada pelo cliente" });
-    await salvar(tx, c.id, { ...efeitosDoStatus(c.status, "FECHADO", agora), resolvidoEm: c.resolvidoEm, fechadoEm: agora });
+    await eventoDeStatus(tx, c, "FECHADO", clienteId, { motivo: "Solução aprovada pelo cliente", nota });
+    await salvar(tx, c.id, {
+      ...efeitosDoStatus(c.status, "FECHADO", agora),
+      resolvidoEm: c.resolvidoEm,
+      fechadoEm: agora,
+      avaliacaoNota: nota,
+      avaliacaoComentario: comentario,
+      avaliadoEm: agora,
+    });
   });
 }
 

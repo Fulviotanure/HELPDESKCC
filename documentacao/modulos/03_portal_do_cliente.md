@@ -78,7 +78,12 @@ atendimento; recusada em Fechado/Cancelado ("Este chamado já foi encerrado. Abr
 
 ### 4.3 Aprovar solução e encerrar
 
-Nova função `aprovarSolucao(clienteId, chamadoId)`: só o **solicitante**, só em `RESOLVIDO` → `FECHADO`, com evento
+**Avaliação (D-049):** ao aprovar, o solicitante dá **nota de 0 a 10** (obrigatória) ao atendimento do Conciliador e
+pode deixar um **comentário de fechamento**, obrigatório para notas de 0 a 6 (`validarAvaliacao` em `regras.ts`,
+`NOTA_BAIXA_MAX = 6`). Fica em `avaliacaoNota`, `avaliacaoComentario` e `avaliadoEm` (restrição 0–10 no banco) e na
+nota do evento de fechamento; a equipe vê no bloco "Avaliação do cliente" do chamado. "Não resolvido" não pede nota.
+
+Função `aprovarSolucao(clienteId, chamadoId, nota, comentario?)`: só o **solicitante**, só em `RESOLVIDO` → `FECHADO`, com evento
 de status de motivo "Solução aprovada pelo cliente" (o agente vê o motivo; o cliente vê a linha "Fechado"). Em qualquer outro status, recusa
 com mensagem clara (ex.: o agente reabriu enquanto o cliente olhava a página).
 
