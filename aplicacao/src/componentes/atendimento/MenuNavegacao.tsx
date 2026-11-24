@@ -2,11 +2,17 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo, useSyncExternalStore } from "react";
+import { Icone, type NomeIcone } from "@/componentes/Icones";
+import { useEstrutura } from "./EstruturaAtendimento";
 
 export interface ItemNavegacao {
   rotulo: string;
   href: string;
   contador?: number;
+  /** Ícone na barra recolhida (itens soltos do primeiro grupo). */
+  icone?: NomeIcone;
+  /** Só ativo no endereço exato (ex.: Início em /atendimento). */
+  exato?: boolean;
 }
 
 /** Subgrupo dentro de um grupo (ex.: Pessoas em Configurações): abre e fecha como o grupo; um nível só. */
@@ -24,6 +30,8 @@ export interface GrupoNavegacao {
   chave?: string;
   /** Aberto enquanto a pessoa não fechar (ex.: Tickets). */
   abertoPorPadrao?: boolean;
+  /** Ícone do grupo na barra recolhida: clicar expande a barra e abre o grupo. */
+  icone?: NomeIcone;
   itens: EntradaNavegacao[];
 }
 
@@ -79,9 +87,10 @@ export function MenuNavegacao({ grupos }: { grupos: GrupoNavegacao[] }) {
   }, [bruto]);
 
   // Item ativo = o mais específico que casa com o endereço (caminho e, se houver, os parâmetros do link).
+  const exatos = new Set(grupos.flatMap((g) => links(g.itens).filter((i) => i.exato).map((i) => i.href)));
   const casa = (href: string) => {
     const [base, consulta] = href.split("?");
-    if (caminho !== base && !caminho.startsWith(`${base}/`)) return false;
+    if (caminho !== base && (exatos.has(href) || !caminho.startsWith(`${base}/`))) return false;
     return !consulta || [...new URLSearchParams(consulta)].every(([k, v]) => parametros.get(k) === v);
   };
   const melhor = grupos
@@ -94,14 +103,56 @@ export function MenuNavegacao({ grupos }: { grupos: GrupoNavegacao[] }) {
     !g.chave || (salvos[g.chave] ?? (("abertoPorPadrao" in g && Boolean(g.abertoPorPadrao)) || links(g.itens).some((i) => ativo(i.href))));
   const alternar = (g: GrupoNavegacao | SubgrupoNavegacao) => salvar({ ...salvos, [g.chave!]: !estaAberto(g) });
 
+  const { recolhida, expandir } = useEstrutura();
+  if (recolhida) {
+    const icone = "flex h-10 w-10 items-center justify-center rounded-campo hover:bg-primaria-hover aria-[current=page]:bg-primaria-hover";
+    return (
+      <nav className="flex flex-1 flex-col items-center gap-1" aria-label="Menu principal">
+        {grupos.flatMap((g, i) => {
+          if (!g.itens.length) return [];
+          if (!g.titulo || !g.chave) {
+            return links(g.itens)
+              .filter((item) => item.icone)
+              .map((item) => (
+                <Link key={item.href} href={item.href} title={item.rotulo} aria-current={ativo(item.href) ? "page" : undefined} className={icone}>
+                  <Icone nome={item.icone!} />
+                  <span className="sr-only">{item.rotulo}</span>
+                </Link>
+              ));
+          }
+          const temAtivo = links(g.itens).some((item) => ativo(item.href));
+          return [
+            <button
+              key={g.chave ?? i}
+              type="button"
+              title={g.titulo}
+              aria-current={temAtivo ? "page" : undefined}
+              onClick={() => {
+                salvar({ ...salvos, [g.chave!]: true });
+                expandir();
+              }}
+              className={icone}
+            >
+              <Icone nome={g.icone ?? "menu"} />
+              <span className="sr-only">{g.titulo} (expande o menu)</span>
+            </button>,
+          ];
+        })}
+      </nav>
+    );
+  }
+
   const link = (item: ItemNavegacao) => (
     <li key={item.href}>
       <Link
         href={item.href}
         aria-current={ativo(item.href) ? "page" : undefined}
-        className="flex items-center justify-between rounded-campo px-3 py-2 text-sm font-medium hover:bg-primaria-hover aria-[current=page]:bg-primaria-hover"
+        className="flex items-center justify-between gap-2 rounded-campo px-3 py-2 text-sm font-medium hover:bg-primaria-hover aria-[current=page]:bg-primaria-hover"
       >
-        <span>{item.rotulo}</span>
+        <span className="flex items-center gap-2">
+          {item.icone && <Icone nome={item.icone} className="h-4 w-4" />}
+          {item.rotulo}
+        </span>
         {item.contador !== undefined && <span className="rounded-full bg-primaria-hover px-2 text-xs font-semibold tabular-nums">{item.contador}</span>}
       </Link>
     </li>
@@ -149,7 +200,10 @@ export function MenuNavegacao({ grupos }: { grupos: GrupoNavegacao[] }) {
                 aria-controls={idLista}
                 className="flex w-full items-center justify-between rounded-campo px-3 py-2 text-left text-sm font-semibold hover:bg-primaria-hover"
               >
-                {g.titulo}
+                <span className="flex items-center gap-2">
+                  {g.icone && <Icone nome={g.icone} className="h-4 w-4" />}
+                  {g.titulo}
+                </span>
                 <span aria-hidden="true" className={`text-xs transition-transform ${aberto ? "rotate-90" : ""}`}>
                   ▸
                 </span>

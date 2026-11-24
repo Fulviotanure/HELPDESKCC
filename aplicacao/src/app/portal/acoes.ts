@@ -40,7 +40,6 @@ export async function acaoAbrirChamadoCliente(_e: EstadoFormulario, dados: FormD
   const r = await abrirChamadoPeloCliente(cliente.id, {
     organizacaoId: texto(dados, "organizacaoId") || null,
     servicoId: texto(dados, "servicoId"),
-    urgencia: texto(dados, "urgencia"),
     assunto: texto(dados, "assunto"),
     descricao: String(dados.get("descricao") ?? ""),
     campos,

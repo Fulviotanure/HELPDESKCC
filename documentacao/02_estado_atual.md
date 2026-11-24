@@ -1,6 +1,6 @@
 # Estado Atual
 
-Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **fim** (`automacao/sessao.ps1`).
+Atualizado em 24/11/2026. Lido no **início** de toda sessão e reescrito no **fim** (`automacao/sessao.ps1`).
 
 ## Onde estamos
 
@@ -51,6 +51,20 @@ Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **f
   ficam ativos no primeiro login com o Google. As contas `@...exemplo` com `SENHA_DEMONSTRACAO` não entram mais.
   **Não rodar `banco:semente` neste banco:** ela reaproveitaria os fictícios excluídos. Os 54 chamados de teste
   continuam no banco, ligados a pessoas excluídas. Testes: 78 unitários e 258 de integração.
+- 23–24/11/2026: **Etapa 3 – Portal do cliente, passos 1 a 5** (`modulos/03_portal_do_cliente.md`, D-047): regra
+  única de posse, abertura pelo portal, aprovar/recusar solução, lista e Início do cliente, tela do chamado. Visão de
+  cliente para administrador (D-048, chamados de teste #55 a #59, tag `teste-portal`). Avaliação 0–10 ao aprovar
+  (D-049). Falta o passo 6 (teste 9 e revisão do auditor e do testador).
+- 24/11/2026: **reformulação da interface do atendimento, fases A a E** (`modulos/04_reformulacao_da_interface.md`):
+  - Urgência só Normal/Urgente (D-050): Alta virou Urgente; qualquer agente marca; cliente não escolhe; urgentes em
+    vermelho e sempre no topo; sem coluna de urgência; visões de fábrica novas Urgentes e Não assumidos.
+  - Estilo Movidesk (D-051): abas de tickets no topo, barra lateral recolhível (gaveta no celular), página inicial
+    `/atendimento` (Tickets, Avisos, Links úteis, Dashboard, Configurações), cadastro de avisos e links
+    (`avisos.gerenciar`), coluna Agente ("Não assumido"), tela do ticket em duas colunas com a conversa em ordem de
+    chat, filtro "Visualizar" e caixa de resposta fixa no rodapé.
+  - Texto formatado (D-052): Tiptap no navegador, HTML limpo no servidor com sanitize-html (coluna
+    `interacao.html`). Anexos: botão desabilitado até a Etapa 4.
+  - Testes: 92 unitários e 306 de integração; conferência visual no Chrome headless.
 
 ## Próximo passo
 
@@ -60,14 +74,12 @@ Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **f
 3. **Usuário:** decidir o que fazer com os 54 chamados de teste ligados aos fictícios excluídos: deixar como estão ou
    recriar o banco local do zero (migrações + inicialização + importações; apaga tudo, inclusive o cadastro do
    Conciliador, que teria de ser refeito).
-4. **Etapa 3 – Portal do cliente** (abertura, acompanhamento, resposta, aprovação, Cliente Gestor; seção 18 de
-   `00_documentacao_central.md`): especificação aprovada em 23/11/2026 (`modulos/03_portal_do_cliente.md`, D-047).
-   **Passos 1 a 5 feitos** (regra única de posse, gestor responde, leitura por número; abertura pelo cliente,
-   aprovar/recusar solução, lista e Início no servidor; layout do portal e tela do chamado; 78 unitários e 291 de
-   integração; `next build` ok). Passos 4 e 5: abertura pelo portal, lista e Início. Visão de cliente (D-048): item "Portal do cliente" no menu do administrador; chamados de teste #55 a #58 (tag
-   `teste-portal`) abertos como Conciliador (296 testes de integração). Avaliação ao aprovar (D-049): nota 0–10
-   obrigatória, comentário obrigatório até 6, visível à equipe no chamado (298 testes de integração). Chamado de teste #59 (Resolvido) para testar a avaliação. Reformulação da interface e urgência Normal/Urgente especificadas e planejadas (D-050, D-051, `modulos/04_reformulacao_da_interface.md`, fases A a F), aguardando as respostas da seção 7. Próximo: **usuário confere o portal** pelo
-   menu; depois **passo 6** (teste 9, revisão do auditor e do testador).
+4. **Usuário:** conferir no navegador a interface nova do atendimento (abas, barra recolhível, Início, lista com
+   urgentes em vermelho, tela do ticket com a caixa no rodapé) e o portal (avaliação no chamado #59). Recarregar a
+   página: o servidor foi reiniciado.
+5. **Etapa 3, passo 6:** teste 9 (cliente não acessa o atendimento; agente sem a permissão não usa as ações do
+   portal), revisão do auditor e do testador sobre o portal e a interface nova, correções.
+6. **Etapa 4:** e-mail e anexos (o botão de anexo da caixa de resposta já está no lugar, desabilitado).
 
 ## Pendências conhecidas
 

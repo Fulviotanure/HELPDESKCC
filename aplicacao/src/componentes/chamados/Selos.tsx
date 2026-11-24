@@ -21,19 +21,12 @@ export function SeloStatus({ status, rotulo }: { status: StatusChamado; rotulo?:
   );
 }
 
-const COR_URGENCIA: Record<UrgenciaChamado, string> = {
-  URGENTE: "bg-erro",
-  ALTA: "bg-laranja",
-  MEDIA: "bg-info",
-  BAIXA: "bg-neutro",
-};
-
-/** Faixa colorida + rótulo (o rótulo garante leitura sem depender só da cor). */
+/** D-050: só o urgente ganha selo (vermelho, com texto para não depender só da cor); Normal não mostra nada. */
 export function SeloUrgencia({ urgencia }: { urgencia: UrgenciaChamado }) {
+  if (urgencia !== "URGENTE") return null;
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium">
-      <span aria-hidden="true" className={`inline-block h-4 w-1.5 rounded-full ${COR_URGENCIA[urgencia]}`} />
-      {ROTULO_URGENCIA[urgencia]}
+    <span className="inline-block whitespace-nowrap rounded-full bg-erro px-2 py-0.5 text-xs font-semibold text-primaria-texto">
+      {ROTULO_URGENCIA.URGENTE}
     </span>
   );
 }

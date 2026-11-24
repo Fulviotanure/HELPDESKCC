@@ -19,7 +19,7 @@ const CAMPOS: Record<Condicao["campo"], string> = {
   urgencia: "Urgência",
   origem: "Origem",
   equipe: "Fila",
-  responsavel: "Responsável",
+  responsavel: "Agente",
   servico: "Serviço (inclui os filhos)",
   organizacao: "Empresa",
   solicitante: "Solicitante",
@@ -75,7 +75,7 @@ function ValorCondicao({ c, opcoes, aoMudar }: { c: Condicao; opcoes: OpcoesEdit
         urgencia: opcoesDe(ROTULO_URGENCIA),
         origem: opcoesDe(ROTULO_ORIGEM),
         equipe: [{ valor: FILA_ATUAL, rotulo: "Fila atual de quem vê" }, { valor: MINHAS_EQUIPES, rotulo: "Equipes de quem vê" }, ...opcoes.equipes],
-        responsavel: [{ valor: EU, rotulo: "Quem está vendo (eu)" }, { valor: SEM_RESPONSAVEL, rotulo: "Sem responsável" }, ...opcoes.agentes],
+        responsavel: [{ valor: EU, rotulo: "Quem está vendo (eu)" }, { valor: SEM_RESPONSAVEL, rotulo: "Não assumido" }, ...opcoes.agentes],
         servico: opcoes.servicos,
         organizacao: opcoes.organizacoes,
         solicitante: opcoes.clientes,
@@ -147,7 +147,7 @@ export function EditorVisao({
 }) {
   const [estado, enviar, pendente] = useActionState(acao, {});
   const [condicoes, setCondicoes] = useState<Condicao[]>(visao?.condicoes ?? []);
-  const [colunas, setColunas] = useState<ChaveColuna[]>(visao?.colunas ?? ["urgencia", "numero", "assunto", "status", "atualizadoEm"]);
+  const [colunas, setColunas] = useState<ChaveColuna[]>(visao?.colunas ?? ["numero", "assunto", "status", "responsavel", "atualizadoEm"]);
   const [ordenarPor, setOrdenarPor] = useState<ChaveColuna>(visao?.ordenarPor ?? "atualizadoEm");
   const [arrastando, setArrastando] = useState<number | null>(null);
   const [previa, setPrevia] = useState<string | null>(null);

@@ -19,7 +19,7 @@ central).
 | --- | --- |
 | Página **Início** do cliente (D-037): aguardando minha ação, abertos, resolvidos recentes | Anexos na abertura e na resposta (Etapa 4, com o armazenamento S3) |
 | Lista "Meus chamados" com busca por número/assunto e filtro por status | E-mail de confirmação e notificações (Etapa 4) |
-| Abertura pelo portal: serviço (com orientação), campos adicionais do serviço, urgência, assunto, descrição | Pesquisa de satisfação 0–10 (Etapa 5); a aprovação desta etapa já fecha o chamado |
+| Abertura pelo portal: serviço (com orientação), campos adicionais do serviço, assunto, descrição (sem urgência: entra Normal, D-050) | Pesquisa de satisfação 0–10 (Etapa 5); a aprovação desta etapa já fecha o chamado |
 | Tela do chamado: conversa estilo chat (só mensagens públicas e mudanças de status), nova resposta | Cobranças 2/4/6/30 e fechamento automático (Etapa 5) |
 | **"Aprovar solução e encerrar"** e **"Não resolvido"** (com comentário), só em Resolvido | Cancelamento pelo cliente: **não existe** (resposta do usuário, 23/11/2026) |
 | Cliente Gestor: vê e responde os chamados da empresa | Gestor abrir chamado em nome de colega ou aprovar a solução do chamado de outra pessoa |
@@ -61,8 +61,9 @@ Nova função `abrirChamadoPeloCliente(clienteId, dados)` (não reutiliza `abrir
   o servidor ignora qualquer valor enviado.
 - Empresa: se o cliente tem um só vínculo, é ela; com vários, ele escolhe entre os **próprios** vínculos (o servidor
   confere).
-- Mesmas validações da abertura do agente: assunto de 10 a 150, descrição obrigatória, urgência válida (padrão
-  Média), serviço **folha ativo**, campos adicionais obrigatórios do serviço.
+- Mesmas validações da abertura do agente: assunto de 10 a 150, descrição obrigatória, serviço **folha ativo**,
+  campos adicionais obrigatórios do serviço. O cliente **não escolhe urgência**: o chamado entra Normal e o servidor
+  ignora qualquer valor enviado (D-050).
 - Campos adicionais: o cliente só preenche os **visíveis ao cliente**. Valor enviado para campo interno é recusado;
   campo interno obrigatório não é cobrado do cliente (o N1 completa depois).
 - Entra na fila **Suporte – N1** como `NOVO`, em "Novos" e "Aguardando agente" (D-038/D-039), igual à abertura do
@@ -101,8 +102,8 @@ Visual pela identidade visual (`04_identidade_visual.md`), só com tokens. Funci
 | Rota | Conteúdo |
 | --- | --- |
 | `/portal` | **Início** (só chamados em que a pessoa é solicitante ou observadora, também para o gestor): blocos "Aguardando sua resposta" (destaque; Aguardando cliente e Resolvido à espera de aprovação), "Em aberto" e "Resolvidos recentemente" (últimos 30 dias); botão "Abrir chamado" |
-| `/portal/chamados` | Lista: Chamado #N, assunto, serviço, urgência, status (rótulo do portal, seção 5.2 da documentação central), última atualização; busca por número/assunto; filtro por status; paginação. Gestor tem o seletor **"Meus chamados / Todos da empresa"** e a coluna Solicitante |
-| `/portal/chamados/novo` | Abertura (seção 4.1): serviço em árvore e a orientação do serviço escolhido, campos adicionais, urgência, assunto, descrição |
+| `/portal/chamados` | Lista: Chamado #N, assunto, serviço, status (sem urgência, D-050) (rótulo do portal, seção 5.2 da documentação central), última atualização; busca por número/assunto; filtro por status; paginação. Gestor tem o seletor **"Meus chamados / Todos da empresa"** e a coluna Solicitante |
+| `/portal/chamados/novo` | Abertura (seção 4.1): serviço em árvore e a orientação do serviço escolhido, campos adicionais, assunto, descrição |
 | `/portal/chamados/<numero>` | Cabeçalho (Chamado #N, assunto, status); dados visíveis ao cliente (serviço, responsável, status, justificativa, tags, campos adicionais **não internos**); conversa estilo chat (mensagens da equipe à esquerda, do cliente à direita; mudanças de status como linhas discretas); caixa de resposta (some em Fechado/Cancelado); em Resolvido, para o solicitante, os botões "Aprovar solução e encerrar" e "Não resolvido" |
 
 Menu do portal: Início, Meus chamados, Abrir chamado, Sair. A página provisória atual de `/portal` é substituída.
@@ -141,7 +142,8 @@ Antes de integrar: revisão do **auditor** (isolamento, posse, vazamento) e do *
    (`app/portal/chamados/[numero]`: conversa, resposta, aprovar/não resolvido); ações em `app/portal/acoes.ts`.
    `/portal` mostra uma lista simples até o passo 5. Conferência visual logado como cliente: no passo 6.
 4. ✅ Abertura pelo portal (`app/portal/chamados/novo`): serviço, orientação, campos adicionais visíveis ao cliente
-   (os internos nem chegam ao navegador), urgência, assunto e descrição; empresa só para quem tem mais de uma; depois
+   (os internos nem chegam ao navegador), assunto e descrição (urgência saiu com a D-050); empresa só para quem tem
+   mais de uma; depois
    leva ao chamado com o aviso "Chamado #N aberto".
 5. ✅ Lista (`app/portal/chamados`: busca, filtro de situação, seletor "Meus / Todos da empresa" do gestor,
    paginação) e página Início (`app/portal`), com o componente `componentes/portal/ListaChamados.tsx`.

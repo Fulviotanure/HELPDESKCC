@@ -25,11 +25,12 @@ export const ROTULO_STATUS_PORTAL: Record<StatusChamado, string> = {
 };
 
 export const ROTULO_URGENCIA: Record<UrgenciaChamado, string> = {
+  NORMAL: "Normal",
   URGENTE: "Urgente",
-  ALTA: "Alta",
-  MEDIA: "Média",
-  BAIXA: "Baixa",
 };
+
+/** Rótulos dos níveis antigos (antes da D-050), só para exibir eventos antigos da linha do tempo. */
+export const ROTULO_URGENCIA_HISTORICO: Record<string, string> = { ...ROTULO_URGENCIA, ALTA: "Alta", MEDIA: "Média", BAIXA: "Baixa" };
 
 export const ROTULO_ORIGEM: Record<OrigemChamado, string> = {
   PORTAL: "Portal",
@@ -40,7 +41,8 @@ export const ROTULO_ORIGEM: Record<OrigemChamado, string> = {
   INTERNO: "Interno",
 };
 
-export const URGENCIAS = ["URGENTE", "ALTA", "MEDIA", "BAIXA"] as const satisfies UrgenciaChamado[];
+/** D-050: só Normal e Urgente; qualquer agente com chamados.editar marca; o cliente não escolhe (entra Normal). */
+export const URGENCIAS = ["NORMAL", "URGENTE"] as const satisfies UrgenciaChamado[];
 export const STATUS = ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "FECHADO", "CANCELADO"] as const;
 /** Origens que o agente escolhe ao abrir pelo atendimento (portal e API têm caminhos próprios). */
 export const ORIGENS_DO_AGENTE = ["TELEFONE", "WHATSAPP", "EMAIL", "INTERNO"] as const satisfies OrigemChamado[];

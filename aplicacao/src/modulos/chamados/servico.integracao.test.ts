@@ -245,9 +245,9 @@ describe("edição simultânea (critério 14)", () => {
   it("versão desatualizada é recusada", async () => {
     const { id } = await abrir();
     const { versao } = (await ler(id)) as { versao: number };
-    const r = await alterarDados(n1, id, { urgencia: "ALTA" }, versao);
+    const r = await alterarDados(n1, id, { urgencia: "URGENTE" }, versao);
     expect("versao" in r && r.versao).toBe(versao + 1);
-    await expect(alterarDados(n1b, id, { urgencia: "BAIXA" }, versao)).rejects.toThrow(MENSAGEM_VERSAO);
+    await expect(alterarDados(n1b, id, { urgencia: "NORMAL" }, versao)).rejects.toThrow(MENSAGEM_VERSAO);
     expect(await banco.interacao.count({ where: { chamadoId: id, evento: "URGENCIA_ALTERADA" } })).toBe(1);
   });
 });

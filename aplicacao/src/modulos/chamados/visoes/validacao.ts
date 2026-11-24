@@ -8,7 +8,7 @@ import { CHAVES_COLUNAS, type ChaveColuna, type Condicao, EU, FILA_ATUAL, type F
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const STATUS = ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "FECHADO", "CANCELADO"];
-const URGENCIAS = ["URGENTE", "ALTA", "MEDIA", "BAIXA"];
+const URGENCIAS = ["NORMAL", "URGENTE"];
 const ORIGENS = ["PORTAL", "EMAIL", "WHATSAPP", "TELEFONE", "API", "INTERNO"];
 
 export const LIMITES_VISAO = { condicoes: 20, valores: 200, nome: 60, ultimosDias: 3650 } as const;

@@ -301,7 +301,7 @@ describe("abertura pelo portal (critérios 4 e 5)", () => {
       organizacaoId: A.orgId,
       criadoPorId: A.colega,
       responsavelId: null,
-      urgencia: "MEDIA",
+      urgencia: "NORMAL",
     });
     expect(c.equipe.nome).toBe("Suporte – N1");
     expect(c.novoNaFilaDesde).not.toBeNull();
@@ -351,16 +351,17 @@ describe("abertura pelo portal (critérios 4 e 5)", () => {
     expect((await banco.chamado.findUniqueOrThrow({ where: { id: r.id } })).organizacaoId).toBe(B.orgId);
   });
 
-  it("valida assunto, descrição, urgência e serviço folha ativo", async () => {
-    const r = await abrirChamadoPeloCliente(A.colega, { servicoId: pai, assunto: "curto", descricao: "", urgencia: "MAXIMA" });
+  it("valida assunto, descrição e serviço folha ativo", async () => {
+    const r = await abrirChamadoPeloCliente(A.colega, { servicoId: pai, assunto: "curto", descricao: "" });
     expect(r).toEqual({
-      erros: expect.objectContaining({
-        assunto: expect.any(String),
-        descricao: expect.any(String),
-        urgencia: expect.any(String),
-        servicoId: expect.any(String),
-      }),
+      erros: expect.objectContaining({ assunto: expect.any(String), descricao: expect.any(String), servicoId: expect.any(String) }),
     });
+  });
+
+  it("cliente não define urgência (D-050): mesmo enviando Urgente, entra Normal", async () => {
+    const r = await abrirChamadoPeloCliente(A.colega, { ...dados(), urgencia: "URGENTE" } as never);
+    if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
+    expect((await banco.chamado.findUniqueOrThrow({ where: { id: r.id } })).urgencia).toBe("NORMAL");
   });
 
   it("exige o campo visível obrigatório, não cobra o interno e recusa valor para campo interno", async () => {
@@ -658,3 +659,26 @@ describe("agente com portal.usar_como_cliente (D-048)", () => {
 function numerosDe(itens: { numero: number }[] | undefined) {
   return (itens ?? []).map((i) => i.numero);
 }
+
+// ─── Texto formatado (D-052) ────────────────────────────────────────────────
+
+describe("mensagem formatada do agente (D-052)", () => {
+  it("grava o HTML limpo e o texto puro; o portal recebe a versão limpa; nota formatada não vaza", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    await assumir(n1, c.id);
+    await responder(n1, c.id, { html: '<p><strong>Olá</strong><script>alert(1)</script></p><ul><li>passo um</li></ul><a href="javascript:x()">link</a>' });
+    await registrarNotaInterna(n1, c.id, { html: "<p><em>NOTA_FORMATADA_SECRETA</em></p>" });
+    const [msg] = await banco.interacao.findMany({ where: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA" } });
+    expect(msg.html).toBe("<p><strong>Olá</strong></p><ul><li>passo um</li></ul>link");
+    expect(msg.texto).toBe("Olá\n- passo um\nlink");
+    const linha = (await linhaDoTempoDoCliente(A.comum, c.id)) ?? [];
+    expect(linha.find((i) => i.tipo === "mensagem")).toMatchObject({ html: msg.html, daEquipe: true });
+    expect(JSON.stringify(linha)).not.toContain("NOTA_FORMATADA_SECRETA");
+  });
+
+  it("HTML sem texto (só marcação ou script) é recusado como mensagem vazia", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    await expect(responder(n1, c.id, { html: "<p><script>alert(1)</script></p>" })).rejects.toThrow(/Escreva a resposta/);
+    await expect(registrarNotaInterna(n1, c.id, { html: "<p> </p>" })).rejects.toThrow(/Escreva a nota/);
+  });
+});

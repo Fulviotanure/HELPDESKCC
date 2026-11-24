@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Fragment, type ReactNode, Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
-import { SeloStatus, SeloUrgencia } from "@/componentes/chamados/Selos";
+import { SeloStatus } from "@/componentes/chamados/Selos";
 import { Paginacao } from "@/componentes/Paginacao";
 import { banco } from "@/lib/banco";
 import { ITENS_POR_PAGINA, lerPagina } from "@/lib/busca";
@@ -33,12 +33,11 @@ function Data({ d, relativa, agora }: { d: Date | null; relativa?: boolean; agor
 function celula(coluna: ChaveColuna, c: LinhaLista, agora: Date): ReactNode {
   const href = `/atendimento/tickets/${c.numero}`;
   switch (coluna) {
-    case "urgencia":
-      return <SeloUrgencia urgencia={c.urgencia} />;
     case "numero":
       return (
-        <Link href={href} className="font-semibold text-link hover:underline">
+        <Link href={href} className={`whitespace-nowrap font-semibold hover:underline ${c.urgencia === "URGENTE" ? "text-erro" : "text-link"}`}>
           #{c.numero}
+          {c.urgencia === "URGENTE" && <span className="sr-only"> (urgente)</span>}
         </Link>
       );
     case "assunto":
@@ -56,7 +55,7 @@ function celula(coluna: ChaveColuna, c: LinhaLista, agora: Date): ReactNode {
     case "organizacao":
       return c.organizacao?.nomeFantasia ?? "—";
     case "responsavel":
-      return c.responsavel?.nome ?? <span className="text-texto-secundario">sem responsável</span>;
+      return c.responsavel?.nome ?? <span className="text-texto-secundario italic">Não assumido</span>;
     case "equipe":
       return c.equipe.nome;
     case "servico":
@@ -156,7 +155,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/t
       )}
       <TabelaTickets
         colunas={cabecalhos}
-        linhas={itens.map((c) => ({ id: c.id, numero: c.numero, versao: c.versao, celulas: colunas.map((col) => <Fragment key={col}>{celula(col, c, agora)}</Fragment>) }))}
+        linhas={itens.map((c) => ({ id: c.id, numero: c.numero, versao: c.versao, urgente: c.urgencia === "URGENTE", celulas: colunas.map((col) => <Fragment key={col}>{celula(col, c, agora)}</Fragment>) }))}
         lote={podeEditar || podeExportar ? { filas: destinos, podeEditar, podeExportar } : null}
       />
       <Paginacao

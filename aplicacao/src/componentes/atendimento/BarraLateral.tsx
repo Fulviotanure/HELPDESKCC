@@ -1,5 +1,3 @@
-import Image from "next/image";
-import Link from "next/link";
 import { acaoEscolherFila } from "@/app/atendimento/acoes";
 import { BotaoSair } from "@/componentes/BotaoSair";
 import { banco } from "@/lib/banco";
@@ -7,23 +5,27 @@ import { obterPessoaLogada } from "@/modulos/acesso/sessao";
 import { situacaoFila, TODAS_AS_FILAS } from "@/modulos/chamados/filas";
 import { contarVisoes } from "@/modulos/chamados/visoes/consulta";
 import type { ChavePermissao } from "@/modulos/permissoes/catalogo";
+import { ConformeBarra } from "./EstruturaAtendimento";
+import { LogoBarra } from "./LogoBarra";
 import { type EntradaNavegacao, type GrupoNavegacao, MenuNavegacao } from "./MenuNavegacao";
 
-interface ItemMenu {
+export { LogoBarra };
+
+export interface ItemMenu {
   rotulo: string;
   href: string;
   /** Aparece se a pessoa tiver alguma destas permissões; vazio = todos os agentes. */
   permissoes: ChavePermissao[];
 }
 
-interface SubgrupoMenu {
+export interface SubgrupoMenu {
   titulo: string;
   chave: string;
   itens: ItemMenu[];
 }
 
 // Cadastros ficam dentro de Configurações; Agentes, Clientes, Equipes e Perfis no subgrupo Pessoas (D-044).
-const CONFIGURACOES: (ItemMenu | SubgrupoMenu)[] = [
+export const CONFIGURACOES: (ItemMenu | SubgrupoMenu)[] = [
   { rotulo: "Empresas", href: "/atendimento/organizacoes", permissoes: ["organizacoes.ver"] },
   {
     titulo: "Pessoas",
@@ -41,6 +43,7 @@ const CONFIGURACOES: (ItemMenu | SubgrupoMenu)[] = [
   { rotulo: "Serviços", href: "/atendimento/configuracoes/servicos", permissoes: ["catalogo.gerenciar"] },
   { rotulo: "Campos adicionais", href: "/atendimento/configuracoes/campos", permissoes: ["catalogo.gerenciar"] },
   { rotulo: "Visões de tickets", href: "/atendimento/configuracoes/visoes", permissoes: ["visoes.gerenciar"] },
+  { rotulo: "Avisos e links úteis", href: "/atendimento/configuracoes/avisos", permissoes: ["avisos.gerenciar"] },
 ];
 
 /**
@@ -65,14 +68,16 @@ export async function MenuAtendimento() {
   const grupos: GrupoNavegacao[] = [
     {
       itens: [
-        { rotulo: "Dashboard", href: "/atendimento/dashboard" },
+        { rotulo: "Início", href: "/atendimento", icone: "inicio", exato: true },
+        { rotulo: "Dashboard", href: "/atendimento/dashboard", icone: "painel" },
         // Visão de cliente (D-048): o agente usa o portal como solicitante, com a empresa dos agentes.
-        ...(pessoa.permissoes.has("portal.usar_como_cliente") ? [{ rotulo: "Portal do cliente", href: "/portal" }] : []),
+        ...(pessoa.permissoes.has("portal.usar_como_cliente") ? [{ rotulo: "Portal do cliente", href: "/portal", icone: "portal" as const }] : []),
       ],
     },
     {
       titulo: "Tickets",
       chave: "tickets",
+      icone: "tickets",
       abertoPorPadrao: true,
       itens: verTickets
         ? [
@@ -84,6 +89,7 @@ export async function MenuAtendimento() {
     {
       titulo: "Configurações",
       chave: "configuracoes",
+      icone: "configuracoes",
       // Subgrupo some quando a pessoa não pode usar nenhum item dele.
       itens: CONFIGURACOES.flatMap((e): EntradaNavegacao[] => {
         if (!("itens" in e)) return pode(e) ? [{ rotulo: e.rotulo, href: e.href }] : [];
@@ -96,21 +102,33 @@ export async function MenuAtendimento() {
   return (
     <>
       <MenuNavegacao grupos={grupos} />
-      <div className="mt-6 border-t border-primaria-hover pt-4 text-sm">
-        <p className="font-semibold">{pessoa.nome}</p>
-        {fila.visiveis.length > 0 ? (
-          <SeletorFila
-            atual={fila.todas ? "Todas as filas" : (fila.atual?.nome ?? "")}
-            opcoes={[
-              ...(fila.podeVerTodas ? [{ valor: TODAS_AS_FILAS, rotulo: "Todas as filas", atual: fila.todas }] : []),
-              ...fila.visiveis.map((f) => ({ valor: f.id, rotulo: f.nome, atual: !fila.todas && fila.atual?.id === f.id })),
-            ]}
-          />
-        ) : (
-          <p className="mb-2 text-xs opacity-80">{pessoa.perfilNome}</p>
-        )}
-        <BotaoSair className="text-sm font-semibold text-destaque hover:underline" />
-      </div>
+      <ConformeBarra
+        expandida={
+          <div className="mt-6 border-t border-primaria-hover pt-4 text-sm">
+            <p className="font-semibold">{pessoa.nome}</p>
+            {fila.visiveis.length > 0 ? (
+              <SeletorFila
+                atual={fila.todas ? "Todas as filas" : (fila.atual?.nome ?? "")}
+                opcoes={[
+                  ...(fila.podeVerTodas ? [{ valor: TODAS_AS_FILAS, rotulo: "Todas as filas", atual: fila.todas }] : []),
+                  ...fila.visiveis.map((f) => ({ valor: f.id, rotulo: f.nome, atual: !fila.todas && fila.atual?.id === f.id })),
+                ]}
+              />
+            ) : (
+              <p className="mb-2 text-xs opacity-80">{pessoa.perfilNome}</p>
+            )}
+            <BotaoSair className="text-sm font-semibold text-destaque hover:underline" />
+          </div>
+        }
+        recolhida={
+          <div className="mt-4 flex flex-col items-center gap-2 border-t border-primaria-hover pt-3">
+            <span title={pessoa.nome} className="flex h-9 w-9 items-center justify-center rounded-full bg-primaria-hover text-xs font-semibold">
+              {iniciais(pessoa.nome)}
+            </span>
+            <BotaoSair className="text-xs font-semibold text-destaque hover:underline" />
+          </div>
+        }
+      />
     </>
   );
 }
@@ -150,10 +168,7 @@ function SeletorFila({ atual, opcoes }: { atual: string; opcoes: { valor: string
   );
 }
 
-export function LogoBarra() {
-  return (
-    <Link href="/atendimento/dashboard" className="mb-8 block px-3">
-      <Image src="/marca/logo_horizontal_branco_verde.png" alt="Conciliador Contábil" width={1313} height={462} className="h-auto w-40" priority />
-    </Link>
-  );
+function iniciais(nome: string) {
+  const partes = nome.trim().split(/\s+/);
+  return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes.at(-1)![0] : "")).toUpperCase();
 }

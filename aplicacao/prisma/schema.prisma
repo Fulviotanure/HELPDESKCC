@@ -248,6 +248,8 @@ model Pessoa {
   interacoes          Interacao[]         @relation("InteracaoAutor")
   interacoesEditadas  InteracaoVersao[]   @relation("InteracaoVersaoAutor")
   visoesCriadas       VisaoChamados[]     @relation("VisaoCriadaPor")
+  avisosCriados       Aviso[]             @relation("AvisoCriadoPor")
+  linksUteisCriados   LinkUtil[]          @relation("LinkUtilCriadoPor")
 
   @@index([perfilAcessoId])
   @@index([situacaoAcesso])
@@ -474,11 +476,10 @@ enum StatusChamado {
   CANCELADO
 }
 
+// D-050: só dois níveis. A ordem importa: URGENTE vem antes na ordenação crescente (urgentes no topo da lista).
 enum UrgenciaChamado {
   URGENTE
-  ALTA
-  MEDIA
-  BAIXA
+  NORMAL
 }
 
 enum OrigemChamado {
@@ -545,7 +546,7 @@ model Chamado {
   // Obrigatório na abertura pelo agente e para resolver; vazio só em chamado do cliente ainda não triado.
   servicoId     String?         @db.Uuid
   tipo          TipoChamado     @default(REQUISICAO)
-  urgencia      UrgenciaChamado @default(MEDIA)
+  urgencia      UrgenciaChamado @default(NORMAL)
   status        StatusChamado   @default(NOVO)
   assunto       String
   descricao     String
@@ -557,19 +558,19 @@ model Chamado {
   novoNaFilaDesde       DateTime?
   aguardandoAgenteDesde DateTime?
 
-  primeiraRespostaEm DateTime?
-  resolvidoEm        DateTime?
-  fechadoEm          DateTime?
-  canceladoEm        DateTime?
+  primeiraRespostaEm  DateTime?
+  resolvidoEm         DateTime?
+  fechadoEm           DateTime?
+  canceladoEm         DateTime?
   // Avaliação do cliente ao aprovar a solução (D-049): nota 0 a 10 (restrição no banco); comentário obrigatório até 6.
   avaliacaoNota       Int?
   avaliacaoComentario String?
   avaliadoEm          DateTime?
   // Controle de edição simultânea: atualização com versão desatualizada é recusada.
-  versao             Int       @default(1)
-  criadoPorId        String?   @db.Uuid
-  criadoEm           DateTime  @default(now())
-  atualizadoEm       DateTime  @updatedAt
+  versao              Int       @default(1)
+  criadoPorId         String?   @db.Uuid
+  criadoEm            DateTime  @default(now())
+  atualizadoEm        DateTime  @updatedAt
 
   solicitante  Pessoa              @relation("ChamadoSolicitante", fields: [solicitanteId], references: [id])
   organizacao  Organizacao?        @relation(fields: [organizacaoId], references: [id])
@@ -636,6 +637,8 @@ model Interacao {
   // Vazio só em evento automático do sistema.
   autorId   String?       @db.Uuid
   texto     String?
+  // Versão formatada (D-052), já limpa no servidor; vazia em mensagens de texto puro. `texto` é sempre preenchido.
+  html      String?
   // Para EVENTO: código (ex.: STATUS_ALTERADO) e valores antes/depois.
   evento    String?
   antes     Json?
@@ -745,4 +748,37 @@ model ChamadoValorCampo {
 
   @@id([chamadoId, campoId])
   @@map("chamado_valor_campo")
+}
+
+// Avisos da equipe na página inicial do atendimento (D-051). Somem depois de `validoAte` (se houver).
+model Aviso {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  titulo       String
+  texto        String
+  // Último dia em que aparece (data, sem hora); vazio = até ser excluído.
+  validoAte    DateTime? @db.Date
+  criadoPorId  String    @db.Uuid
+  criadoEm     DateTime  @default(now())
+  atualizadoEm DateTime  @updatedAt
+
+  criadoPor Pessoa @relation("AvisoCriadoPor", fields: [criadoPorId], references: [id])
+
+  @@index([validoAte])
+  @@map("aviso")
+}
+
+// Links úteis da página inicial do atendimento (D-051). Só http/https (validado no servidor).
+model LinkUtil {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nome         String
+  url          String
+  descricao    String?
+  ordem        Int      @default(0)
+  criadoPorId  String   @db.Uuid
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  criadoPor Pessoa @relation("LinkUtilCriadoPor", fields: [criadoPorId], references: [id])
+
+  @@map("link_util")
 }

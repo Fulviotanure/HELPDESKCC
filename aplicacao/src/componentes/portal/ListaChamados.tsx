@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SeloStatus, SeloUrgencia } from "@/componentes/chamados/Selos";
+import { SeloStatus } from "@/componentes/chamados/Selos";
 import { formatarDataHora, tempoRelativo } from "@/lib/datas";
 import type { ItemListaCliente } from "@/modulos/chamados/cliente";
 
@@ -15,7 +15,7 @@ export function ListaChamados({ itens, comSolicitante = false, vazio }: { itens:
         <li key={c.numero}>
           <Link
             href={`/portal/chamados/${c.numero}`}
-            className="grid gap-1 px-4 py-3 hover:bg-selecao md:grid-cols-[5rem_minmax(0,1fr)_9rem_7rem_8rem] md:items-center md:gap-4"
+            className="grid gap-1 px-4 py-3 hover:bg-selecao md:grid-cols-[5rem_minmax(0,1fr)_10rem_8rem] md:items-center md:gap-4"
           >
             <span className="text-sm text-texto-secundario">#{c.numero}</span>
             <span className="min-w-0">
@@ -29,7 +29,6 @@ export function ListaChamados({ itens, comSolicitante = false, vazio }: { itens:
               <span>
                 <SeloStatus status={c.codigoStatus} rotulo={c.status} />
               </span>
-              <SeloUrgencia urgencia={c.codigoUrgencia} />
               <span className="text-xs text-texto-secundario md:text-right" title={formatarDataHora(c.atualizadoEm)}>
                 {tempoRelativo(c.atualizadoEm)}
               </span>

@@ -3,7 +3,6 @@ import { useActionState, useState } from "react";
 import { CamposAdicionais } from "@/componentes/chamados/CamposAdicionais";
 import { AreaTexto, BotaoPrimario, Campo, type EstadoFormulario, MensagemEstado, Selecao } from "@/componentes/formulario";
 import type { CampoDoServico } from "@/modulos/chamados/leitura";
-import { ROTULO_URGENCIA } from "@/modulos/chamados/regras";
 
 const caixa = "mt-1 block w-full rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
 
@@ -77,13 +76,6 @@ export function FormularioAbertura({
       )}
       <CamposAdicionais campos={camposPorServico[servicoId] ?? []} valores={valoresCampos} erros={e} />
 
-      <Selecao
-        rotulo="Urgência"
-        id="urgencia"
-        defaultValue={v("urgencia") || "MEDIA"}
-        opcoes={Object.entries(ROTULO_URGENCIA).map(([valor, rotulo]) => ({ valor, rotulo }))}
-        erro={e.urgencia}
-      />
       <Campo rotulo="Assunto * (10 a 150 caracteres)" id="assunto" defaultValue={v("assunto")} minLength={10} maxLength={150} required erro={e.assunto} />
       <AreaTexto
         rotulo="Descreva o que está acontecendo *"

@@ -138,8 +138,8 @@ beforeAll(async () => {
   sg = (await banco.servico.create({ data: { nome: `Neto ${m}`, paiId: sm } })).id;
   sx = (await banco.servico.create({ data: { nome: `Outro ${m}` } })).id;
 
-  // t1: O1, filho, ALTA, telefone, tag; F com agA (Novos + Aguardando agente de agA)
-  t.t1 = await abrir({ servicoId: sf1, urgencia: "ALTA", tags: [`Fechamento-${m}`] });
+  // t1: O1, filho, URGENTE, telefone, tag; F com agA (Novos + Aguardando agente de agA)
+  t.t1 = await abrir({ servicoId: sf1, urgencia: "URGENTE", tags: [`Fechamento-${m}`] });
   await encaminhar(n1, t.t1.id, { equipeId: filaF, responsavelId: agA.id });
   // t2: O2, neto, URGENTE, WhatsApp; só a fila G
   t.t2 = await abrir({ solicitanteId: cli2, servicoId: sg, urgencia: "URGENTE", origem: "WHATSAPP" });
@@ -183,7 +183,7 @@ describe("filtros: cada campo (critério 9)", () => {
     expect(await trazidos(agA, [{ campo: "organizacao", valores: [o1] }])).toEqual(["t1", "t3", "t4"]);
     expect(await trazidos(agA, [{ campo: "solicitante", valores: [cli2, agB.id] }])).toEqual(["t2", "t4"]);
     expect(await trazidos(agA, [{ campo: "origem", valores: ["WHATSAPP", "EMAIL"] }])).toEqual(["t2", "t3"]);
-    expect(await trazidos(agA, [{ campo: "urgencia", valores: ["URGENTE", "ALTA"] }])).toEqual(["t1", "t2"]);
+    expect(await trazidos(agA, [{ campo: "urgencia", valores: ["URGENTE"] }])).toEqual(["t1", "t2"]);
     expect(await trazidos(agA, [{ campo: "interno", valor: true }])).toEqual(["t3", "t4"]);
     expect(await trazidos(agA, [{ campo: "interno", valor: false }])).toEqual(["t1", "t2"]);
   });
@@ -254,6 +254,16 @@ describe("visões de fábrica e contadores (critério 9)", () => {
         if (!lista) continue; // visão de fábrica desativada no banco de teste
         expect(contagens.get(visao.get(v.chave)!)).toBe(lista.total);
       }
+    }
+  });
+
+  it("urgentes vêm primeiro, qualquer que seja a ordenação escolhida (D-050)", async () => {
+    for (const [ordenarPor, desc] of [["numero", false], ["numero", true], ["atualizadoEm", true]] as const) {
+      const lista = await listarChamadosDaVisao(agA, visao.get("todos")!, { ordenarPor, desc });
+      const niveis = lista!.itens.map((c) => c.urgencia);
+      expect(niveis).toContain("URGENTE");
+      expect(niveis).toContain("NORMAL");
+      expect(niveis.indexOf("NORMAL")).toBeGreaterThan(niveis.lastIndexOf("URGENTE"));
     }
   });
 

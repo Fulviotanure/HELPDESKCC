@@ -50,7 +50,7 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 | `responsavelId` | Agente atribuído (opcional) |
 | `servicoId` | Serviço folha ativo; **obrigatório** na abertura pelo agente e para resolver (anulável no banco só para chamado do cliente ainda não triado) |
 | `tipo` | `REQUISICAO` (único valor por ora; enum pronto para outros) |
-| `urgencia` | `URGENTE`, `ALTA`, `MEDIA` (padrão), `BAIXA` — **a mudar para `NORMAL`/`URGENTE` (D-050, módulo 04, fase A)** |
+| `urgencia` | `NORMAL` (padrão) ou `URGENTE` (D-050; antes havia Alta, Média e Baixa) |
 | `status` | `NOVO`, `EM_ATENDIMENTO`, `AGUARDANDO_CLIENTE`, `RESOLVIDO`, `FECHADO`, `CANCELADO` |
 | `assunto` | 10 a 150 caracteres |
 | `descricao` | Texto simples com quebras de linha, até 20.000 caracteres (editor com negrito e imagens depois, D-038) |

@@ -49,7 +49,7 @@ O Prisma 7 não gera o cliente sozinho depois de `banco:migrar`: rode `npm run b
 | --- | --- |
 | `src/app/(publico)/` | Telas sem login: `/entrar`, `/esqueci-senha`, `/redefinir-senha`, `/convite/<token>` |
 | `src/app/primeiro-acesso/`, `acesso-em-analise/`, `acesso-nao-aprovado/` | Telas de quem entrou pelo Google e ainda não tem acesso liberado (D-027) |
-| `src/app/atendimento/` | Área dos agentes (barra lateral): Dashboard, `tickets/` (lista por visão, `[numero]`, `novo`, `exportar` CSV) e Configurações (empresas, agentes, clientes, aprovações, equipes, perfis, regras, classificações, serviços, campos, visões). Ações de servidor em `acoes*.ts` de cada pasta |
+| `src/app/atendimento/` | Área dos agentes (barra lateral recolhível + abas no topo, D-051): Início (`page.tsx`), Dashboard, `tickets/` (lista por visão, `[numero]` com a caixa de resposta `CaixaResposta.tsx`, `novo`, `exportar` CSV) e Configurações (empresas, agentes, clientes, aprovações, equipes, perfis, regras, classificações, serviços, campos, visões, avisos e links úteis). Ações de servidor em `acoes*.ts` de cada pasta |
 | `src/app/portal/` | Área dos clientes (provisória até a Etapa 3) |
 | `src/app/api/` | `/api/saude` e `/api/auth/*` (Better Auth) |
 | `src/proxy.ts` | Triagem otimista: sem cookie de sessão, áreas logadas vão para `/entrar` |
@@ -58,8 +58,10 @@ O Prisma 7 não gera o cliente sozinho depois de `banco:migrar`: rode `npm run b
 | `src/modulos/organizacoes/`, `pessoas/`, `configuracoes/` | Serviços de cadastro (toda função confere a permissão de novo); consulta de CNPJ na BrasilAPI e empresa dos agentes (D-042) |
 | `src/modulos/migracao/` | Leitor de CSV e planilha do Movidesk, importação de agentes (D-045), empresas e clientes, e exclusão dos fictícios (D-046); executores em `prisma/importar-*.ts` e `prisma/excluir-ficticios.ts` |
 | `src/modulos/documentos/` | CNPJ (numérico e alfanumérico, D-029) e CPF |
-| `src/modulos/chamados/` | `numero.ts` (D-017); Etapa 2: `regras.ts` (status, puro), `servico.ts` (abrir, responder, nota, encaminhar, status, dados — trava de linha + versão), `cliente.ts` (**única** leitura para o cliente), `leitura.ts` (tela do agente), `filas.ts` (D-038), `lote.ts` (lote e CSV), `catalogo.ts`/`arvore.ts` (serviços e campos), `visoes/` (filtro validado → consulta) |
-| `src/componentes/` | Componentes de interface (formulários, abas, paginação, barra lateral) |
+| `src/modulos/inicio/` | Avisos e links úteis da página inicial do atendimento (D-051) |
+| `src/modulos/chamados/` | `numero.ts` (D-017); Etapa 2: `regras.ts` (status, puro), `servico.ts` (abrir, responder, nota, encaminhar, status, dados — trava de linha + versão), `cliente.ts` (**única** leitura para o cliente), `leitura.ts` (tela do agente), `filas.ts` (D-038), `lote.ts` (lote e CSV), `catalogo.ts`/`arvore.ts` (serviços e campos), `visoes/` (filtro validado → consulta), `texto-rico.ts` (HTML das mensagens limpo com sanitize-html, D-052) |
+| `src/componentes/` | Componentes de interface (formulários, abas, paginação, barra lateral, ícones SVG em `Icones.tsx`); `atendimento/` tem a estrutura (barra recolhível, abas: lógica pura em `abas.ts`) |
+| `src/lib/armazenamento-local.ts` | Preferências no navegador (barra, abas, rascunhos, filtros): só conveniência, nunca dado que precise persistir |
 | `src/lib/` | `banco.ts` (cliente Prisma único), `autenticacao.ts` (Better Auth), `email.ts`, `validacao.ts`, `acao.ts`, `busca.ts`, `datas.ts` (fuso de Brasília) |
 | `src/testes/` | Apoio aos testes (banco de teste, substituto do `server-only`) |
 | `src/generated/` | Cliente gerado pelo Prisma — não editar, não versionar |

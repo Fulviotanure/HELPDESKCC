@@ -1,0 +1,236 @@
+"use client";
+import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { useActionState, useRef, useState } from "react";
+import { type EstadoFormulario, MensagemEstado } from "@/componentes/formulario";
+import { Icone, type NomeIcone } from "@/componentes/Icones";
+import { type Armazenamento, criarArmazenamento } from "@/lib/armazenamento-local";
+
+type Acao = (estado: EstadoFormulario, dados: FormData) => Promise<EstadoFormulario>;
+type Aba = "publica" | "interna";
+
+const rascunhos = new Map<string, Armazenamento>();
+/** Rascunho por ticket e por aba, no navegador: não se perde ao trocar de aba ou recarregar. */
+function rascunhoDe(numero: number, aba: Aba) {
+  const chave = `atendimento-rascunho-${numero}-${aba}`;
+  if (!rascunhos.has(chave)) rascunhos.set(chave, criarArmazenamento(chave));
+  return rascunhos.get(chave)!;
+}
+
+const botao = "rounded-campo px-4 py-2 text-sm font-semibold disabled:opacity-60";
+
+function Ferramenta({ editor, icone, rotulo, ativo, aoClicar }: { editor: Editor | null; icone: NomeIcone; rotulo: string; ativo?: boolean; aoClicar: () => void }) {
+  return (
+    <button
+      type="button"
+      title={rotulo}
+      aria-label={rotulo}
+      aria-pressed={ativo}
+      disabled={!editor}
+      // Sem roubar o foco do editor (a seleção continua onde estava).
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={aoClicar}
+      className="rounded p-1.5 text-texto-secundario hover:bg-selecao hover:text-texto aria-pressed:bg-selecao aria-pressed:text-texto disabled:opacity-40"
+    >
+      <Icone nome={icone} className="h-4 w-4" />
+    </button>
+  );
+}
+
+/**
+ * Caixa de resposta fixa no rodapé da conversa (D-051/D-052, especificação 04, seção 5.2): abas Ação pública e Ação
+ * interna, editor com formatação, seletor de status e "Adicionar ação". Começa compacta e cresce ao escrever.
+ * O HTML vai ao servidor, que limpa e decide (D-012). Ctrl+Enter envia.
+ */
+export function CaixaResposta({
+  numero,
+  acaoResponder,
+  acaoNota,
+  versao,
+  encerrado,
+}: {
+  numero: number;
+  acaoResponder: Acao;
+  acaoNota: Acao;
+  versao: number;
+  encerrado: boolean;
+}) {
+  const [aba, setAba] = useState<Aba>(encerrado ? "interna" : "publica");
+  const rascunho = rascunhoDe(numero, aba);
+  // Com rascunho guardado, já abre. Lido pelo armazenamento (no servidor não há rascunho: sem diferença na hidratação).
+  const temRascunho = rascunhoDe(numero, encerrado ? "interna" : "publica").useValor() !== null;
+  const [abertaEscolhida, setAberta] = useState<boolean | null>(null);
+  const aberta = abertaEscolhida ?? temRascunho;
+  const [html, setHtml] = useState("");
+  const formulario = useRef<HTMLFormElement>(null);
+
+  const editor = useEditor(
+    {
+      immediatelyRender: false,
+      extensions: [
+        StarterKit.configure({
+          heading: false,
+          codeBlock: false,
+          horizontalRule: false,
+          link: { openOnClick: false, autolink: true, defaultProtocol: "https", protocols: ["http", "https", "mailto"] },
+        }),
+      ],
+      content: rascunho.ler() ?? "",
+      onCreate: ({ editor: e }) => setHtml(e.isEmpty ? "" : e.getHTML()),
+      onUpdate: ({ editor: e }) => {
+        const atual = e.isEmpty ? "" : e.getHTML();
+        setHtml(atual);
+        rascunho.gravar(atual || null);
+      },
+      editorProps: {
+        attributes: {
+          class: "conteudo-rico min-h-20 max-h-[40vh] overflow-y-auto px-3 py-2 text-sm focus:outline-none",
+          "aria-label": aba === "publica" ? "Ação pública: resposta ao cliente" : "Ação interna: só a equipe vê",
+          "aria-multiline": "true",
+          role: "textbox",
+        },
+        handleKeyDown: (_view, evento) => {
+          if (evento.key === "Enter" && (evento.ctrlKey || evento.metaKey)) {
+            formulario.current?.requestSubmit();
+            return true;
+          }
+          return false;
+        },
+      },
+    },
+    [aba, numero],
+  );
+
+  const marcas = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      negrito: e?.isActive("bold") ?? false,
+      italico: e?.isActive("italic") ?? false,
+      sublinhado: e?.isActive("underline") ?? false,
+      pontos: e?.isActive("bulletList") ?? false,
+      numeros: e?.isActive("orderedList") ?? false,
+      citacao: e?.isActive("blockquote") ?? false,
+      link: e?.isActive("link") ?? false,
+    }),
+  });
+
+  const [estado, enviar, enviando] = useActionState<EstadoFormulario, FormData>(async (anterior, dados) => {
+    const r = await (dados.get("aba") === "interna" ? acaoNota : acaoResponder)(anterior, dados);
+    if (r.ok) {
+      editor?.commands.clearContent();
+      rascunho.gravar(null);
+      setHtml("");
+    }
+    return r;
+  }, {});
+
+  const trocarAba = (nova: Aba) => {
+    setAba(nova);
+    setAberta(true);
+  };
+  const editarLink = () => {
+    if (!editor) return;
+    const atual = (editor.getAttributes("link").href as string | undefined) ?? "https://";
+    const endereco = window.prompt("Endereço do link (http, https ou mailto). Deixe vazio para tirar o link.", atual);
+    if (endereco === null) return;
+    if (!endereco.trim()) editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    else editor.chain().focus().extendMarkRange("link").setLink({ href: endereco.trim() }).run();
+  };
+
+  const interna = aba === "interna";
+  const c = () => editor?.chain().focus();
+
+  if (!aberta) {
+    return (
+      <div className="border-t border-borda bg-superficie p-3">
+        <button
+          type="button"
+          onClick={() => {
+            setAberta(true);
+            requestAnimationFrame(() => editor?.commands.focus());
+          }}
+          className="w-full rounded-campo border border-borda px-3 py-2 text-left text-sm text-texto-desabilitado hover:border-primaria"
+        >
+          {encerrado ? "Ticket encerrado: escreva uma ação interna…" : "Escreva uma ação pública ou interna…"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <section className={`border-t-2 ${interna ? "border-nota-borda bg-nota-fundo" : "border-primaria bg-superficie"}`} aria-label="Caixa de resposta">
+      <div className="flex items-center justify-between px-3 pt-2">
+        <div role="tablist" className="flex gap-1">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!interna}
+            disabled={encerrado}
+            onClick={() => trocarAba("publica")}
+            className={`-mb-px border-b-2 px-3 py-1.5 text-sm font-semibold disabled:opacity-50 ${!interna ? "border-primaria text-texto" : "border-transparent text-texto-secundario"}`}
+          >
+            Ação pública
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={interna}
+            onClick={() => trocarAba("interna")}
+            className={`-mb-px border-b-2 px-3 py-1.5 text-sm font-semibold ${interna ? "border-nota-borda text-texto" : "border-transparent text-texto-secundario"}`}
+          >
+            Ação interna
+          </button>
+        </div>
+        <button type="button" onClick={() => setAberta(false)} className="rounded p-1 text-texto-secundario hover:bg-selecao" aria-label="Recolher caixa de resposta" title="Recolher">
+          <Icone nome="expandir" className="h-4 w-4 rotate-90" />
+        </button>
+      </div>
+
+      <form ref={formulario} action={enviar} className="space-y-2 px-3 pb-3">
+        <MensagemEstado estado={estado} />
+        <input type="hidden" name="aba" value={aba} />
+        <input type="hidden" name="html" value={html} />
+        <input type="hidden" name="texto" value={editor?.getText() ?? ""} />
+        <input type="hidden" name="versao" value={versao} />
+        <div className={`rounded-campo border bg-superficie focus-within:outline-2 focus-within:outline-foco ${interna ? "border-nota-borda" : "border-borda"}`}>
+          <EditorContent editor={editor} />
+        </div>
+        <p className="text-xs text-texto-secundario">
+          {interna ? "Só a equipe vê. Nunca chega ao cliente." : "Fica na conversa do cliente. O envio por e-mail chega na Etapa 4."}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Formatação">
+            <Ferramenta editor={editor} icone="negrito" rotulo="Negrito (Ctrl+B)" ativo={marcas?.negrito} aoClicar={() => c()?.toggleBold().run()} />
+            <Ferramenta editor={editor} icone="italico" rotulo="Itálico (Ctrl+I)" ativo={marcas?.italico} aoClicar={() => c()?.toggleItalic().run()} />
+            <Ferramenta editor={editor} icone="sublinhado" rotulo="Sublinhado (Ctrl+U)" ativo={marcas?.sublinhado} aoClicar={() => c()?.toggleUnderline().run()} />
+            <Ferramenta editor={editor} icone="listaPontos" rotulo="Lista" ativo={marcas?.pontos} aoClicar={() => c()?.toggleBulletList().run()} />
+            <Ferramenta editor={editor} icone="listaNumeros" rotulo="Lista numerada" ativo={marcas?.numeros} aoClicar={() => c()?.toggleOrderedList().run()} />
+            <Ferramenta editor={editor} icone="citacao" rotulo="Citação" ativo={marcas?.citacao} aoClicar={() => c()?.toggleBlockquote().run()} />
+            <Ferramenta editor={editor} icone="link" rotulo="Link" ativo={marcas?.link} aoClicar={editarLink} />
+            <Ferramenta editor={editor} icone="limpar" rotulo="Limpar formatação" aoClicar={() => c()?.unsetAllMarks().clearNodes().run()} />
+            <span className="mx-1 h-5 w-px bg-borda" aria-hidden="true" />
+            <button type="button" disabled title="Anexos chegam com a Etapa 4 (armazenamento de arquivos)" aria-label="Anexar arquivo (disponível na Etapa 4)" className="rounded p-1.5 text-texto-secundario disabled:opacity-40">
+              <Icone nome="anexo" className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {!interna && (
+              <select name="acao" defaultValue="RESPONDER" aria-label="Status depois de enviar" className="rounded-campo border border-borda bg-superficie px-2 py-2 text-sm">
+                <option value="RESPONDER">Manter o status atual</option>
+                <option value="AGUARDAR_CLIENTE">Aguardar cliente</option>
+                <option value="RESOLVER">Resolver</option>
+              </select>
+            )}
+            <button
+              type="submit"
+              disabled={enviando || !html}
+              className={`${botao} ${interna ? "border border-nota-borda bg-superficie hover:bg-selecao" : "bg-primaria text-primaria-texto hover:bg-primaria-hover"}`}
+            >
+              {enviando ? "Enviando…" : "Adicionar ação"}
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+  );
+}

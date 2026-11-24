@@ -32,6 +32,7 @@ export async function obterChamadoParaAgente(autor: AutorDaAcao, numeroBruto: st
           id: true,
           tipo: true,
           texto: true,
+          html: true,
           evento: true,
           antes: true,
           depois: true,

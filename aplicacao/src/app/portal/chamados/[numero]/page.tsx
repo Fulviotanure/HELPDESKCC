@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { SeloStatus } from "@/componentes/chamados/Selos";
 import { DecisaoSolucao, ResponderChamado } from "@/componentes/portal/FormulariosChamado";
+import { ConteudoMensagem } from "@/componentes/chamados/ConteudoMensagem";
 import { formatarDataHora } from "@/lib/datas";
 import { exigirPortal } from "@/modulos/acesso/sessao";
 import { chamadoDoClientePorNumero, chamadoParaCliente, linhaDoTempoDoCliente } from "@/modulos/chamados/cliente";
@@ -29,7 +30,7 @@ function Bolha({ daEquipe, autor, quando, children }: { daEquipe: boolean; autor
           <span className="font-semibold text-texto">{autor}</span>
           {daEquipe && " · Suporte"} · {formatarDataHora(quando)}
         </p>
-        <p className="whitespace-pre-wrap break-words text-sm">{children}</p>
+        {children}
       </div>
     </li>
   );
@@ -80,12 +81,12 @@ async function Conteudo({ params, searchParams }: PageProps<"/portal/chamados/[n
 
           <ol className="space-y-3" aria-label="Conversa">
             <Bolha daEquipe={false} autor="Descrição do chamado" quando={chamado.criadoEm}>
-              {chamado.descricao}
+              <ConteudoMensagem texto={chamado.descricao} />
             </Bolha>
             {linha.map((item) =>
               item.tipo === "mensagem" ? (
                 <Bolha key={item.id} daEquipe={item.daEquipe} autor={item.autor} quando={item.criadoEm}>
-                  {item.texto}
+                  <ConteudoMensagem texto={item.texto} html={item.html} />
                 </Bolha>
               ) : (
                 <li key={item.id} className="text-center text-xs text-texto-secundario">

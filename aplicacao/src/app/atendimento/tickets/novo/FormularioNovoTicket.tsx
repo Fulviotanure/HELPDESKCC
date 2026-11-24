@@ -87,7 +87,7 @@ export function FormularioNovoTicket({
           <Selecao
             rotulo="Urgência"
             id="urgencia"
-            defaultValue={v("urgencia") || "MEDIA"}
+            defaultValue={v("urgencia") || "NORMAL"}
             opcoes={Object.entries(ROTULO_URGENCIA).map(([valor, rotulo]) => ({ valor, rotulo }))}
             erro={e.urgencia}
           />

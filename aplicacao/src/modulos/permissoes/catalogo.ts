@@ -53,6 +53,7 @@ export const GRUPOS_PERMISSAO = [
         descricao: "Gerenciar catálogo (serviços, status, urgências, SLA, campos, classificações)",
       },
       { chave: "visoes.gerenciar", descricao: "Configurar as visões da lista de tickets (filtros, colunas e ordem)" },
+      { chave: "avisos.gerenciar", descricao: "Cadastrar avisos e links úteis da página inicial" },
     ],
   },
   {

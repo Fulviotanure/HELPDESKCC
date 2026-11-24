@@ -65,14 +65,18 @@ export async function acaoResponder(chamadoId: string, _e: EstadoFormulario, dad
   const autor = await exigirPermissao("chamados.editar");
   const acao = (texto(dados, "acao") || "RESPONDER") as AcaoResposta;
   const mensagem = String(dados.get("texto") ?? "");
-  const r = await executarAcao("Resposta registrada.", () => responder(autor, chamadoId, mensagem, acao, versao(dados)));
+  const html = dados.get("html");
+  const conteudo = typeof html === "string" && html ? { html } : mensagem;
+  const r = await executarAcao("Resposta registrada.", () => responder(autor, chamadoId, conteudo, acao, versao(dados)));
   return r.erro ? { ...r, valores: { texto: mensagem } } : r;
 }
 
 export async function acaoNotaInterna(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
   const autor = await exigirPermissao("chamados.editar");
   const nota = String(dados.get("texto") ?? "");
-  const r = await executarAcao("Nota interna registrada.", () => registrarNotaInterna(autor, chamadoId, nota));
+  const html = dados.get("html");
+  const conteudo = typeof html === "string" && html ? { html } : nota;
+  const r = await executarAcao("Ação interna registrada.", () => registrarNotaInterna(autor, chamadoId, conteudo));
   return r.erro ? { ...r, valores: { texto: nota } } : r;
 }
 

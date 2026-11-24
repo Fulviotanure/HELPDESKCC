@@ -24,6 +24,7 @@ import {
   validarAvaliacao,
 } from "./regras";
 import { papelDoCliente, pessoaDoPortal } from "./cliente";
+import { type ConteudoMensagem, prepararMensagem } from "./texto-rico";
 
 /**
  * Regras do chamado no servidor (especificação 02, seção 4; D-038, D-039). Toda alteração:
@@ -223,7 +224,7 @@ export async function abrirChamado(autor: AutorDaAcao, dados: DadosAbertura): Pr
   if (!assunto) erros.assunto = `O assunto precisa ter de ${LIMITES.assuntoMin} a ${LIMITES.assuntoMax} caracteres.`;
   const descricao = normalizarTexto(dados.descricao ?? "", LIMITES.descricaoMax);
   if (!descricao) erros.descricao = `Descreva o pedido (até ${LIMITES.descricaoMax} caracteres).`;
-  const urgencia = (dados.urgencia || "MEDIA") as UrgenciaChamado;
+  const urgencia = (dados.urgencia || "NORMAL") as UrgenciaChamado;
   if (!URGENCIAS.includes(urgencia)) erros.urgencia = "Urgência inválida.";
   const origem = dados.origem as OrigemChamado;
   if (!(ORIGENS_DO_AGENTE as readonly string[]).includes(origem)) erros.origem = "Escolha a origem.";
@@ -312,7 +313,6 @@ export async function abrirChamado(autor: AutorDaAcao, dados: DadosAbertura): Pr
 export interface DadosAberturaCliente {
   organizacaoId?: string | null;
   servicoId: string;
-  urgencia?: string;
   assunto: string;
   descricao: string;
   campos?: ValoresCampos;
@@ -341,8 +341,8 @@ export async function abrirChamadoPeloCliente(clienteId: string, dados: DadosAbe
   if (!assunto) erros.assunto = `O assunto precisa ter de ${LIMITES.assuntoMin} a ${LIMITES.assuntoMax} caracteres.`;
   const descricao = normalizarTexto(dados.descricao ?? "", LIMITES.descricaoMax);
   if (!descricao) erros.descricao = `Descreva o pedido (até ${LIMITES.descricaoMax} caracteres).`;
-  const urgencia = (dados.urgencia || "MEDIA") as UrgenciaChamado;
-  if (!URGENCIAS.includes(urgencia)) erros.urgencia = "Urgência inválida.";
+  // D-050: o cliente não escolhe urgência; quem marca urgente é o agente.
+  const urgencia: UrgenciaChamado = "NORMAL";
 
   const vinculadas = cliente.vinculos.map((v) => v.organizacaoId);
   let organizacaoId: string | null = null;
@@ -465,13 +465,13 @@ export async function recusarSolucao(clienteId: string, chamadoId: string, comen
 export async function responder(
   autor: AutorDaAcao,
   chamadoId: string,
-  textoBruto: string,
+  conteudo: ConteudoMensagem,
   acao: AcaoResposta = "RESPONDER",
   versao?: number,
 ): Promise<{ versao: number }> {
   garantirPermissao(autor, "chamados.editar");
-  const texto = normalizarTexto(textoBruto ?? "");
-  if (!texto) throw new ErroValidacao(`Escreva a resposta (até ${LIMITES.mensagemMax} caracteres).`);
+  const mensagem = prepararMensagem(conteudo);
+  if (!mensagem) throw new ErroValidacao(`Escreva a resposta (até ${LIMITES.mensagemMax} caracteres).`);
   if (!Object.hasOwn(ACOES_RESPOSTA, acao)) throw new ErroValidacao("Ação inválida.");
   const para: StatusChamado = ACOES_RESPOSTA[acao];
 
@@ -483,7 +483,7 @@ export async function responder(
     }
     if (para === "RESOLVIDO") exigirPodeResolver(c);
     const agora = new Date();
-    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: autor.id, texto, criadoEm: agora } });
+    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: autor.id, ...mensagem, criadoEm: agora } });
     const dados: DadosChamado = {
       primeiraRespostaEm: c.primeiraRespostaEm ?? agora,
       novoNaFilaDesde: null,
@@ -495,15 +495,15 @@ export async function responder(
   });
 }
 
-export async function registrarNotaInterna(autor: AutorDaAcao, chamadoId: string, textoBruto: string): Promise<void> {
+export async function registrarNotaInterna(autor: AutorDaAcao, chamadoId: string, conteudo: ConteudoMensagem): Promise<void> {
   garantirPermissao(autor, "chamados.editar");
-  const texto = normalizarTexto(textoBruto ?? "");
-  if (!texto) throw new ErroValidacao(`Escreva a nota (até ${LIMITES.mensagemMax} caracteres).`);
+  const mensagem = prepararMensagem(conteudo);
+  if (!mensagem) throw new ErroValidacao(`Escreva a nota (até ${LIMITES.mensagemMax} caracteres).`);
   exigirUuid(chamadoId);
   await banco.$transaction(async (tx) => {
     const existe = await tx.chamado.findUnique({ where: { id: chamadoId }, select: { id: true } });
     if (!existe) throw new ErroValidacao("Ticket não encontrado.");
-    await tx.interacao.create({ data: { chamadoId, tipo: "NOTA_INTERNA", autorId: autor.id, texto } });
+    await tx.interacao.create({ data: { chamadoId, tipo: "NOTA_INTERNA", autorId: autor.id, ...mensagem } });
     // Atualiza "última atualização" sem mudar a versão: nota não conflita com a edição dos campos.
     await tx.chamado.update({ where: { id: chamadoId }, data: { atualizadoEm: new Date() } });
   });
@@ -525,7 +525,8 @@ export async function editarNotaInterna(autor: AutorDaAcao, interacaoId: string,
     }
     if (nota.texto === texto) return;
     await tx.interacaoVersao.create({ data: { interacaoId, textoAnterior: nota.texto ?? "", editadoPorId: autor.id } });
-    await tx.interacao.update({ where: { id: interacaoId }, data: { texto, editadoEm: new Date() } });
+    // A edição é em texto puro: a versão formatada antiga deixa de valer (o texto anterior fica guardado).
+    await tx.interacao.update({ where: { id: interacaoId }, data: { texto, html: null, editadoEm: new Date() } });
   });
 }
 

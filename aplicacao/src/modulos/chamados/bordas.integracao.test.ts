@@ -528,7 +528,7 @@ describe("encaminhar: bordas (critério 9b)", () => {
   it("versão desatualizada é recusada e nada muda (critério 14)", async () => {
     const c = await abrir();
     const { versao } = await ler(c.id);
-    await alterarDados(n1, c.id, { urgencia: "ALTA" });
+    await alterarDados(n1, c.id, { urgencia: "URGENTE" });
     await expect(encaminhar(n1, c.id, { equipeId: filaTeste, responsavelId: agA.id }, versao)).rejects.toThrow(MENSAGEM_VERSAO);
     const d = await ler(c.id);
     expect(d.equipeId).toBe(filas.get("Suporte – N1"));
@@ -542,7 +542,7 @@ describe("edição simultânea (critério 14)", () => {
   it("status e resposta com versão desatualizada são recusados sem gravar nada", async () => {
     const c = await emStatus("EM_ATENDIMENTO");
     const { versao } = await ler(c.id);
-    await alterarDados(n1, c.id, { urgencia: "BAIXA" });
+    await alterarDados(n1, c.id, { urgencia: "URGENTE" });
     await expect(alterarStatus(agA, c.id, "AGUARDANDO_CLIENTE", { versao })).rejects.toThrow(MENSAGEM_VERSAO);
     const mensagens = await contar(c.id, { tipo: "MENSAGEM_PUBLICA" });
     await expect(responder(agA, c.id, "Texto", "RESPONDER", versao)).rejects.toThrow(MENSAGEM_VERSAO);
@@ -555,7 +555,7 @@ describe("edição simultânea (critério 14)", () => {
     const { versao } = await ler(c.id);
     const r = await Promise.allSettled([
       alterarDados(n1, c.id, { urgencia: "URGENTE" }, versao),
-      alterarDados(agA, c.id, { urgencia: "BAIXA" }, versao),
+      alterarDados(agA, c.id, { urgencia: "URGENTE" }, versao),
     ]);
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     expect(r.filter((x) => x.status === "rejected")).toHaveLength(1);
@@ -575,7 +575,7 @@ describe("edição simultânea (critério 14)", () => {
     const { versao } = await ler(c.id);
     await registrarNotaInterna(n1, c.id, "Nota que não conflita.");
     expect((await ler(c.id)).versao).toBe(versao);
-    await expect(alterarDados(agA, c.id, { urgencia: "ALTA" }, versao)).resolves.toHaveProperty("versao");
+    await expect(alterarDados(agA, c.id, { urgencia: "URGENTE" }, versao)).resolves.toHaveProperty("versao");
   });
 });
 
@@ -650,7 +650,7 @@ describe("alterarDados: serviço e campos adicionais", () => {
   it("encerrado não aceita alteração de dados", async () => {
     for (const s of ["FECHADO", "CANCELADO"] as StatusChamado[]) {
       const c = await emStatus(s);
-      await expect(alterarDados(n1, c.id, { urgencia: "ALTA" })).rejects.toThrow(/só aceita nota/);
+      await expect(alterarDados(n1, c.id, { urgencia: "URGENTE" })).rejects.toThrow(/só aceita nota/);
     }
   });
 });
@@ -799,7 +799,7 @@ describe("acesso (critérios 9a e 13)", () => {
       () => assumir(leitor, c.id),
       () => encaminhar(leitor, c.id, { equipeId: filaTeste }),
       () => alterarStatus(leitor, c.id, "CANCELADO", { motivo: "Motivo qualquer." }),
-      () => alterarDados(leitor, c.id, { urgencia: "ALTA" }),
+      () => alterarDados(leitor, c.id, { urgencia: "URGENTE" }),
     ];
     for (const t of tentativas) await expect(t()).rejects.toThrow(ErroPermissao);
     expect((await ler(c.id)).versao).toBe(1);

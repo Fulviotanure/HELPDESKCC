@@ -1,7 +1,7 @@
 // Testador independente (Etapa 2): bordas da validação do filtro (critério 8) e coerência com as regras do chamado.
 import { describe, expect, it } from "vitest";
 import { normalizarTags } from "../regras";
-import { validarFiltro } from "./validacao";
+import { validarColunas, validarFiltro, validarOrdenacao } from "./validacao";
 
 const id = "11111111-2222-4333-8444-555555555555";
 const condicao = (c: unknown) => validarFiltro({ condicoes: [c] });
@@ -50,5 +50,20 @@ describe("validação do filtro: bordas", () => {
   it("campos extras na condição não passam adiante (a saída é montada pelo validador)", () => {
     const r = condicao({ campo: "interno", valor: true, sql: "1=1" });
     expect(r).toEqual({ ok: { condicoes: [{ campo: "interno", valor: true }] } });
+  });
+});
+
+describe("urgência com dois níveis (D-050)", () => {
+  it("filtro aceita só Normal e Urgente; níveis antigos são recusados", () => {
+    expect(validarFiltro({ condicoes: [{ campo: "urgencia", valores: ["URGENTE", "NORMAL"] }] })).toHaveProperty("ok");
+    for (const antigo of ["ALTA", "MEDIA", "BAIXA"]) {
+      expect(validarFiltro({ condicoes: [{ campo: "urgencia", valores: [antigo] }] })).toHaveProperty("erro");
+    }
+  });
+
+  it("não existe mais coluna de urgência na lista (nem para ordenar)", () => {
+    expect(validarColunas(["numero", "urgencia"])).toHaveProperty("erro");
+    expect(validarOrdenacao("urgencia")).toHaveProperty("erro");
+    expect(validarColunas(["numero", "responsavel"])).toHaveProperty("ok");
   });
 });

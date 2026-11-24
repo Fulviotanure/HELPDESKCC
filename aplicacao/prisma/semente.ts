@@ -160,7 +160,7 @@ async function semearChamados(equipes: Map<string, { id: string }>): Promise<num
   const clientes = await banco.pessoa.findMany({ where: { email: { in: CLIENTES.map((c) => c.email) } }, orderBy: { email: "asc" } });
   const folhas = await banco.servico.findMany({ where: { paiId: { not: null }, ativo: true }, include: { pai: true }, orderBy: { nome: "asc" } });
   const campoBanco = await banco.campoAdicional.findUnique({ where: { nome: "Banco" } });
-  const urgencias = ["MEDIA", "ALTA", "BAIXA", "URGENTE", "MEDIA"] as const;
+  const urgencias = ["NORMAL", "NORMAL", "URGENTE", "NORMAL", "NORMAL"] as const;
   const fila = (nome: string) => equipes.get(nome)!.id;
 
   let total = 0;

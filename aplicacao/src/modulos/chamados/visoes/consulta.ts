@@ -98,7 +98,10 @@ export async function montarWhere(filtro: Filtro, ctx: ContextoVisao): Promise<P
   return { AND: partes };
 }
 
-/** Ordenação por coluna; sempre desempata pelo número. Datas vazias ficam por último. */
+/**
+ * Ordenação por coluna; urgentes sempre primeiro (D-050: URGENTE vem antes no enum) e desempate pelo número.
+ * Datas vazias ficam por último.
+ */
 export function ordenacao(coluna: ChaveColuna, desc: boolean): Prisma.ChamadoOrderByWithRelationInput[] {
   const sentido = desc ? "desc" : "asc";
   const comNulos = { sort: sentido, nulls: "last" } as const;
@@ -106,7 +109,6 @@ export function ordenacao(coluna: ChaveColuna, desc: boolean): Prisma.ChamadoOrd
     numero: { numero: sentido },
     assunto: { assunto: sentido },
     status: { status: sentido },
-    urgencia: { urgencia: sentido },
     tipo: { tipo: sentido },
     origem: { origem: sentido },
     solicitante: { solicitante: { nome: sentido } },
@@ -121,7 +123,7 @@ export function ordenacao(coluna: ChaveColuna, desc: boolean): Prisma.ChamadoOrd
     resolvidoEm: { resolvidoEm: comNulos },
     fechadoEm: { fechadoEm: comNulos },
   };
-  return [porColuna[coluna] ?? { atualizadoEm: "desc" }, { numero: "desc" }];
+  return [{ urgencia: "asc" }, porColuna[coluna] ?? { atualizadoEm: "desc" }, { numero: "desc" }];
 }
 
 const LIMITE_BUSCA = 2000;

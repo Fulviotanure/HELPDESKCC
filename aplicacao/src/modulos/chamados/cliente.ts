@@ -1,9 +1,9 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import type { StatusChamado, UrgenciaChamado } from "@/generated/prisma/enums";
+import type { StatusChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
 import { lerNumeroChamado } from "./numero";
-import { ROTULO_STATUS_PORTAL, ROTULO_URGENCIA } from "./regras";
+import { ROTULO_STATUS_PORTAL } from "./regras";
 
 /**
  * Única porta de leitura de um chamado para o cliente (critério 6). Lista fechada de campos (`select`), nunca
@@ -34,7 +34,7 @@ export interface ChamadoParaCliente {
 }
 
 export type ItemLinhaDoTempoCliente =
-  | { tipo: "mensagem"; id: string; texto: string; autor: string; daEquipe: boolean; criadoEm: Date }
+  | { tipo: "mensagem"; id: string; texto: string; html: string | null; autor: string; daEquipe: boolean; criadoEm: Date }
   | { tipo: "status"; id: string; rotulo: string; criadoEm: Date };
 
 /** Papel do cliente no chamado (especificação 03, seção 3). Só o solicitante aprova ou recusa a solução. */
@@ -153,13 +153,13 @@ export async function linhaDoTempoDoCliente(clienteId: string, chamadoId: string
     banco.interacao.findMany({
       where: { chamadoId, OR: [{ tipo: "MENSAGEM_PUBLICA" }, { tipo: "EVENTO", evento: "STATUS_ALTERADO" }] },
       orderBy: { criadoEm: "asc" },
-      select: { id: true, tipo: true, texto: true, depois: true, criadoEm: true, autorId: true, autor: { select: { nome: true, tipo: true } } },
+      select: { id: true, tipo: true, texto: true, html: true, depois: true, criadoEm: true, autorId: true, autor: { select: { nome: true, tipo: true } } },
     }),
     banco.chamado.findUniqueOrThrow({ where: { id: chamadoId }, select: { solicitanteId: true } }),
   ]);
   return itens.flatMap((i): ItemLinhaDoTempoCliente[] => {
     if (i.tipo === "MENSAGEM_PUBLICA") {
-      return [{ tipo: "mensagem", id: i.id, texto: i.texto ?? "", autor: i.autor?.nome ?? "", daEquipe: i.autor?.tipo === "AGENTE" && i.autorId !== chamado.solicitanteId, criadoEm: i.criadoEm }];
+      return [{ tipo: "mensagem", id: i.id, texto: i.texto ?? "", html: i.html, autor: i.autor?.nome ?? "", daEquipe: i.autor?.tipo === "AGENTE" && i.autorId !== chamado.solicitanteId, criadoEm: i.criadoEm }];
     }
     const status = (i.depois as { status?: StatusChamado } | null)?.status;
     return status && status in ROTULO_STATUS_PORTAL ? [{ tipo: "status", id: i.id, rotulo: ROTULO_STATUS_PORTAL[status], criadoEm: i.criadoEm }] : [];
@@ -186,8 +186,6 @@ export interface ItemListaCliente {
   numero: number;
   assunto: string;
   servico: string | null;
-  urgencia: string;
-  codigoUrgencia: UrgenciaChamado;
   status: string;
   codigoStatus: StatusChamado;
   solicitante: string;
@@ -197,7 +195,6 @@ export interface ItemListaCliente {
 const SELECAO_ITEM = {
   numero: true,
   assunto: true,
-  urgencia: true,
   status: true,
   atualizadoEm: true,
   servico: { select: { nome: true } },
@@ -209,8 +206,6 @@ function paraItem(c: Prisma.ChamadoGetPayload<{ select: typeof SELECAO_ITEM }>):
     numero: c.numero,
     assunto: c.assunto,
     servico: c.servico?.nome ?? null,
-    urgencia: ROTULO_URGENCIA[c.urgencia],
-    codigoUrgencia: c.urgencia,
     status: ROTULO_STATUS_PORTAL[c.status],
     codigoStatus: c.status,
     solicitante: c.solicitante.nome,
