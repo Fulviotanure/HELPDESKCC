@@ -12,8 +12,13 @@ const COR_STATUS: Record<StatusChamado, string> = {
   CANCELADO: "bg-neutro/20 text-texto-secundario line-through",
 };
 
-export function SeloStatus({ status }: { status: StatusChamado }) {
-  return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${COR_STATUS[status]}`}>{ROTULO_STATUS[status]}</span>;
+/** `rotulo` troca o texto (ex.: rótulo do portal do cliente), mantendo a cor do status. */
+export function SeloStatus({ status, rotulo }: { status: StatusChamado; rotulo?: string }) {
+  return (
+    <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${COR_STATUS[status]}`}>
+      {rotulo ?? ROTULO_STATUS[status]}
+    </span>
+  );
 }
 
 const COR_URGENCIA: Record<UrgenciaChamado, string> = {

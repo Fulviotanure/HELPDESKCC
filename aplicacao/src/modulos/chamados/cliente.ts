@@ -15,7 +15,12 @@ import { ROTULO_STATUS_PORTAL, ROTULO_URGENCIA } from "./regras";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface ChamadoParaCliente {
+  id: string;
   numero: number;
+  /** Código do status: decide o que a tela oferece (responder, aprovar). O texto exibido é `status`. */
+  codigoStatus: StatusChamado;
+  /** Papel de quem lê: só o solicitante aprova ou recusa a solução. */
+  papel: PapelDoCliente;
   assunto: string;
   descricao: string;
   status: string;
@@ -81,7 +86,8 @@ export async function chamadoDoClientePorNumero(clienteId: string, numeroBruto: 
 }
 
 export async function chamadoParaCliente(clienteId: string, chamadoId: string): Promise<ChamadoParaCliente | null> {
-  if (!(await clientePodeVer(clienteId, chamadoId))) return null;
+  const papel = await papelDoCliente(clienteId, chamadoId);
+  if (!papel) return null;
   const c = await banco.chamado.findUnique({
     where: { id: chamadoId },
     select: {
@@ -100,7 +106,10 @@ export async function chamadoParaCliente(clienteId: string, chamadoId: string): 
   });
   if (!c) return null;
   return {
+    id: chamadoId,
     numero: c.numero,
+    codigoStatus: c.status,
+    papel,
     assunto: c.assunto,
     descricao: c.descricao,
     status: ROTULO_STATUS_PORTAL[c.status],

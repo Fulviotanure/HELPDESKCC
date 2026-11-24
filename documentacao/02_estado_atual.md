@@ -62,9 +62,10 @@ Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **f
    Conciliador, que teria de ser refeito).
 4. **Etapa 3 – Portal do cliente** (abertura, acompanhamento, resposta, aprovação, Cliente Gestor; seção 18 de
    `00_documentacao_central.md`): especificação aprovada em 23/11/2026 (`modulos/03_portal_do_cliente.md`, D-047).
-   **Passos 1 e 2 feitos** (regra única de posse, gestor responde, leitura por número; abertura pelo cliente,
-   aprovar/recusar solução, lista e Início no servidor; 78 unitários e 291 de integração).
-   Próximo: **passo 3** (layout e menu do portal; tela do chamado com conversa, resposta e aprovar/não resolvido).
+   **Passos 1 a 3 feitos** (regra única de posse, gestor responde, leitura por número; abertura pelo cliente,
+   aprovar/recusar solução, lista e Início no servidor; layout do portal e tela do chamado; 78 unitários e 291 de
+   integração; `next build` ok). Próximo: **passo 4** (formulário de abertura pelo portal).
+   Pendente para a conferência visual: não há login de cliente ativo no banco local (D-046).
 
 ## Pendências conhecidas
 

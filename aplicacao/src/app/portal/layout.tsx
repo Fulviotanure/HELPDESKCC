@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { BotaoSair } from "@/componentes/BotaoSair";
+import { Logo } from "@/componentes/Logo";
+import { MenuPortal, MenuPortalEstatico } from "@/componentes/portal/MenuPortal";
+import { banco } from "@/lib/banco";
+import { obterPessoaLogada } from "@/modulos/acesso/sessao";
+
+/** Nome e empresa(s) de quem está no portal. Só exibe: cada página confere o acesso com exigirArea("portal"). */
+async function Identificacao() {
+  const pessoa = await obterPessoaLogada();
+  if (!pessoa || pessoa.tipo !== "CLIENTE") return null;
+  const vinculos = await banco.vinculoOrganizacao.findMany({
+    where: { pessoaId: pessoa.id, organizacao: { excluidoEm: null } },
+    select: { organizacao: { select: { nomeFantasia: true } } },
+    orderBy: { organizacao: { nomeFantasia: "asc" } },
+  });
+  const empresas = vinculos.map((v) => v.organizacao.nomeFantasia).join(", ");
+  return (
+    <div className="flex items-center gap-4 text-right">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold">{pessoa.nome}</p>
+        {empresas && <p className="truncate text-xs text-texto-secundario">{empresas}</p>}
+      </div>
+      <BotaoSair />
+    </div>
+  );
+}
+
+/** Estrutura do portal do cliente (especificação 03, seção 5): cabeçalho claro com logo, menu e conteúdo. */
+export default function LayoutPortal({ children }: LayoutProps<"/portal">) {
+  return (
+    <div className="flex min-h-full flex-1 flex-col bg-fundo">
+      <header className="border-b border-borda bg-superficie">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 pt-3">
+          <Link href="/portal" aria-label="Início do portal" className="shrink-0">
+            <Logo className="h-auto w-36" />
+          </Link>
+          <Suspense fallback={null}>
+            <Identificacao />
+          </Suspense>
+        </div>
+        <div className="mx-auto mt-2 max-w-5xl px-4">
+          <Suspense fallback={<MenuPortalEstatico />}>
+            <MenuPortal />
+          </Suspense>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
+    </div>
+  );
+}

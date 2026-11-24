@@ -1,0 +1,132 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { type ReactNode, Suspense } from "react";
+import { SeloStatus } from "@/componentes/chamados/Selos";
+import { DecisaoSolucao, ResponderChamado } from "@/componentes/portal/FormulariosChamado";
+import { formatarDataHora } from "@/lib/datas";
+import { exigirArea } from "@/modulos/acesso/sessao";
+import { chamadoDoClientePorNumero, chamadoParaCliente, linhaDoTempoDoCliente } from "@/modulos/chamados/cliente";
+import { statusEncerrado } from "@/modulos/chamados/regras";
+import { acaoAprovarSolucao, acaoRecusarSolucao, acaoResponderCliente } from "../../acoes";
+
+export const metadata: Metadata = { title: "Chamado" };
+
+function Item({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <div className="py-1.5 text-sm">
+      <dt className="text-texto-secundario">{rotulo}</dt>
+      <dd className="font-medium break-words">{children}</dd>
+    </div>
+  );
+}
+
+function Bolha({ daEquipe, autor, quando, children }: { daEquipe: boolean; autor: string; quando: Date; children: ReactNode }) {
+  return (
+    <li className={`flex ${daEquipe ? "justify-start" : "justify-end"}`}>
+      <div className={`max-w-[85%] rounded-cartao border px-4 py-3 ${daEquipe ? "border-borda bg-superficie" : "border-primaria/30 bg-primaria/10"}`}>
+        <p className="mb-1 text-xs text-texto-secundario">
+          <span className="font-semibold text-texto">{autor}</span>
+          {daEquipe && " · Suporte"} · {formatarDataHora(quando)}
+        </p>
+        <p className="whitespace-pre-wrap break-words text-sm">{children}</p>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Tela do chamado no portal (especificação 03, seção 5). Toda leitura passa por cliente.ts, que só devolve o que o
+ * cliente pode ver; número alheio, interno ou inexistente dá a mesma página "não encontrado".
+ */
+async function Conteudo({ params }: { params: PageProps<"/portal/chamados/[numero]">["params"] }) {
+  const cliente = await exigirArea("portal");
+  const { numero } = await params;
+  const id = await chamadoDoClientePorNumero(cliente.id, numero);
+  if (!id) notFound();
+  const [chamado, linha] = await Promise.all([chamadoParaCliente(cliente.id, id), linhaDoTempoDoCliente(cliente.id, id)]);
+  if (!chamado || !linha) notFound();
+
+  const encerrado = statusEncerrado(chamado.codigoStatus);
+  const decide = chamado.codigoStatus === "RESOLVIDO" && chamado.papel === "SOLICITANTE";
+
+  return (
+    <>
+      <nav className="mb-2 text-sm">
+        <Link href="/portal/chamados" className="text-link hover:underline">
+          ← Meus chamados
+        </Link>
+      </nav>
+      <header className="mb-6">
+        <p className="text-sm text-texto-secundario">Chamado #{chamado.numero}</p>
+        <h1 className="mt-1 text-2xl font-semibold break-words">{chamado.assunto}</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+          <SeloStatus status={chamado.codigoStatus} rotulo={chamado.status} />
+          <span className="text-texto-secundario">Aberto em {formatarDataHora(chamado.criadoEm)}</span>
+        </div>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="min-w-0 space-y-4">
+          {decide && (
+            <DecisaoSolucao aprovar={acaoAprovarSolucao.bind(null, chamado.id)} recusar={acaoRecusarSolucao.bind(null, chamado.id)} />
+          )}
+
+          <ol className="space-y-3" aria-label="Conversa">
+            <Bolha daEquipe={false} autor="Descrição do chamado" quando={chamado.criadoEm}>
+              {chamado.descricao}
+            </Bolha>
+            {linha.map((item) =>
+              item.tipo === "mensagem" ? (
+                <Bolha key={item.id} daEquipe={item.daEquipe} autor={item.autor} quando={item.criadoEm}>
+                  {item.texto}
+                </Bolha>
+              ) : (
+                <li key={item.id} className="text-center text-xs text-texto-secundario">
+                  Situação: <span className="font-semibold">{item.rotulo}</span> · {formatarDataHora(item.criadoEm)}
+                </li>
+              ),
+            )}
+          </ol>
+
+          {encerrado ? (
+            <p className="rounded-cartao border border-borda bg-superficie p-4 text-sm text-texto-secundario">
+              Este chamado foi encerrado.{" "}
+              <Link href="/portal/chamados/novo" className="font-semibold text-link hover:underline">
+                Abra um novo chamado
+              </Link>{" "}
+              se precisar de mais ajuda.
+            </p>
+          ) : (
+            <ResponderChamado acao={acaoResponderCliente.bind(null, chamado.id)} />
+          )}
+        </div>
+
+        <aside className="h-fit rounded-cartao border border-borda bg-superficie p-4">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-texto-secundario">Dados do chamado</h2>
+          <dl>
+            <Item rotulo="Situação">{chamado.status}</Item>
+            <Item rotulo="Serviço">{chamado.servico ?? "A definir pela equipe"}</Item>
+            <Item rotulo="Responsável">{chamado.responsavel ?? "Aguardando atendimento"}</Item>
+            {chamado.justificativa && <Item rotulo="Justificativa">{chamado.justificativa}</Item>}
+            {chamado.tags.length > 0 && <Item rotulo="Tags">{chamado.tags.join(", ")}</Item>}
+            {chamado.campos.map((c) => (
+              <Item key={c.nome} rotulo={c.nome}>
+                {c.valor}
+              </Item>
+            ))}
+            <Item rotulo="Última atualização">{formatarDataHora(chamado.atualizadoEm)}</Item>
+          </dl>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+export default function PaginaChamadoDoCliente({ params }: PageProps<"/portal/chamados/[numero]">) {
+  return (
+    <Suspense fallback={<p className="text-sm text-texto-secundario">Carregando…</p>}>
+      <Conteudo params={params} />
+    </Suspense>
+  );
+}

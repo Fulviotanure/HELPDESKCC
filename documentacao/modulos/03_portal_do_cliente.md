@@ -1,6 +1,6 @@
 # Módulo 03 – Portal do Cliente (Etapa 3)
 
-Situação: **aprovada em 23/11/2026; em construção (seção 8). Passos 1 e 2 concluídos.** Requisitos de origem: documentação central, seções 3.1,
+Situação: **aprovada em 23/11/2026; em construção (seção 8). Passos 1 a 3 concluídos.** Requisitos de origem: documentação central, seções 3.1,
 5.1, 5.2, 7 e 18. Decisões: D-012, D-013, D-017, D-027, D-036, D-037, D-041, D-043.
 
 No portal o chamado se chama **chamado** e aparece como "Chamado #N" (D-013, D-017); "ticket" é só das telas do
@@ -127,7 +127,9 @@ Antes de integrar: revisão do **auditor** (isolamento, posse, vazamento) e do *
    leitura por número (`chamadoDoClientePorNumero`); testes 1, 2, 3 e 6 em `portal.integracao.test.ts`.
 2. ✅ Ações do cliente (`servico.ts`): `abrirChamadoPeloCliente`, `aprovarSolucao`, `recusarSolucao`; consultas
    (`cliente.ts`): `listarChamadosDoCliente`, `inicioDoCliente`; testes 4, 5, 7, 8 e a parte automática do 10.
-3. Layout e menu do portal; tela do chamado (conversa, resposta, aprovar/não resolvido).
+3. ✅ Layout e menu do portal (`app/portal/layout.tsx`, `componentes/portal/MenuPortal.tsx`); tela do chamado
+   (`app/portal/chamados/[numero]`: conversa, resposta, aprovar/não resolvido); ações em `app/portal/acoes.ts`.
+   `/portal` mostra uma lista simples até o passo 5. Conferência visual logado como cliente: no passo 6.
 4. Abertura pelo portal (formulário com serviço, orientação e campos adicionais).
 5. Lista com busca, filtro e seletor do gestor; página Início; teste 10.
 6. Teste 9, conferência manual (critérios 10 e 11), revisão do auditor e do testador, correções.
