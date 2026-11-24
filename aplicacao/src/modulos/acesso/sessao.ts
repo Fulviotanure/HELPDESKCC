@@ -76,10 +76,13 @@ export async function exigirArea(area: Area): Promise<PessoaLogada> {
  */
 export async function exigirPortal(): Promise<PessoaLogada> {
   const pessoa = await obterPessoaLogada();
-  if (pessoa?.tipo === "AGENTE" && pessoa.situacaoAcesso === "ATIVA" && !pessoa.excluida && pessoa.permissoes.has("portal.usar_como_cliente")) {
-    return pessoa;
-  }
+  if (pessoa && agenteNoPortal(pessoa)) return pessoa;
   return exigirArea("portal");
+}
+
+/** Agente que pode usar o portal como solicitante (D-048): ativo, não excluído e com portal.usar_como_cliente. */
+export function agenteNoPortal(p: Pick<PessoaLogada, "tipo" | "situacaoAcesso" | "excluida" | "permissoes">): boolean {
+  return p.tipo === "AGENTE" && p.situacaoAcesso === "ATIVA" && !p.excluida && p.permissoes.has("portal.usar_como_cliente");
 }
 
 /** Agente ativo com a permissão; senão 403. Use no início de toda página e ação protegida. */

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { banco } from "@/lib/banco";
 import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
-import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
+import { agenteNoPortal, carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
 import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import {
@@ -680,5 +680,43 @@ describe("mensagem formatada do agente (D-052)", () => {
     const c = await abrir(A.comum, A.orgId);
     await expect(responder(n1, c.id, { html: "<p><script>alert(1)</script></p>" })).rejects.toThrow(/Escreva a resposta/);
     await expect(registrarNotaInterna(n1, c.id, { html: "<p> </p>" })).rejects.toThrow(/Escreva a nota/);
+  });
+});
+
+// ─── Critério 9: cliente fora do atendimento; agente sem permissão fora do portal ─────────────
+
+describe("acesso cruzado (critério 9, com a D-048)", () => {
+  it("cliente logado é recusado por todo serviço do atendimento", async () => {
+    const cliente = (await carregarPessoaLogada(A.comum))!;
+    const id = A.chamado.id;
+    const tentativas: [string, () => Promise<unknown>][] = [
+      ["abrir", () => abrirChamado(cliente, { solicitanteId: A.comum, servicoId, assunto: "Tentativa do cliente", descricao: "x", origem: "TELEFONE" })],
+      ["responder", () => responder(cliente, id, "Resposta como se fosse agente")],
+      ["nota interna", () => registrarNotaInterna(cliente, id, "Nota como se fosse agente")],
+      ["assumir", () => assumir(cliente, id)],
+      ["status", () => alterarStatus(cliente, id, "RESOLVIDO")],
+    ];
+    for (const [nome, tentar] of tentativas) {
+      await expect(tentar(), nome).rejects.toBeInstanceOf(ErroPermissao);
+    }
+    expect(await banco.interacao.count({ where: { chamadoId: id, autorId: A.comum, tipo: "NOTA_INTERNA" } })).toBe(0);
+  });
+
+  it("agente sem portal.usar_como_cliente não responde, não aprova nem recusa pelo portal", async () => {
+    expect(agenteNoPortal(n1)).toBe(false);
+    const c = await abrir(A.comum, A.orgId);
+    await expect(registrarMensagemDoCliente(n1.id, c.id, "Como se fosse o cliente")).rejects.toThrow();
+    await expect(aprovarSolucao(n1.id, c.id, 10)).rejects.toThrow(/não encontrado/);
+    await expect(recusarSolucao(n1.id, c.id, "Como se fosse o cliente")).rejects.toThrow(/não encontrado/);
+    expect(await banco.interacao.count({ where: { chamadoId: c.id, autorId: n1.id, tipo: { not: "EVENTO" } } })).toBe(0);
+  });
+
+  it("agenteNoPortal: só agente ativo, não excluído e com a permissão", () => {
+    const base = { tipo: "AGENTE" as const, situacaoAcesso: "ATIVA" as const, excluida: false, permissoes: new Set(["portal.usar_como_cliente"]) };
+    expect(agenteNoPortal(base)).toBe(true);
+    expect(agenteNoPortal({ ...base, tipo: "CLIENTE" })).toBe(false);
+    expect(agenteNoPortal({ ...base, situacaoAcesso: "BLOQUEADA" })).toBe(false);
+    expect(agenteNoPortal({ ...base, excluida: true })).toBe(false);
+    expect(agenteNoPortal({ ...base, permissoes: new Set<string>() })).toBe(false);
   });
 });

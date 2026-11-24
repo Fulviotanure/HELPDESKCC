@@ -18,17 +18,16 @@ async function Identificacao() {
   });
   const empresas = vinculos.map((v) => v.organizacao.nomeFantasia).join(", ");
   return (
-    <div className="flex items-center gap-4 text-right">
+    <div className="flex min-w-0 flex-1 items-center justify-end gap-3 text-right">
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold">
-          {pessoa.nome}
-          {agente && <span className="ml-2 rounded bg-aviso/15 px-1.5 py-0.5 text-xs text-aviso">visão de cliente</span>}
-        </p>
+        <p className="truncate text-sm font-semibold">{pessoa.nome}</p>
         {empresas && <p className="truncate text-xs text-texto-secundario">{empresas}</p>}
+        {agente && <p className="mt-0.5 inline-block rounded bg-aviso/15 px-1.5 py-0.5 text-xs text-aviso">visão de cliente</p>}
       </div>
       {agente ? (
-        <Link href="/atendimento" className="text-sm font-semibold text-link hover:underline">
-          Voltar ao atendimento
+        <Link href="/atendimento" className="shrink-0 text-sm font-semibold text-link hover:underline" title="Voltar ao atendimento">
+          <span className="hidden sm:inline">Voltar ao atendimento</span>
+          <span className="sm:hidden">Atendimento</span>
         </Link>
       ) : (
         <BotaoSair />
@@ -44,7 +43,7 @@ export default function LayoutPortal({ children }: LayoutProps<"/portal">) {
       <header className="border-b border-borda bg-superficie">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 pt-3">
           <Link href="/portal" aria-label="Início do portal" className="shrink-0">
-            <Logo className="h-auto w-36" />
+            <Logo className="h-auto w-28 sm:w-36" />
           </Link>
           <Suspense fallback={null}>
             <Identificacao />
