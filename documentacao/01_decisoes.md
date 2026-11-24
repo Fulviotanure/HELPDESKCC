@@ -30,6 +30,16 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-051 – Interface do atendimento no estilo Movidesk
+- **Data:** 24/11/2026 · **Situação:** Vigente
+- **Decisão:** Abas de tickets no topo; página inicial com Tickets, Configurações, Dashboard, Avisos e Links úteis; lista e tela do ticket em largura total; coluna Agente na lista; barra lateral recolhível; caixa de resposta fixa no rodapé com editor de texto e anexos (anexos na Etapa 4). Plano em fases A a F em modulos/04_reformulacao_da_interface.md.
+- **Motivo:** Pedido do usuário em 24/11/2026, mantendo a disposição que a equipe já usa no Movidesk.
+
+### D-050 – Urgência com dois níveis: Normal e Urgente
+- **Data:** 24/11/2026 · **Situação:** Vigente
+- **Decisão:** UrgenciaChamado passa a ter só NORMAL e URGENTE. Só quem tem a permissão chamados.marcar_urgente (perfil N1, ajustável) marca urgente; o cliente não escolhe urgência. Urgente aparece em vermelho na lista, sem coluna de urgência. Especificação: modulos/04_reformulacao_da_interface.md. Detalhes da migração em aberto (seção 7).
+- **Motivo:** Pedido do usuário em 24/11/2026: simplificar a triagem e deixar a prioridade visível.
+
 ### D-049 – Avaliação do atendimento ao aprovar a solução
 - **Data:** 24/11/2026 · **Situação:** Vigente
 - **Decisão:** Ao aprovar a solução no portal, o solicitante dá nota obrigatória de 0 a 10 ao atendimento do Conciliador; comentário de fechamento opcional, obrigatório para notas de 0 a 6. Gravado no chamado (avaliacaoNota, avaliacaoComentario, avaliadoEm; restrição 0-10 no banco) e no evento de fechamento. A equipe vê no painel do chamado; alimenta relatórios/Dashboard. Não resolvido segue sem nota.

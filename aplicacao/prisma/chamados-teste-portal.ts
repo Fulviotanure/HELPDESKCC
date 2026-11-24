@@ -1,8 +1,8 @@
-// npm run banco:teste-portal [-- --gravar]
+// npm run banco:teste-portal [-- --gravar] [--mais-um-resolvido]
 // Abre, pelo portal, chamados de teste em nome do administrador inicial, com a empresa dos agentes (D-042, D-048):
 // um Novo, um Aguardando cliente, um Resolvido (para aprovar ou recusar) e um Fechado. Assunto "[Teste] ..." e tag
 // "teste-portal" para achar e cancelar depois. Se o administrador não estiver vinculado à empresa dos agentes, cria
-// o vínculo. Não roda de novo se já houver chamados com a tag. Sem --gravar, só simula. Nunca rodar em produção.
+// o vínculo. Não roda de novo se já houver chamados com a tag, salvo com --mais-um-resolvido (abre só mais um Resolvido, para testar a avaliação). Sem --gravar, só simula. Nunca rodar em produção.
 import "dotenv/config";
 import { banco } from "@/lib/banco";
 import { catalogoParaFormulario } from "@/modulos/chamados/leitura";
@@ -11,12 +11,14 @@ import type { AutorDaAcao } from "@/modulos/permissoes/regras";
 
 const TAG = "teste-portal";
 
-const CHAMADOS = [
+const TODOS = [
   { assunto: "[Teste] Divergência de saldo no extrato", descricao: "Chamado de teste do portal: fica como Novo.", fim: "NOVO" },
   { assunto: "[Teste] Falha na leitura do arquivo OFX", descricao: "Chamado de teste do portal: aguardando o cliente.", fim: "AGUARDANDO_CLIENTE" },
   { assunto: "[Teste] Dúvida sobre regra de rateio", descricao: "Chamado de teste do portal: resolvido, aguardando aprovação.", fim: "RESOLVIDO" },
   { assunto: "[Teste] Treinamento de usuário novo", descricao: "Chamado de teste do portal: aprovado e fechado.", fim: "FECHADO" },
 ] as const;
+const MAIS_UM = process.argv.includes("--mais-um-resolvido");
+const CHAMADOS = MAIS_UM ? [{ assunto: "[Teste] Conferência de conciliação mensal", descricao: "Chamado de teste do portal: resolvido, para testar a avaliação.", fim: "RESOLVIDO" } as const] : TODOS;
 
 /** Valor de teste para um campo adicional obrigatório visível ao cliente. */
 function valorDeTeste(tipo: string, opcoes: string[]): string {
@@ -47,7 +49,7 @@ async function principal() {
   const empresa = await banco.organizacao.findFirst({ where: { empresaDosAgentes: true, excluidoEm: null }, select: { id: true } });
   if (!empresa) throw new Error("Empresa dos agentes não cadastrada (D-042).");
   const jaExistem = await banco.chamado.count({ where: { tags: { some: { tag: { nome: TAG } } } } });
-  if (jaExistem) {
+  if (jaExistem && !MAIS_UM) {
     console.log(`Já existem ${jaExistem} chamados com a tag "${TAG}". Nada a fazer.`);
     return;
   }

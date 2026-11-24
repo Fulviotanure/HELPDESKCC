@@ -66,7 +66,7 @@ Atualizado em 19/11/2026. Lido no **início** de toda sessão e reescrito no **f
    aprovar/recusar solução, lista e Início no servidor; layout do portal e tela do chamado; 78 unitários e 291 de
    integração; `next build` ok). Passos 4 e 5: abertura pelo portal, lista e Início. Visão de cliente (D-048): item "Portal do cliente" no menu do administrador; chamados de teste #55 a #58 (tag
    `teste-portal`) abertos como Conciliador (296 testes de integração). Avaliação ao aprovar (D-049): nota 0–10
-   obrigatória, comentário obrigatório até 6, visível à equipe no chamado (298 testes de integração). Próximo: **usuário confere o portal** pelo
+   obrigatória, comentário obrigatório até 6, visível à equipe no chamado (298 testes de integração). Chamado de teste #59 (Resolvido) para testar a avaliação. Reformulação da interface e urgência Normal/Urgente especificadas e planejadas (D-050, D-051, `modulos/04_reformulacao_da_interface.md`, fases A a F), aguardando as respostas da seção 7. Próximo: **usuário confere o portal** pelo
    menu; depois **passo 6** (teste 9, revisão do auditor e do testador).
 
 ## Pendências conhecidas
