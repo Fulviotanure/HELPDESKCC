@@ -17,7 +17,7 @@ do portal do cliente (Etapa 3) e do SLA, anexos e e-mail (Etapa 4).
 
 | Entra | Fica para depois |
 | --- | --- |
-| Chamado com número sequencial `#N`, solicitante, organização, equipe, responsável, serviço, tipo, urgência, assunto, descrição, origem, interno/público, tags, observadores, justificativa | Anexos (Etapa 4) |
+| Chamado com número sequencial `#N`, solicitante, organização, equipe, responsável, serviço, tipo, urgência, assunto, descrição, origem, interno/público, tags, solicitantes adicionais (antes observadores, D-060), retorno agendado (D-054, D-070), justificativa | Anexos (Etapa 4) |
 | Catálogo de serviços em árvore, com orientação ao cliente e equipe responsável | Prazos e cronômetro de SLA, colunas de SLA, "Em risco de SLA" (Etapa 4) |
 | Ciclo de status (seção 4) com regras no servidor | Envio e recebimento de e-mail; a resposta pública fica registrada, sem envio (Etapa 4) |
 | Linha do tempo: resposta pública, nota interna, eventos automáticos imutáveis | Portal do cliente e página **Início do cliente** (Etapa 3) |
@@ -63,7 +63,7 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 | `versao` | Inteiro: edição com versão desatualizada é recusada ("alguém alterou este ticket, recarregue") |
 | `criadoEm`, `atualizadoEm`, `criadoPorId` | Auditoria |
 
-**`chamado_observador`** (chamado ↔ pessoa) · **`tag`** (`nome` único, minúsculo) e **`chamado_tag`**.
+**`chamado_solicitante`** (chamado ↔ pessoa: solicitantes adicionais, D-067; `chamado_observador` ficou como tabela legada sem uso, D-060) · **`tag`** (`nome` único, minúsculo) e **`chamado_tag`**.
 
 ### 3.3 Linha do tempo
 
@@ -244,8 +244,8 @@ falharam e por quê. CSV com proteção contra fórmula (`=`, `+`, `-`, `@` no i
 | `/atendimento` | Agentes | Redireciona para o Dashboard |
 | `/atendimento/dashboard` | Agentes | Página reservada para indicadores (vazia nesta etapa) |
 | `/atendimento/tickets?visao=` | `chamados.ver_todos` | Lista da seção 5.4 |
-| `/atendimento/tickets/novo` | `chamados.editar` | Abertura pelo agente: solicitante (busca), organização (dos vínculos do solicitante), serviço (árvore, mostra a orientação), campos adicionais do serviço, urgência, assunto, descrição, origem, interno, tags, observadores |
-| `/atendimento/tickets/<numero>` | `chamados.ver_todos` | Cabeçalho (#N, assunto, status); coluna lateral editável (status, equipe, responsável, serviço, urgência, tags, observadores, campos adicionais, dados do solicitante, outros tickets da organização); linha do tempo; editor com abas **Resposta pública** e **Nota interna** (fundo amarelo e cadeado, identidade visual seção 4) |
+| `/atendimento/tickets/novo` | `chamados.editar` | Abertura pelo agente: solicitante (busca), organização (dos vínculos do solicitante), serviço (árvore, mostra a orientação), campos adicionais do serviço, urgência, assunto, descrição, origem, interno (tags e observadores saíram da tela, D-059 e D-060) |
+| `/atendimento/tickets/<numero>` | `chamados.ver_todos` | Cabeçalho (#N, assunto, status); coluna lateral editável (status, equipe, responsável, serviço, urgência, campos adicionais, dados do solicitante e solicitantes adicionais, DB: e Nº; os outros tickets da empresa e da pessoa ficam só nas telas de Configurações, aba Tickets (D-061, D-073); layout atual em `05_implementacao_do_layout.md`); linha do tempo; editor com abas **Resposta pública** e **Nota interna** (fundo amarelo e cadeado, identidade visual seção 4) |
 | `/atendimento/configuracoes/servicos` | `catalogo.gerenciar` | Árvore de serviços: criar, editar, mover, ordenar, desativar |
 | `/atendimento/configuracoes/campos` | `catalogo.gerenciar` | Campos adicionais e em quais serviços aparecem |
 | `/atendimento/configuracoes/visoes` (+ `/<id>`) | `visoes.gerenciar` | Lista e ordem das visões; edição de filtros, colunas e ordem das colunas |
@@ -298,7 +298,7 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
    Código: `src/modulos/chamados/regras.ts` (puro), `servico.ts` (cada alteração trava a linha com
    `SELECT ... FOR UPDATE` e confere a versão, quando a tela a envia), `cliente.ts` (única leitura para o cliente,
    com lista fechada de campos). Nota interna não muda a versão (não conflita com a edição dos campos). Mensagem do
-   cliente de quem não é solicitante nem observador, ou em chamado interno, responde "não encontrado". A semente
+   cliente de quem não é solicitante (principal ou adicional), ou em chamado interno, responde "não encontrado". A semente
    cria 40 chamados pelas próprias regras; os FECHADOS são simulados direto no banco (aprovação vem na Etapa 3).
 3. ✅ Menu lateral novo (Dashboard, grupos Tickets e Configurações expansíveis, seletor de fila atual), filas
    visíveis na tela do perfil, Dashboard vazio, `/atendimento` → Dashboard (19/11/2026). O grupo Tickets começa
@@ -321,7 +321,7 @@ Antes de integrar: revisão do **auditor** (vazamento de nota, permissões, filt
 7. ✅ Tela do ticket e abertura pelo agente (19/11/2026). Linha do tempo com descrição, mensagens, notas (editáveis
    por quem pode, com edições guardadas) e eventos em texto; editor com as três ações de resposta; coluna lateral com
    status, encaminhar (seletor agrupado por fila), dados (campos adicionais acompanham o serviço escolhido;
-   observadores entre as pessoas da empresa) e outros tickets da empresa. Formulários mandam a versão (critério 14).
+   solicitantes adicionais entre as pessoas da empresa, antes observadores, D-060) e outros tickets da empresa. Formulários mandam a versão (critério 14).
    Ticket interno para agente usa a empresa dos agentes quando ele só tem esse vínculo. Testado pela tela: abrir e
    responder.
 8. ✅ Ações em lote e exportação CSV (critérios 11–13) (19/11/2026). Até 100 tickets por vez; cada um passa pelas

@@ -1,6 +1,6 @@
 # Estado Atual
 
-Atualizado em 24/11/2026. Lido no **início** de toda sessão e reescrito no **fim** (`automacao/sessao.ps1`).
+Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **fim** (`automacao/sessao.ps1`).
 
 ## Onde estamos
 
@@ -67,8 +67,86 @@ Atualizado em 24/11/2026. Lido no **início** de toda sessão e reescrito no **f
     `interacao.html`). Anexos: botão desabilitado até a Etapa 4.
   - Testes (depois da revisão): 109 unitários e 324 de integração; `next build` ok; conferência visual no Chrome
     headless.
+- 30/11/2026: **fase 1 da implementação do layout, feita** (`modulos/05_implementacao_do_layout.md`, D-054 a D-064):
+  tokens de contraste aprovados e regra de botão, barra lateral só na lista de tickets, bloco Atendimento (fila,
+  agente da fila, serviço, urgência), caixa de resposta em balão, origem em cada mensagem (migração
+  `20261130160000_origem_da_interacao`, já aplicada no banco local), esqueletos de Macros, Gatilhos e Automações e tela
+  Configurações. Faltam as fases 2 a 7 (campo `DB:` na empresa, vários solicitantes, agendamento, telas de Pessoa e
+  Empresa com tickets, macros e gatilhos de verdade, anexos). **Não conferido visualmente** na interface autenticada.
+- 01/12/2026: **fase 2 do layout, feita** (D-065): bloco **DB: / Nº:** em destaque no ticket, com botão de copiar
+  só com o ícone. O DB é o campo "Banco de dados" que a empresa já tinha (`organizacao.bancoDados`, vindo do Movidesk;
+  sem migração), agora rotulado "DB: banco de dados do cliente" na aba Conciliador da tela da empresa; DB 2 aparece só
+  se preenchido. Tags e observadores saíram do servidor: novo ticket sem tags, abertura e alteração ignoram os dois, a
+  leitura do ticket não os carrega, o portal não recebe nem mostra tags, o editor de visões não cria condição por tag.
+  Dados mantidos. Observadores existentes ainda acompanham pelo portal até a fase 3. Testes: 2 novos de integração
+  (DB só para o agente; cliente sem DB e sem tags). Dev server: `npm run dev` sobe pelo painel de preview
+  (`.claude/launch.json`, configuração `aplicacao`). **Não conferido visualmente** na interface autenticada.
+- 01/12/2026: **fase 3 do layout, feita** (D-067; `modulos/05_implementacao_do_layout.md`): **vários solicitantes**.
+  Tabela nova `chamado_solicitante` (migração `20261201120000_solicitantes_adicionais`, já aplicada no banco local);
+  no ticket, "Outros solicitantes" com adicionar e remover (evento no histórico); qualquer solicitante, principal ou
+  adicional, vê, responde e aprova ou recusa a solução no portal (o gestor só vê e responde); o papel de observador
+  saiu do código e `chamado_observador` ficou como tabela legada. Só cliente da empresa do chamado (ou agente em
+  chamado interno) pode entrar. Busca e filtro da lista consideram todos. **Revisão do auditor feita** (sem achado
+  crítico nem alto): corrigidos o acesso do adicional que sai da empresa, a migração
+  `20261201130000_solicitantes_adicionais_situacao` (tira bloqueados e pendentes), `chamados.ver_todos` em
+  adicionar e remover, id UUID estrito e quem deu a avaliação na tela; testes novos de integração (adicionar e remover, elegibilidade,
+  acesso cruzado, corrida entre solicitantes e as duas migrações). Plano de
+  reversão: `DROP TABLE chamado_solicitante` (a `chamado_observador` fica intacta). Migrações a aplicar em outro
+  ambiente: `npm run banco:aplicar`. Testes ao fim: 111 unitários e 347 de integração passando, `next build` ok (no
+  fechamento da sessão um teste de acesso estourou 5 s com a máquina carregada; rodado de novo, passou). Também nesta data: `overrides` do `effect`
+  (D-066) zerou o alerta do `npm audit`. **Não conferido visualmente** na interface autenticada.
+- 01/12/2026: **visual do app igual ao desenho, menu só de navegação e perfil** (D-068, D-069;
+  `modulos/05_implementacao_do_layout.md`): lista de tickets, barra lateral, faixa de abas e conversa do ticket no formato do
+  desenho (14 px, claro e escuro, botão lua/sol); barra lateral em todas as páginas menos na tela do ticket, sem opções de
+  Configurações nem a pessoa (as opções ficam só na tela Configurações); a pessoa no canto superior direito abre a aba **Perfil**
+  (foto, aparência, dados, acesso e Sair); foto de perfil em `foto_pessoa`. Visões de fábrica com novas colunas. Fotografado
+  logado, claro e escuro. Faltam, por não haver a função ainda: Agendamentos, sino, Filtros/Colunas/Exportar na barra de
+  ferramentas. (O canvas de Design foi atualizado depois, ver o item de tema escuro abaixo.)
+- 01/12/2026: **fase 5 do layout, feita – tickets nas telas da pessoa e da empresa** (D-073; `modulos/05_implementacao_do_layout.md`):
+  as telas de Configurações › Pessoas e Empresas ganharam as abas **Cadastro** e **Tickets** (`?aba=tickets`), com filtro Todos,
+  Abertos e Concluídos (cada um com a contagem), tabela e 25 por página; pessoa = solicitante principal ou adicional, empresa = tickets
+  da empresa; só com `chamados.ver_todos`. O bloco "Outros tickets abertos da empresa" saiu da tela do ticket. Testes novos: 3
+  unitários e 11 de integração; teste de telas com as telas novas passou no modo estrito (claro, escuro e celular). O canvas de Design
+  foi atualizado para as abas (o desenho tinha duas colunas). Sem migração.
+- 01/12/2026: **tema escuro em grafite, canvas de Design reformulado e teste de telas no projeto** (D-071, D-072;
+  `modulos/05_implementacao_do_layout.md`): o roxo saiu do tema escuro (cansava a vista): superfícies em cinza azulado
+  neutro, texto `#E6E9EE`, botão primário azul `#3F6FC0`, link `#8AB4F8`, selo Novo em ciano; claro e marca iguais.
+  `src/app/identidade-visual.test.ts` trava contraste dos pares nos dois temas, ausência de roxo no escuro e a tabela de
+  `04_identidade_visual.md` igual ao CSS. Novo **`npm run telas`** (`testes/telas/`): fotografa as telas nos dois temas e
+  confere tema aplicado, roxo, erros, rolagem horizontal e barra lateral; as 24 fotos passaram no modo estrito e o teste
+  achou três textos abaixo do contraste (e uma busca por `bg-erro` achou um quarto), já corrigidos (contagem do selo Urgentes, contagem da pílula ativa, selo
+  "visão de cliente" e o botão Confirmar recusa das aprovações). O **canvas de Design** (link acima) agora tem a barra com Atendimento e
+  Sistema, a pessoa no canto superior direito, a aba Perfil (claro e escuro), a lista com as nove visões de fábrica e a
+  paleta nova (folha de cores incluída); **não conferido visualmente** na página do canvas.
+- 01/12/2026: **fase 4 do layout, feita – retorno agendado** (D-070; `modulos/05_implementacao_do_layout.md`): no ticket, data e hora do
+  retorno (só com agente; não aceita passado); o agendamento só acaba quando o agente retira, ou o ticket é resolvido, fechado,
+  cancelado ou fica sem agente (responder o cliente não mexe); sino no canto superior direito com os retornos do agente (ponto
+  vermelho na hora e atrasados); fila **Agendamentos** só com os meus (item no menu com contador, pílula na lista, cartão no Início);
+  coluna Agendamento na lista. Corrigido: o Início ficava sem barra lateral depois de abrir um ticket (a página anterior fica
+  escondida no Next) e o ícone de Início saiu do canto superior direito. Migração `20261201170000_agendamento_de_retorno` (rodar
+  `npm run banco:aplicar` em outro ambiente). Testes novos unitários e de integração. Fotografado logado. Faltam: aviso por e-mail
+  (Etapa 4) e as fases 5 a 7.
+- 30/11/2026: **proposta de layout claro e escuro** (artefato de Design; a fase 1 acima já levou parte ao código):
+  lista de tickets, tela do ticket (claro e escuro, com tema, menu recolhível, seleção em lote, filtros e caixa de
+  resposta funcionando) e folha de paleta e contraste. A pedido, também: conversa com anexos (miniatura de imagem e cartões de
+  arquivo), visualizador de imagem aberta (zoom, anterior/próxima) e caixa de resposta com anexos pendentes (enviando,
+  tipo bloqueado, acima de 25 MB), em claro e escuro: desenho para a fase F (anexos) da Etapa 4. Usa os tokens de `04_identidade_visual.md` e propõe cinco
+  ajustes de contraste (`borda-forte`, anel de foco, agendamento no lugar do SLA, linha urgente, selos), aprovados em
+  30/11/2026 (D-064). Link: <https://claude.ai/artifact/G5QRbq8C7YpiAUUxzmtGnY>.
+- 30/11/2026: **pedidos do usuário nessa proposta, já decididos (D-054 a D-063; a D-063 é a regra de que botão escuro nunca leva texto preto):** sem SLA nem prazo, com
+  **agendamento de retorno** (notificação e fila Agendamentos, coluna e visão na lista, sino com avisos); **banco de
+  dados do cliente** em destaque entre Solicitante e Atendimento, com o campo `DB:` (`cont_alfa`) e o número do chamado, cada um com botão de copiar só com o ícone; **origem** (Sistema ou E-mail) discreta em cada mensagem da
+  conversa (D-064); barra lateral só na aba Tickets; bloco **Atendimento** com fila, agente (só os da fila; ao trocar a fila fica sem agente) e serviço editáveis, sem o bloco Status e encaminhamento; **vários solicitantes**, urgência dentro de Atendimento, sem tags e sem observadores (quem precisa ver e acompanhar entra como solicitante e qualquer solicitante aprova ou recusa a solução, D-060), e "outros tickets" só nas telas de Pessoa e de Empresa em Configurações (D-061), onde a empresa também guarda o campo `DB:`; **caixa de resposta em balão** recolhido à direita, que expande só ao clicar e cresce com o texto e as imagens anexadas (D-062), com **macros**; empresa só na linha azul do topo; tela de **Configurações** com
+  **Macros** (tela própria) e **Gatilhos e automações**. No código só o que a fase 1 lista acima; o restante vem
+  nas fases 2 a 7.
 
 ## Próximo passo
+
+0. **Usuário:** conferir no navegador as fases 1 a 3 (lista com barra lateral, ticket em largura total, bloco DB:/Nº:,
+   bloco Solicitante com "Outros solicitantes", bloco Atendimento, balão de resposta, origem em cada mensagem,
+   Configurações e esqueletos) e dizer se segue para a **fase 4** (agendamento de retorno, notificação e fila
+   Agendamentos). Conferir também se o DB 2 deve aparecer no ticket (hoje só quando preenchido) e se os valores de DB
+   importados do Movidesk precisam virar o padrão `cont_`.
 
 1. **Usuário:** gerar um novo *client secret* no Google Cloud (o atual foi exposto no chat em 18/11/2026), trocar em
    `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
@@ -79,18 +157,20 @@ Atualizado em 24/11/2026. Lido no **início** de toda sessão e reescrito no **f
 4. **Usuário:** conferir no navegador a interface nova do atendimento (abas, barra recolhível, Início, lista com
    urgentes em vermelho, tela do ticket com a caixa no rodapé) e o portal (avaliação no chamado #59). Recarregar a
    página: o servidor foi reiniciado.
-5. **Usuário:** decidir dois pontos da revisão: (a) as tags do chamado continuam visíveis ao cliente (inclusive as
-   de uso interno, como `teste-portal`)? (b) em Resolvido, resposta do observador/gestor (ou do solicitante sem
+5. **Usuário:** decidir um ponto da revisão (o (a), tags visíveis ao cliente, foi resolvido: o portal não mostra mais
+   tags, D-065): em Resolvido, resposta do solicitante adicional/gestor (ou do solicitante sem
    aprovar) deve reabrir o chamado, como hoje, ou a caixa de resposta some e só valem "Aprovar" e "Não resolvido"?
 6. **Etapa 4:** e-mail e anexos (o botão de anexo da caixa de resposta já está no lugar, desabilitado).
 
 ## Pendências conhecidas
 
-- `npm audit --omit=dev` (24/11/2026): 3 alertas altos em `effect` <=3.22.0 (GHSA-7589-6fvf-x4pw, ReDoS), que vem
-  só do CLI do Prisma (`prisma` → `@prisma/config` → `effect`). O CLI roda em migração e geração, não dentro da
-  aplicação. O conserto automático rebaixaria para o Prisma 6 (proibido sem decisão). Sessão de 24/11 encerrada
-  com `-Forcar` por isso. Saídas: esperar versão do Prisma 7 com `effect` corrigido, ou `overrides` no
-  `package.json` (decisão do usuário).
+- `npm audit --omit=dev`: **sem alertas desde 01/12/2026.** Dois consertos, ambos só no CLI do Prisma e no `eslint`
+  (ferramentas de desenvolvimento): `cross-spawn` 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m, crítico, `npm audit fix`, só o
+  `package-lock.json`) e `effect` 3.20.0 → 3.22.5 (GHSA-7589-6fvf-x4pw, ReDoS) por `overrides` no `package.json`
+  (D-066). O Prisma segue na 7.10.1. **Ao atualizar o Prisma 7, reconferir o override:** se o novo `@prisma/config` já
+  trouxer `effect` corrigido, remover `overrides`. As sessões de 24/11, 30/11 e 01/12 (fase 2) foram encerradas com
+  `-Forcar` por esses alertas, que agora não existem mais. Aviso do npm que sobra: `esbuild@0.28.2` tem script de
+  instalação fora da lista `allowScripts` (não aprovado; decisão do usuário, `npm approve-scripts`).
 
 - **Usuário:** no `aplicacao/.env`, trocar `SMTP_HOST="localhost"` por `SMTP_HOST="127.0.0.1"` (com "localhost" o
   envio às vezes tenta o IPv6 e falha: testes de convite intermitentes em 19/11/2026).

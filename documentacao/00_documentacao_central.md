@@ -148,7 +148,7 @@ Busca instantânea por nome, razão social, nome fantasia, CNPJ/CPF, e-mail e do
 | Número | Inteiro sequencial e único, exibido como `#N`; continua a numeração do Movidesk (D-017) |
 | Solicitante | Pessoa que abriu |
 | Organização | Empresa (ou departamento) do solicitante |
-| Observadores | Pessoas em cópia (CC do e-mail vira observador) |
+| Solicitantes adicionais | Outras pessoas da empresa que veem, respondem e aprovam ou recusam a solução como o solicitante (D-058, D-060, D-067); substituem os observadores. Na Etapa 4, o CC do e-mail vira solicitante adicional **só se for elegível** (`solicitantes.ts`) |
 | Equipe e responsável | Equipe atual e agente atribuído |
 | Serviço / categoria | Árvore hierárquica do catálogo; **obrigatório** ao salvar |
 | Tipo | Padrão **Requisição** para todo chamado |
@@ -284,7 +284,7 @@ segunda 08h; 24 h em "Aguardando cliente" → prazo empurrado pelo tempo pausado
 ### 10.1 Canais (Confirmado)
 
 - **Entrada**: e-mail para a caixa de suporte abre chamado; resposta ao e-mail cai na linha do tempo do chamado
-  certo; CC vira observador.
+  certo; CC vira solicitante adicional, se a pessoa for elegível (D-067).
 - **Saída**: notificações transacionais.
 - Agentes usam endereço `@conciliadorcontabil.com.br` (Google Workspace, D-027); clientes têm domínios variados.
 - Em aberto: provedor da caixa de suporte, domínio do sistema, provedor de envio (Resend, Amazon SES ou SMTP).
@@ -295,7 +295,7 @@ segunda 08h; 24 h em "Aguardando cliente" → prazo empurrado pelo tempo pausado
 | --- | --- |
 | Chamado criado | Solicitante (protocolo, assunto, prazo) |
 | Novo chamado na fila | Equipe N1 |
-| Resposta pública do agente | Solicitante e observadores |
+| Resposta pública do agente | Todos os solicitantes (principal e adicionais) |
 | Resposta do cliente | Responsável |
 | Lembretes de cobrança (2/4/6 dias) | Solicitante |
 | Resolvido + pesquisa | Solicitante |
@@ -416,6 +416,6 @@ Respondidas: Q-01 (numeração dos chamados) → D-017 · Q-02 (identidade visua
 | **1. Cadastros e acesso** ✅ 18/11/2026 | Organizações, departamentos, pessoas, equipes, perfis, regras de associação, busca, **login** (D-021) | CRUD com permissões testadas |
 | **2. Chamados e painel do atendente** ✅ 19/11/2026 | Chamado, catálogo, status, linha do tempo, resposta/nota interna, grade com visões, ações em lote | Fluxo completo com dados fictícios; teste de vazamento de nota |
 | **3. Portal do cliente** | Abertura, acompanhamento, resposta, aprovação, Cliente Gestor | Teste de isolamento entre empresas |
-| **4. SLA, anexos, e-mail** | Motor de horas úteis, feriados, pausas, fila, armazenamento S3 compatível (D-021) e anexos com URL assinada, e-mail de entrada e saída | Casos de teste do SLA verdes; e-mails no Mailpit |
+| **4. Agendamento, anexos, e-mail** | Sem SLA (D-054): agendamento de retorno com notificação e fila Agendamentos, armazenamento S3 compatível (D-021) e anexos com URL assinada, e-mail de entrada e saída | Notificação de retorno agendado; e-mails no Mailpit |
 | **5. Regras do negócio** | Cobranças 2/4/6/30, fechamento automático, pesquisa 0–10, alertas, macros, relatórios | Testes das regras verdes |
 | **6. Migração e produção** | Script de migração, ensaio, VPS, backup, monitoramento, virada | Restauração testada; ensaio conferido; virada feita |
