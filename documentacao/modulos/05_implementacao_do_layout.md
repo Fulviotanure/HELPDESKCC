@@ -135,8 +135,35 @@ os tickets do próprio agente.
   empresa na trilha do ticket já levavam às telas (agora à ficha, e a aba Tickets está a um clique).
 - **Desvio do desenho:** o canvas mostrava as duas colunas lado a lado; no código viraram abas (as telas já carregam os formulários
   de cadastro, que ficariam espremidos). O canvas foi atualizado para as abas.
+- **Contagem por pessoa:** na aba Cadastro da empresa, cada pessoa que tem ticket mostra "N tickets" (principal ou adicional), com link
+  para a aba Tickets dela (`contarTicketsPorPessoaDaEmpresa`).
+- **Novo ticket com outros solicitantes** (lacuna da fase 3): depois de escolher solicitante e empresa, o formulário de novo ticket lista
+  os clientes elegíveis da mesma empresa (sem bloqueio nem acesso pendente) em "Outros solicitantes (opcional)"; a ação envia
+  `solicitanteAdicional` e o servidor confere de novo (`validarSolicitantesAdicionais`). Ticket interno não tem a lista.
 - **Fora desta fase:** tickets em que o agente é o **responsável** não aparecem na ficha dele (só os que ele abriu ou em que é
-  solicitante); contagem de tickets por pessoa na lista de pessoas da empresa (existe no desenho, não no código).
+  solicitante).
+
+## Auditoria das fases 4 e 5 e da foto de perfil (D-074) – 01/12/2026
+
+Revisão do **auditor** (somente leitura): sem achado crítico nem alto; 1 médio, 8 baixos e 3 informativos. O que mudou:
+
+- **M1 (médio):** abrir ticket com solicitantes adicionais passou a exigir também `chamados.ver_todos` (antes bastava `chamados.editar`, e
+  o cliente adicionado ganha acesso ao ticket no portal). A tela esconde a lista de quem não tem a permissão. Teste de regressão novo.
+- **B1, B2, B3 (foto):** a rota só entrega foto de agente ativo (não excluído, bloqueado nem recusado) e excluir a pessoa apaga a foto;
+  o servidor recusa imagem que declare mais de 1024 px de lado (lê só o cabeçalho de PNG, JPEG e WebP; cabeçalho ilegível não é
+  recusado por isso); resposta com `Content-Security-Policy: default-src 'none'; sandbox`.
+- **B8 (sino):** até 20 atrasados e até 20 próximos, para muitos atrasados não esconderem hoje e amanhã; o limite de amanhã passou a
+  23:59:59,999.
+- **B5:** o teste de proteção das rotas ignora comentários também em páginas e rotas.
+- **B4 (migração `20261201170000`):** não editada (mudaria o checksum). **Reversão:** `DROP INDEX` do índice de `responsavelId` e
+  `agendadoPara`; `ALTER TABLE chamado DROP COLUMN "agendadoPara"`; `DELETE FROM visao_chamados WHERE "chaveFabrica" = 'agendamentos'`.
+  Se já existir uma visão com o nome "Agendamentos", a de fábrica não é criada (`ON CONFLICT DO NOTHING`) e o item de menu some:
+  renomear a visão antiga antes de aplicar em outro ambiente. Novo teste compara a visão do banco com `VISOES_DE_FABRICA`.
+- **B7:** na empresa, a lista de pessoas diz "N tickets nesta empresa" (a aba Tickets da pessoa mostra os de todas as empresas dela).
+- **Sem mudança, aguardando o usuário:** **B6** os tickets de **departamentos** da empresa não entram na ficha da empresa (só
+  `organizacaoId` igual ao dela): incluir? **I1** qualquer agente com `chamados.editar` e `chamados.ver_todos` agenda, troca ou retira o
+  retorno de ticket de outro agente (confere com a D-070): restringir ao responsável? Também ficaram: `versao` opcional no servidor (I2) e
+  o portal ver o `atualizadoEm` mudar quando o agendamento muda (I3); testes das rotas `avisos` e `foto` por HTTP (B5).
 
 ## Tema escuro em grafite, canvas de Design e teste de telas (D-071, D-072) – 01/12/2026
 
@@ -159,7 +186,7 @@ escuro, que cansava a vista no uso prolongado.
 ## Testes
 
 - Fase 5: `ficha-regras.test.ts` (filtro da URL, abertos e concluídos dividem os seis status) e `ficha.integracao.test.ts` (contagem e
-  lista por filtro, solicitante adicional, isolamento entre empresas e pessoas, vazio, paginação e página fora do limite, agente
+  lista por filtro, contagem por pessoa da empresa, solicitante adicional, isolamento entre empresas e pessoas, vazio, paginação e página fora do limite, agente
   sem `chamados.ver_todos`, cliente e agente bloqueado recusados). Teste de telas: `pessoa`, `pessoa-tickets`, `empresa`,
   `empresa-tickets` e o ticket sem o texto "Outros tickets".
 - `identidade-visual.test.ts`: contraste dos pares de tokens nos dois temas, nenhum roxo no escuro, texto principal sem brilho

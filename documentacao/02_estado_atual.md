@@ -102,6 +102,12 @@ Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **f
   (foto, aparência, dados, acesso e Sair); foto de perfil em `foto_pessoa`. Visões de fábrica com novas colunas. Fotografado
   logado, claro e escuro. Faltam, por não haver a função ainda: Agendamentos, sino, Filtros/Colunas/Exportar na barra de
   ferramentas. (O canvas de Design foi atualizado depois, ver o item de tema escuro abaixo.)
+- 01/12/2026: **commits, auditor e lacunas pequenas** (D-074; `modulos/05_implementacao_do_layout.md`): as fases 1 a 5, o tema grafite e o
+  teste de telas foram commitados em 7 commits por tema (`b0debcf` a `e7638f6`); `next build` ok. **Auditor** nas fases 4, 5 e na foto de
+  perfil: sem achado crítico nem alto, 1 médio corrigido (solicitantes adicionais na abertura exigem `chamados.ver_todos`) e baixos
+  corrigidos (foto só de agente ativo e apagada ao excluir, limite de 1024 px, CSP, sino com 20 atrasados e 20 próximos, comentários no teste
+  de rotas). Lacunas fechadas: **novo ticket com "Outros solicitantes"** e **contagem de tickets por pessoa** na tela da empresa. Ficam para o
+  usuário: tickets de departamentos na ficha da empresa e quem pode agendar ticket de outro agente.
 - 01/12/2026: **fase 5 do layout, feita – tickets nas telas da pessoa e da empresa** (D-073; `modulos/05_implementacao_do_layout.md`):
   as telas de Configurações › Pessoas e Empresas ganharam as abas **Cadastro** e **Tickets** (`?aba=tickets`), com filtro Todos,
   Abertos e Concluídos (cada um com a contagem), tabela e 25 por página; pessoa = solicitante principal ou adicional, empresa = tickets
@@ -142,25 +148,28 @@ Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **f
 
 ## Próximo passo
 
-0. **Usuário:** conferir no navegador as fases 1 a 3 (lista com barra lateral, ticket em largura total, bloco DB:/Nº:,
-   bloco Solicitante com "Outros solicitantes", bloco Atendimento, balão de resposta, origem em cada mensagem,
-   Configurações e esqueletos) e dizer se segue para a **fase 4** (agendamento de retorno, notificação e fila
-   Agendamentos). Conferir também se o DB 2 deve aparecer no ticket (hoje só quando preenchido) e se os valores de DB
-   importados do Movidesk precisam virar o padrão `cont_`.
-
-1. **Usuário:** gerar um novo *client secret* no Google Cloud (o atual foi exposto no chat em 18/11/2026), trocar em
+0. **Usuário:** dar uma passada no navegador (`npm run dev` ou o painel de preview) pelas fases 1 a 5 e pelo tema grafite: lista de tickets
+   com barra lateral, ticket (DB/Nº, solicitantes, Atendimento com agendamento, balão de resposta), Perfil, sino, Pessoa e Empresa com
+   a aba Tickets, novo ticket com outros solicitantes. O canvas de Design (link acima) está igual ao código, mas não foi conferido
+   visualmente.
+1. **Usuário:** decidir a **fase 6** (macros, gatilhos e automações com funcionalidade, D-056): o que cada um faz e quais regras de
+   negócio da Etapa 5 entram primeiro (cobranças aos 2, 4, 6 e 30 dias, fechamento automático dos resolvidos, pesquisa 0–10).
+2. **Usuário:** dizer o que entra no **Dashboard** (hoje vazio).
+3. **Usuário:** DB 2 deve aparecer no ticket (hoje só quando preenchido)? Os valores de DB importados do Movidesk precisam virar o
+   padrão `cont_`?
+4. **Usuário:** decidir o que fazer com os 54 chamados de teste ligados aos fictícios excluídos: deixar como estão ou recriar o banco
+   local do zero (migrações + inicialização + importações; apaga tudo, inclusive o cadastro do Conciliador, que teria de ser refeito).
+5. **Usuário:** em Resolvido, a resposta do solicitante adicional/gestor (ou do solicitante sem aprovar) reabre o chamado, como hoje,
+   ou a caixa de resposta some e só valem "Aprovar" e "Não resolvido"?
+6. **Usuário:** gerar um novo *client secret* no Google Cloud (o atual foi exposto no chat em 18/11/2026), trocar em
    `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
-2. **Usuário:** conferir a Etapa 2 no navegador e dizer o que entra no Dashboard.
-3. **Usuário:** decidir o que fazer com os 54 chamados de teste ligados aos fictícios excluídos: deixar como estão ou
-   recriar o banco local do zero (migrações + inicialização + importações; apaga tudo, inclusive o cadastro do
-   Conciliador, que teria de ser refeito).
-4. **Usuário:** conferir no navegador a interface nova do atendimento (abas, barra recolhível, Início, lista com
-   urgentes em vermelho, tela do ticket com a caixa no rodapé) e o portal (avaliação no chamado #59). Recarregar a
-   página: o servidor foi reiniciado.
-5. **Usuário:** decidir um ponto da revisão (o (a), tags visíveis ao cliente, foi resolvido: o portal não mostra mais
-   tags, D-065): em Resolvido, resposta do solicitante adicional/gestor (ou do solicitante sem
-   aprovar) deve reabrir o chamado, como hoje, ou a caixa de resposta some e só valem "Aprovar" e "Não resolvido"?
-6. **Etapa 4:** e-mail e anexos (o botão de anexo da caixa de resposta já está no lugar, desabilitado).
+7. **Etapa 4 (fase 7):** anexos, e-mail e o aviso por e-mail do retorno agendado. Antes: responder a **Q-03** (provedor da caixa de
+   suporte, domínio do sistema e provedor de envio de e-mail).
+8. **Usuário (auditoria, D-074):** os tickets de **departamentos** entram na ficha da empresa? Qualquer agente com `chamados.editar` e
+   `chamados.ver_todos` pode agendar, trocar ou retirar o retorno de ticket de outro agente (hoje sim) ou só o responsável?
+9. **Código, sem decisão fechada:** Filtros, Colunas e Exportar CSV na barra da lista (hoje só Personalizar visão; exportar fica no
+   lote); tickets em que o agente é o responsável na ficha dele; revalidar o vínculo do solicitante principal com a empresa (hoje só o
+   solicitante adicional é revalidado, D-067).
 
 ## Pendências conhecidas
 
