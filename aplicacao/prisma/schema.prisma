@@ -245,6 +245,8 @@ model Pessoa {
   chamadosResponsavel Chamado[]           @relation("ChamadoResponsavel")
   chamadosCriados     Chamado[]           @relation("ChamadoCriadoPor")
   chamadosObservados  ChamadoObservador[] @relation("ChamadoObservado")
+  chamadosComoSolicitanteAdicional ChamadoSolicitante[] @relation("ChamadoSolicitanteAdicional")
+  foto FotoPessoa?
   interacoes          Interacao[]         @relation("InteracaoAutor")
   interacoesEditadas  InteracaoVersao[]   @relation("InteracaoVersaoAutor")
   visoesCriadas       VisaoChamados[]     @relation("VisaoCriadaPor")
@@ -557,6 +559,9 @@ model Chamado {
   // D-039: chegou à fila e ainda sem resposta pública de agente; última interação não é do responsável.
   novoNaFilaDesde       DateTime?
   aguardandoAgenteDesde DateTime?
+  // Retorno agendado ao cliente (D-054, D-070): quando o agente responsável quer voltar a falar com ele. Vale só com agente
+  // e ticket aberto; some ao resolver, fechar, cancelar ou tirar o agente. O aviso é só para o agente responsável.
+  agendadoPara DateTime?
 
   primeiraRespostaEm  DateTime?
   resolvidoEm         DateTime?
@@ -579,6 +584,8 @@ model Chamado {
   servico      Servico?            @relation(fields: [servicoId], references: [id])
   criadoPor    Pessoa?             @relation("ChamadoCriadoPor", fields: [criadoPorId], references: [id])
   observadores ChamadoObservador[]
+  // Solicitantes além do principal (`solicitanteId`), D-058 e D-060: todos veem, respondem e aprovam ou recusam a solução.
+  solicitantesAdicionais ChamadoSolicitante[]
   tags         ChamadoTag[]
   interacoes   Interacao[]
   valores      ChamadoValorCampo[]
@@ -586,12 +593,28 @@ model Chamado {
   @@index([status])
   @@index([equipeId, status])
   @@index([responsavelId, status])
+  @@index([responsavelId, agendadoPara])
   @@index([organizacaoId])
   @@index([solicitanteId])
   @@index([atualizadoEm])
   @@map("chamado")
 }
 
+// Foto de perfil do agente (D-069): imagem pequena (até 300 KB, JPEG, PNG ou WebP) guardada à parte, para o cadastro da
+// pessoa não carregar os bytes toda vez que é lido. Quem a vê: agentes, pela rota autenticada da página Perfil.
+model FotoPessoa {
+  pessoaId     String   @id @db.Uuid
+  tipo         String
+  dados        Bytes
+  atualizadaEm DateTime @default(now())
+
+  pessoa Pessoa @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
+
+  @@map("foto_pessoa")
+}
+
+// LEGADO (D-060): o papel de observador foi extinto e nada no código lê ou grava esta tabela. Os vínculos de clientes da
+// empresa do chamado viraram solicitantes adicionais na migração 20261201120000; os dos agentes ficam aqui, guardados.
 model ChamadoObservador {
   chamadoId String   @db.Uuid
   pessoaId  String   @db.Uuid
@@ -603,6 +626,21 @@ model ChamadoObservador {
   @@id([chamadoId, pessoaId])
   @@index([pessoaId])
   @@map("chamado_observador")
+}
+
+// Solicitantes além do principal (D-058, D-060). Quem entra aqui vê o chamado no portal, responde e aprova ou recusa a
+// solução, igual ao solicitante principal. Regras de quem pode entrar: solicitantes.ts.
+model ChamadoSolicitante {
+  chamadoId String   @db.Uuid
+  pessoaId  String   @db.Uuid
+  criadoEm  DateTime @default(now())
+
+  chamado Chamado @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+  pessoa  Pessoa  @relation("ChamadoSolicitanteAdicional", fields: [pessoaId], references: [id])
+
+  @@id([chamadoId, pessoaId])
+  @@index([pessoaId])
+  @@map("chamado_solicitante")
 }
 
 model Tag {
@@ -643,6 +681,9 @@ model Interacao {
   evento    String?
   antes     Json?
   depois    Json?
+  // Canal da mensagem (D-064): o cliente pode responder pelo sistema (PORTAL) ou por e-mail (EMAIL, Etapa 4); o
+  // agente escreve dentro do sistema (INTERNO). Vazio nos eventos e nas mensagens anteriores a esta coluna (= Sistema).
+  origem    OrigemChamado?
   criadoEm  DateTime      @default(now())
   editadoEm DateTime?
 
