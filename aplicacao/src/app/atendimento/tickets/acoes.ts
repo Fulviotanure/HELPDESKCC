@@ -51,6 +51,8 @@ export async function acaoAbrirChamado(_e: EstadoFormulario, dados: FormData): P
     origem: texto(dados, "origem"),
     interno: dados.get("interno") === "on",
     // Sem tags nem observadores na abertura (D-059/D-060): o servidor ignora o que vier no formulário.
+    // Outros solicitantes (D-058, D-067): o servidor confere quem pode entrar (cliente da empresa; agente só em ticket interno).
+    solicitantesAdicionaisIds: dados.getAll("solicitanteAdicional").filter((v): v is string => typeof v === "string" && v !== ""),
     campos: lerCampos(dados),
   });
   if ("erros" in r) return { erro: "Confira os campos destacados.", erros: r.erros, valores: valoresDoFormulario(dados) };

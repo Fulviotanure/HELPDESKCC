@@ -85,6 +85,22 @@ export async function contarTicketsDaEmpresa(autor: AutorDaAcao, organizacaoId: 
   return contar(daEmpresa(organizacaoId));
 }
 
+/**
+ * Quantos tickets da empresa cada pessoa tem (solicitante principal ou adicional), para a lista de pessoas da tela da empresa.
+ * Quem não tem nenhum não aparece no mapa. Uma pessoa nunca é principal e adicional do mesmo ticket (validarSolicitantesAdicionais).
+ */
+export async function contarTicketsPorPessoaDaEmpresa(autor: AutorDaAcao, organizacaoId: string): Promise<Map<string, number>> {
+  garantirPermissao(autor, "chamados.ver_todos");
+  const [principais, adicionais] = await Promise.all([
+    banco.chamado.groupBy({ by: ["solicitanteId"], where: { organizacaoId }, _count: { _all: true } }),
+    banco.chamadoSolicitante.groupBy({ by: ["pessoaId"], where: { chamado: { organizacaoId } }, _count: { _all: true } }),
+  ]);
+  const mapa = new Map<string, number>();
+  for (const l of principais) mapa.set(l.solicitanteId, (mapa.get(l.solicitanteId) ?? 0) + l._count._all);
+  for (const l of adicionais) mapa.set(l.pessoaId, (mapa.get(l.pessoaId) ?? 0) + l._count._all);
+  return mapa;
+}
+
 export async function ticketsDaEmpresa(autor: AutorDaAcao, organizacaoId: string, opcoes: { filtro: FiltroTickets; pagina?: number }): Promise<PaginaDeTickets> {
   garantirPermissao(autor, "chamados.ver_todos");
   return pagina(daEmpresa(organizacaoId), opcoes.filtro, opcoes.pagina ?? 1);

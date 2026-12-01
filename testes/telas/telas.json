@@ -3,6 +3,7 @@
   "telas": [
     { "nome": "inicio", "caminho": "/atendimento", "deve": ["aside nav"] },
     { "nome": "lista", "caminho": "/atendimento/tickets", "deve": ["aside nav"] },
+    { "nome": "novo-ticket", "caminho": "/atendimento/tickets/novo", "deve": ["aside nav", "form"] },
     { "nome": "ticket", "caminho": "/atendimento/tickets/{ticket}", "naoDeve": ["aside nav"], "semTexto": ["Outros tickets"] },
     { "nome": "inicio-depois-do-ticket", "caminho": "/atendimento/tickets/{ticket}", "js": "navegar:/atendimento", "deve": ["aside nav"] },
     { "nome": "configuracoes", "caminho": "/atendimento/configuracoes", "deve": ["aside nav"] },

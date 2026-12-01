@@ -9,7 +9,7 @@ import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
 import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
 import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
-import { contarTicketsDaEmpresa, contarTicketsDaPessoa, ticketsDaEmpresa, ticketsDaPessoa } from "./ficha";
+import { contarTicketsDaEmpresa, contarTicketsDaPessoa, contarTicketsPorPessoaDaEmpresa, ticketsDaEmpresa, ticketsDaPessoa } from "./ficha";
 import { abrirChamado } from "./servico";
 
 const sufixo = () => randomUUID().slice(0, 6);
@@ -163,6 +163,17 @@ describe("tickets da empresa", () => {
     expect((await ticketsDaEmpresa(n1, orgA, { filtro: "todos" })).itens.some((t) => t.numero === nums.C1)).toBe(false);
   });
 
+  it("conta os tickets de cada pessoa da empresa (principal e adicional) e só da empresa", async () => {
+    const daA = await contarTicketsPorPessoaDaEmpresa(n1, orgA);
+    expect(daA.get(ana)).toBe(6); // cinco como principal e um como adicional no ticket da Bia
+    expect(daA.get(bia)).toBe(1);
+    expect(daA.has(carlos)).toBe(false);
+    const daB = await contarTicketsPorPessoaDaEmpresa(n1, orgB);
+    expect(daB.get(carlos)).toBe(1);
+    expect(daB.has(ana)).toBe(false);
+    expect((await contarTicketsPorPessoaDaEmpresa(n1, await empresa("Empresa ficha sem ninguém"))).size).toBe(0);
+  });
+
   it("empresa sem ticket: vazia", async () => {
     const vazia = await empresa("Empresa ficha vazia");
     expect(await contarTicketsDaEmpresa(n1, vazia)).toEqual({ todos: 0, abertos: 0, concluidos: 0 });
@@ -198,6 +209,7 @@ describe("permissão: só chamados.ver_todos", () => {
       await expect(contarTicketsDaPessoa(quem, ana)).rejects.toThrow(ErroPermissao);
       await expect(ticketsDaPessoa(quem, ana, { filtro: "todos" })).rejects.toThrow(ErroPermissao);
       await expect(contarTicketsDaEmpresa(quem, orgA)).rejects.toThrow(ErroPermissao);
+      await expect(contarTicketsPorPessoaDaEmpresa(quem, orgA)).rejects.toThrow(ErroPermissao);
       await expect(ticketsDaEmpresa(quem, orgA, { filtro: "todos" })).rejects.toThrow(ErroPermissao);
     }
   });
@@ -207,5 +219,25 @@ describe("permissão: só chamados.ver_todos", () => {
     await banco.pessoa.update({ where: { id: bloqueado.id }, data: { situacaoAcesso: "BLOQUEADA" } });
     // A sessão real relê a pessoa a cada pedido; aqui o autor já carregado passa a constar como bloqueado.
     await expect(ticketsDaEmpresa({ ...bloqueado, situacaoAcesso: "BLOQUEADA" }, orgA, { filtro: "todos" })).rejects.toThrow(ErroPermissao);
+  });
+});
+
+describe("abertura com solicitantes adicionais (auditoria da fase 5, M1)", () => {
+  it("quem só tem chamados.editar não acrescenta solicitante na abertura; com chamados.ver_todos acrescenta", async () => {
+    const perfil = await banco.perfilAcesso.create({ data: { nome: `Só edita ${randomUUID()}`, tipo: "AGENTE", permissoes: { create: [{ chave: "chamados.editar" }] } } });
+    const soEdita = await agenteComPerfil(perfil.id, "Agente só edita");
+    const base = { solicitanteId: ana, organizacaoId: orgA, servicoId, descricao: "Descrição fictícia.", origem: "TELEFONE" };
+    const antes = await banco.chamado.count({ where: { organizacaoId: orgA } });
+
+    await expect(abrirChamado(soEdita, { ...base, assunto: `Ticket com adicional ${sufixo()}`, solicitantesAdicionaisIds: [bia] })).rejects.toThrow(ErroPermissao);
+    expect(await banco.chamado.count({ where: { organizacaoId: orgA } })).toBe(antes); // a tentativa recusada não criou nada
+
+    // sem solicitante adicional, o mesmo agente abre normalmente
+    expect("id" in (await abrirChamado(soEdita, { ...base, assunto: `Ticket sem adicional ${sufixo()}` }))).toBe(true);
+
+    // com as duas permissões, o solicitante adicional entra
+    const r = await abrirChamado(n1, { ...base, assunto: `Ticket com adicional ${sufixo()}`, solicitantesAdicionaisIds: [bia] });
+    if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
+    expect((await banco.chamadoSolicitante.findMany({ where: { chamadoId: r.id } })).map((x) => x.pessoaId)).toEqual([bia]);
   });
 });

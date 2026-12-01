@@ -8,7 +8,7 @@ import { TicketsDaFicha } from "@/componentes/chamados/TicketsDaFicha";
 import { BotaoAcao, FormularioLinha } from "@/componentes/FormularioLinha";
 import { lerPagina } from "@/lib/busca";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
-import { contarTicketsDaEmpresa, ticketsDaEmpresa } from "@/modulos/chamados/ficha";
+import { contarTicketsDaEmpresa, contarTicketsPorPessoaDaEmpresa, ticketsDaEmpresa } from "@/modulos/chamados/ficha";
 import { lerFiltroTickets } from "@/modulos/chamados/ficha-regras";
 import { formatarDocumento } from "@/modulos/documentos/cnpj-cpf";
 import { obterOrganizacao, opcoesOrganizacao } from "@/modulos/organizacoes/servico";
@@ -72,6 +72,8 @@ async function Conteudo({
   const tickets = pode("chamados.ver_todos") && sp.aba === "tickets" ? await ticketsDaEmpresa(autor, org.id, { filtro: filtroTickets, pagina: lerPagina(sp.pagina) }) : null;
   const contagemTickets = !pode("chamados.ver_todos") ? null : tickets ? tickets.contagens : await contarTicketsDaEmpresa(autor, org.id);
   const enderecoDaEmpresa = `/atendimento/organizacoes/${org.id}`;
+  // Na aba Cadastro, cada pessoa da empresa mostra quantos tickets tem (link para a aba Tickets dela).
+  const ticketsPorPessoa = contagemTickets && !tickets ? await contarTicketsPorPessoaDaEmpresa(autor, org.id) : null;
 
   return (
     <>
@@ -180,7 +182,14 @@ async function Conteudo({
                   <span className="text-texto-secundario">{v.pessoa.email}</span>
                   {v.gestor && <span className="ml-2 rounded-campo bg-selecao px-2 py-0.5 text-xs font-semibold">Gestor</span>}
                 </span>
-                <span className="text-texto-secundario">{ROTULO_SITUACAO_ACESSO[v.pessoa.situacaoAcesso]}</span>
+                <span className="flex items-center gap-3">
+                  {(ticketsPorPessoa?.get(v.pessoa.id) ?? 0) > 0 && (
+                    <Link href={`/atendimento/pessoas/${v.pessoa.id}?aba=tickets`} className="text-link hover:underline">
+                      {ticketsPorPessoa?.get(v.pessoa.id)} {ticketsPorPessoa?.get(v.pessoa.id) === 1 ? "ticket" : "tickets"} nesta empresa
+                    </Link>
+                  )}
+                  <span className="text-texto-secundario">{ROTULO_SITUACAO_ACESSO[v.pessoa.situacaoAcesso]}</span>
+                </span>
               </li>
             ))}
             {org.vinculos.length === 0 && <li className="py-2 text-texto-secundario">Nenhuma pessoa vinculada.</li>}

@@ -5,6 +5,7 @@ import { banco } from "@/lib/banco";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { catalogoParaFormulario } from "@/modulos/chamados/leitura";
 import { ORIGENS_DO_AGENTE } from "@/modulos/chamados/regras";
+import { SITUACOES_QUE_IMPEDEM } from "@/modulos/chamados/solicitantes";
 import { FILA_DE_ENTRADA } from "@/modulos/permissoes/fabrica";
 import { acaoAbrirChamado } from "../acoes";
 import { FormularioNovoTicket, type Solicitante } from "./FormularioNovoTicket";
@@ -12,7 +13,7 @@ import { FormularioNovoTicket, type Solicitante } from "./FormularioNovoTicket";
 export const metadata: Metadata = { title: "Novo ticket" };
 
 async function Conteudo() {
-  await exigirPermissao("chamados.editar");
+  const autor = await exigirPermissao("chamados.editar");
   const [pessoas, catalogo] = await Promise.all([
     banco.pessoa.findMany({
       where: { excluidoEm: null, tipo: { not: null }, situacaoAcesso: { notIn: ["BLOQUEADA", "RECUSADA"] } },
@@ -22,6 +23,7 @@ async function Conteudo() {
         id: true,
         nome: true,
         tipo: true,
+        situacaoAcesso: true,
         vinculos: { where: { organizacao: { excluidoEm: null } }, select: { organizacao: { select: { id: true, nomeFantasia: true } } } },
       },
     }),
@@ -31,6 +33,7 @@ async function Conteudo() {
     id: p.id,
     nome: p.nome,
     tipo: p.tipo === "AGENTE" ? "AGENTE" : "CLIENTE",
+    elegivel: !SITUACOES_QUE_IMPEDEM.includes(p.situacaoAcesso),
     organizacoes: p.vinculos.map((v) => ({ id: v.organizacao.id, nome: v.organizacao.nomeFantasia })),
   }));
   return (
@@ -42,6 +45,7 @@ async function Conteudo() {
         servicos={catalogo.servicos}
         camposPorServico={catalogo.camposPorServico}
         origens={[...ORIGENS_DO_AGENTE]}
+        podeAcrescentarSolicitantes={autor.permissoes.has("chamados.ver_todos")}
       />
     </section>
   );
