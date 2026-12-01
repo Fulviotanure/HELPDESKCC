@@ -5,26 +5,30 @@
  * Mudou uma cor? Altere lá e aqui, juntos.
  * Cada token: light-dark(<claro>, <escuro>). O tema segue o sistema operacional;
  * data-tema="claro" | "escuro" no <html> força um dos dois.
+ * Escuro em grafite neutro (D-071): sem roxo, que cansava a vista no uso prolongado. O índigo da marca fica no tema claro.
+ * src/app/identidade-visual.test.ts confere o contraste dos pares e a ausência de roxo no escuro.
  */
 :root {
   color-scheme: light dark;
 
-  --fundo: light-dark(#f6f5fa, #110d1f);
-  --superficie: light-dark(#ffffff, #1a1530);
-  --superficie-elevada: light-dark(#ffffff, #231d3d);
-  --superficie-marca: light-dark(#2b117c, #1a1530);
-  --borda: light-dark(#e4e2ec, #2f2850);
-  --texto: light-dark(#1c1830, #f2f0fa);
-  --texto-secundario: light-dark(#625e73, #a9a3c0);
-  --texto-desabilitado: light-dark(#9a96a8, #6b6585);
-  --primaria: light-dark(#2b117c, #6b52cc);
+  --fundo: light-dark(#f6f5fa, #14171c);
+  --superficie: light-dark(#ffffff, #1c2027);
+  --superficie-elevada: light-dark(#ffffff, #252a33);
+  --superficie-marca: light-dark(#2b117c, #101317);
+  --borda: light-dark(#e4e2ec, #2d333d);
+  --texto: light-dark(#1c1830, #e6e9ee);
+  --texto-secundario: light-dark(#625e73, #9ba3b0);
+  --texto-desabilitado: light-dark(#9a96a8, #6a7280);
+  --primaria: light-dark(#2b117c, #3f6fc0);
   --primaria-texto: #ffffff;
-  --primaria-hover: light-dark(#3b1f9e, #5b3fc0);
+  --primaria-hover: light-dark(#3b1f9e, #3566b5);
   --destaque: #28db89;
-  --destaque-texto: light-dark(#1f0b5c, #140640);
-  --link: light-dark(#4526a6, #b3a5ec);
-  --selecao: light-dark(#e6e0f7, #2f2850);
-  --foco: #28db89;
+  --destaque-texto: light-dark(#1f0b5c, #062a1d);
+  --link: light-dark(#4526a6, #8ab4f8);
+  --selecao: light-dark(#e6e0f7, #26344a);
+  /* Foco (D-064): índigo com halo verde no claro (o verde sozinho dá 1,8:1 sobre branco); verde no escuro. */
+  --foco: light-dark(#2b117c, #28db89);
+  --anel-halo: light-dark(rgb(40 219 137 / 0.55), transparent);
   --sucesso: light-dark(#11784b, #4ade9a);
   --aviso: light-dark(#b45309, #fbbf24);
   --erro: light-dark(#c81e1e, #f87171);
@@ -35,6 +39,36 @@
   --neutro: #9a96a8;
   --nota-fundo: light-dark(#fff8e1, #2e2510);
   --nota-borda: #f5c451;
+  --nota-texto: light-dark(#6b4a00, #f5d98a);
+  /* Balão da resposta do agente na conversa (desenho de Design, D-068). */
+  --bolha-agente: light-dark(#ede9fa, #252f40);
+
+  /* Ajustes de contraste aprovados (D-064) */
+  /* Borda de campos e botões secundários: 3,5:1 no claro e 3,4:1 ou mais no escuro; --borda fica só como divisória. */
+  --borda-forte: light-dark(#8a859e, #737b89);
+  --hover-linha: light-dark(#f3f0fb, #232830);
+  /* Texto sobre fundo vermelho (selo e botão Urgente): branco sobre #f87171 só dá 2,8:1, por isso escuro no tema escuro. */
+  --erro-texto: light-dark(#ffffff, #1a1d23);
+  --urgente-fundo: light-dark(#fbefef, #2e262d);
+  --urgente-hover: light-dark(#f7e2e2, #362a30);
+  /* Selos de status: fundo no tom 100 e texto no tom 700 a 800 (claro); fundo translúcido e texto claro (escuro).
+     "Novo" é ciano no escuro (D-071): o roxo saiu do tema escuro. */
+  --st-novo-bg: light-dark(#e6e0f7, rgb(34 211 238 / 0.14));
+  --st-novo-fg: light-dark(#3b1f9e, #67e8f9);
+  --st-atendimento-bg: light-dark(#dceafe, rgb(96 165 250 / 0.16));
+  --st-atendimento-fg: light-dark(#1b4da8, #93c5fd);
+  --st-cliente-bg: light-dark(#fef0c7, rgb(251 191 36 / 0.16));
+  --st-cliente-fg: light-dark(#8a3f0a, #fcd34d);
+  --st-resolvido-bg: light-dark(#d1fae5, rgb(74 222 154 / 0.15));
+  --st-resolvido-fg: light-dark(#0f5e3c, #6ee9b0);
+  --st-fechado-bg: light-dark(#eceaf2, rgb(155 163 176 / 0.16));
+  --st-fechado-fg: light-dark(#4a465c, #c3c9d4);
+
+  /* Barra lateral do desenho: texto claro sobre o índigo (claro) ou sobre o grafite (escuro) e verde do botão de destaque ao passar o mouse. */
+  --barra-texto: light-dark(#d9d3f0, #c5ccd6);
+  --barra-suave: light-dark(#b9aee0, #8f98a6);
+  --destaque-hover: light-dark(#1fbf76, #5ce8a4);
+  --sombra-cartao: light-dark(0 1px 2px rgb(28 24 48 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4));
 }
 
 :root[data-tema="claro"] {
@@ -71,6 +105,28 @@
   --color-neutro: var(--neutro);
   --color-nota-fundo: var(--nota-fundo);
   --color-nota-borda: var(--nota-borda);
+  --color-nota-texto: var(--nota-texto);
+  --color-bolha-agente: var(--bolha-agente);
+  --color-borda-forte: var(--borda-forte);
+  --color-hover-linha: var(--hover-linha);
+  --color-erro-texto: var(--erro-texto);
+  --color-urgente-fundo: var(--urgente-fundo);
+  --color-urgente-hover: var(--urgente-hover);
+  --color-st-novo-bg: var(--st-novo-bg);
+  --color-st-novo-fg: var(--st-novo-fg);
+  --color-st-atendimento-bg: var(--st-atendimento-bg);
+  --color-st-atendimento-fg: var(--st-atendimento-fg);
+  --color-st-cliente-bg: var(--st-cliente-bg);
+  --color-st-cliente-fg: var(--st-cliente-fg);
+  --color-st-resolvido-bg: var(--st-resolvido-bg);
+  --color-st-resolvido-fg: var(--st-resolvido-fg);
+  --color-st-fechado-bg: var(--st-fechado-bg);
+  --color-st-fechado-fg: var(--st-fechado-fg);
+
+  --color-barra-texto: var(--barra-texto);
+  --color-barra-suave: var(--barra-suave);
+  --color-destaque-hover: var(--destaque-hover);
+  --shadow-cartao: var(--sombra-cartao), 0 6px 20px light-dark(rgb(28 24 48 / 0.06), rgb(0 0 0 / 0.3));
 
   --color-indigo-marca: #2b117c;
   --color-verde-marca: #28db89;
@@ -78,6 +134,12 @@
   --font-sans: var(--fonte-inter), ui-sans-serif, system-ui, sans-serif;
   --radius-campo: 8px;
   --radius-cartao: 12px;
+}
+
+/* Rolagem fina da lista do menu lateral: não tira largura dos itens (D-068). */
+.barra-rolagem {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
 }
 
 body {
@@ -88,6 +150,7 @@ body {
 :focus-visible {
   outline: 2px solid var(--foco);
   outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--anel-halo);
 }
 
 /* Mensagem formatada (D-052): só as marcações permitidas em src/modulos/chamados/texto-rico.ts. */
