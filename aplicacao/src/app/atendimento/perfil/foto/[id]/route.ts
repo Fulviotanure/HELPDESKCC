@@ -16,6 +16,8 @@ export async function GET(_requisicao: Request, contexto: { params: Promise<{ id
     headers: {
       "content-type": foto.tipo,
       "x-content-type-options": "nosniff",
+      // Defesa em profundidade: se a foto fosse aberta direto, nada nela executa nem carrega recurso.
+      "content-security-policy": "default-src 'none'; sandbox",
       // A versão vai na URL (?v=); trocar a foto troca o endereço.
       "cache-control": "private, max-age=3600",
     },

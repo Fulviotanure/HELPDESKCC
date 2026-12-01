@@ -14,11 +14,12 @@ function arquivos(pasta: string): string[] {
   });
 }
 
+/** Comentários fora: a guarda citada num comentário não protege nada (auditoria da fase 5, B5: vale também para páginas e rotas). */
+const semComentarios = (fonte: string) => fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
 /** Corpo de cada função exportada de um arquivo "use server" (`export async function` ou `export const x = async`). */
 function acoesExportadas(fonte: string): { nome: string; corpo: string }[] {
-  // Comentários fora: a guarda citada num comentário não protege nada.
-  const semComentarios = fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  const partes = semComentarios.split(/\nexport (?:async function |const (?=\w+\s*=\s*async))/).slice(1);
+  const partes = semComentarios(fonte).split(/\nexport (?:async function |const (?=\w+\s*=\s*async))/).slice(1);
   return partes.map((p) => ({ nome: p.match(/^\w+/)?.[0] ?? "?", corpo: p }));
 }
 
@@ -66,7 +67,7 @@ describe("proteção das rotas e ações (critério 9)", () => {
       for (const arquivo of lista.filter((a) => /(page|route)\.tsx?$/.test(a))) {
         const caminho = relative(APP, arquivo).replaceAll("\\", "/");
         if (caminho in EXCECOES) continue;
-        if (!guarda.test(readFileSync(arquivo, "utf-8"))) semGuarda.push(caminho);
+        if (!guarda.test(semComentarios(readFileSync(arquivo, "utf-8")))) semGuarda.push(caminho);
       }
     }
     expect(semGuarda).toEqual([]);

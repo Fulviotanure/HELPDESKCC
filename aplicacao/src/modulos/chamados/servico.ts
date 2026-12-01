@@ -200,7 +200,7 @@ export interface DadosAbertura {
   origem: string;
   interno?: boolean;
   tags?: string[];
-  /** Solicitantes além do principal (D-058). A tela de abertura ainda não os envia: entram pela tela do ticket. */
+  /** Solicitantes além do principal (D-058). Como adicionar pela tela do ticket, exige também chamados.ver_todos (D-067). */
   solicitantesAdicionaisIds?: string[];
   campos?: ValoresCampos;
 }
@@ -210,6 +210,8 @@ export type ResultadoAbertura = { id: string; numero: number } | { erros: ErrosC
 /** Abertura pelo agente (telefone, WhatsApp, e-mail, interno). Entra na fila de entrada (D-038). */
 export async function abrirChamado(autor: AutorDaAcao, dados: DadosAbertura): Promise<ResultadoAbertura> {
   garantirPermissao(autor, "chamados.editar");
+  // Acrescentar solicitante dá acesso de cliente ao ticket no portal: a mesma exigência de adicionarSolicitante (auditoria da fase 5, M1).
+  if ((dados.solicitantesAdicionaisIds ?? []).length > 0) garantirPermissao(autor, "chamados.ver_todos");
   const erros: ErrosCampos = {};
 
   const assunto = normalizarAssunto(dados.assunto ?? "");

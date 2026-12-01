@@ -95,3 +95,38 @@ describe("foto de perfil", () => {
     expect(await lerFoto(alvo)).toBeNull();
   });
 });
+
+describe("quem pode ter a foto lida por endereço (auditoria da fase 5, B1)", () => {
+  it("pessoa excluída, bloqueada ou que não é agente não tem a foto entregue", async () => {
+    const bloqueada = await novaPessoa();
+    const cliente = await novaPessoa();
+    const excluida = await novaPessoa();
+    for (const id of [bloqueada, cliente, excluida]) await salvarFoto(id, JPEG);
+    expect(await lerFoto(bloqueada)).not.toBeNull();
+
+    await banco.pessoa.update({ where: { id: bloqueada }, data: { situacaoAcesso: "BLOQUEADA" } });
+    await banco.pessoa.update({ where: { id: cliente }, data: { tipo: "CLIENTE" } });
+    await banco.pessoa.update({ where: { id: excluida }, data: { excluidoEm: new Date() } });
+    for (const id of [bloqueada, cliente, excluida]) expect(await lerFoto(id)).toBeNull();
+    expect(await lerFoto(pessoaId)).not.toBeNull(); // quem continua agente ativo segue com a foto
+  });
+
+  it("excluir a pessoa apaga a foto dela", async () => {
+    const { excluirPessoa } = await import("@/modulos/pessoas/servico");
+    const { carregarPessoaLogada } = await import("./sessao");
+    const admin = await banco.pessoa.create({
+      data: {
+        nome: `Admin foto ${randomUUID().slice(0, 6)}`,
+        email: `adm-${randomUUID()}@conciliadorcontabil.com.br`,
+        tipo: "AGENTE",
+        perfilAcessoId: (await banco.perfilAcesso.findFirstOrThrow({ where: { nome: "Administradores" } })).id,
+        situacaoAcesso: "ATIVA",
+      },
+    });
+    const alvo = await novaPessoa();
+    await salvarFoto(alvo, PNG);
+    expect(await banco.fotoPessoa.count({ where: { pessoaId: alvo } })).toBe(1);
+    await excluirPessoa((await carregarPessoaLogada(admin.id))!, alvo);
+    expect(await banco.fotoPessoa.count({ where: { pessoaId: alvo } })).toBe(0);
+  });
+});

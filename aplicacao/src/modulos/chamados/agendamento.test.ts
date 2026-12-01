@@ -66,7 +66,7 @@ describe("texto do agendamento", () => {
 
 describe("limites", () => {
   it("o sino lembra até o fim de amanhã", () => {
-    expect(fimDeAmanha(AGORA).toISOString()).toBe("2026-12-04T02:59:00.000Z"); // 03/12 23:59 em Brasília
+    expect(fimDeAmanha(AGORA).toISOString()).toBe("2026-12-04T02:59:59.999Z"); // 03/12 23:59:59,999 em Brasília
   });
 
   it("não aceita passado nem mais de um ano à frente", () => {

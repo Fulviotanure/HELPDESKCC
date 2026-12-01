@@ -24,8 +24,17 @@ export async function removerFoto(pessoaId: string): Promise<void> {
   await banco.fotoPessoa.deleteMany({ where: { pessoaId } });
 }
 
+/**
+ * Só entrega a foto de agente que continua ativo: pessoa excluída, bloqueada ou que deixou de ser agente não tem a foto lida
+ * por endereço (auditoria da fase 5, B1). A exclusão da pessoa também apaga a foto (`excluirPessoa`).
+ */
 export async function lerFoto(pessoaId: string): Promise<{ tipo: string; dados: Buffer; atualizadaEm: Date } | null> {
-  return banco.fotoPessoa.findUnique({ where: { pessoaId }, select: { tipo: true, dados: true, atualizadaEm: true } }).then((f) => (f ? { ...f, dados: Buffer.from(f.dados) } : null));
+  return banco.fotoPessoa
+    .findFirst({
+      where: { pessoaId, pessoa: { excluidoEm: null, tipo: "AGENTE", situacaoAcesso: { notIn: ["BLOQUEADA", "RECUSADA"] } } },
+      select: { tipo: true, dados: true, atualizadaEm: true },
+    })
+    .then((f) => (f ? { ...f, dados: Buffer.from(f.dados) } : null));
 }
 
 /** Endereço da foto (com a versão, para o navegador trocar a imagem na hora) ou null se a pessoa não tem foto. */

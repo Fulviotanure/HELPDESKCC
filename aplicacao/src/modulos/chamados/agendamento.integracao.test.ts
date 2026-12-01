@@ -10,6 +10,7 @@ import { avisosDeAgendamento, contarAgendamentos } from "./agendamento-leitura";
 import { chamadoParaCliente, linhaDoTempoDoCliente } from "./cliente";
 import { abrirChamado, agendarRetorno, alterarStatus, assumir, aprovarSolucao, encaminhar, MENSAGEM_VERSAO, responder } from "./servico";
 import { listarChamadosDaVisao } from "./visoes/consulta";
+import { VISOES_DE_FABRICA } from "./visoes/definicoes";
 import { validarFiltro } from "./visoes/validacao";
 
 const sufixo = () => randomUUID().slice(0, 6);
@@ -206,6 +207,9 @@ describe("sino e fila Agendamentos", () => {
     const visao = await banco.visaoChamados.findFirstOrThrow({ where: { chaveFabrica: "agendamentos" } });
     expect(visao.colunas).toEqual(["numero", "assunto", "status", "responsavel", "agendadoPara"]);
     expect(validarFiltro(visao.filtros)).toHaveProperty("ok");
+    // A migração escreveu a visão à mão; ela tem de ser igual à definição do código (auditoria da fase 5, B4).
+    const definicao = VISOES_DE_FABRICA.find((v) => v.chave === "agendamentos")!;
+    expect(visao).toMatchObject({ nome: definicao.nome, filtros: definicao.filtros, colunas: definicao.colunas, ordenarPor: definicao.ordenarPor, ordemDescendente: definicao.ordemDescendente, ordem: definicao.ordem });
 
     const agente = await agente_(filaId);
     const longe = await ticket(agente);
@@ -247,3 +251,26 @@ describe("o cliente não vê o agendamento", () => {
 async function agente_(equipeId: string) {
   return agente(equipeId);
 }
+
+describe("sino: limites (auditoria da fase 5, B8)", () => {
+  it("muitos atrasados não escondem os retornos de hoje e de amanhã", async () => {
+    const agente = await agente_(filaId);
+    const comum = { solicitanteId: clienteId, organizacaoId: orgId, equipeId: filaId, responsavelId: agente.id, status: "EM_ATENDIMENTO" as const, descricao: "x", origem: "TELEFONE" as const };
+    await banco.chamado.createMany({
+      data: Array.from({ length: 25 }, (_, i) => ({ ...comum, assunto: `Atrasado do sino ${i} ${sufixo()}`, agendadoPara: daqui(-(i + 1)) })),
+    });
+    const amanha = await banco.chamado.create({ data: { ...comum, assunto: `Retorno de amanhã ${sufixo()}`, agendadoPara: daqui(20) } });
+
+    const avisos = await avisosDeAgendamento(agente.id);
+    expect(avisos.filter((a) => new Date(a.quando).getTime() <= Date.now())).toHaveLength(20); // os atrasados continuam limitados
+    expect(avisos.map((a) => a.numero)).toContain(amanha.numero); // mas o de amanhã aparece
+  });
+
+  it("o fim de amanhã vai até 23:59:59 (um retorno às 23:59:30 ainda entra)", async () => {
+    const { fimDeAmanha } = await import("./agendamento");
+    const agora = new Date("2026-12-01T15:00:00.000Z"); // 12:00 em Brasília
+    const ultimo = fimDeAmanha(agora);
+    expect(ultimo.toISOString()).toBe("2026-12-03T02:59:59.999Z");
+    expect(new Date("2026-12-03T02:59:30.000Z").getTime()).toBeLessThanOrEqual(ultimo.getTime());
+  });
+});

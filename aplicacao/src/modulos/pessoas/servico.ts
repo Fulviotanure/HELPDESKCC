@@ -402,6 +402,7 @@ export async function excluirPessoa(autor: AutorDaAcao, id: string): Promise<voi
   await alterarProtegendoAdministradores(alvo, async (tx) => {
     await tx.pessoa.update({ where: { id }, data: { excluidoEm: new Date() } });
     await tx.sessao.deleteMany({ where: { pessoaId: id } });
+    await tx.fotoPessoa.deleteMany({ where: { pessoaId: id } }); // dado pessoal que não precisa ficar (D-069)
     await tx.convite.updateMany({ where: { pessoaId: id, usadoEm: null, invalidadoEm: null }, data: { invalidadoEm: new Date() } });
     await tx.historicoAcesso.create({
       data: { evento: "PESSOA_BLOQUEADA", autorId: autor.id, pessoaAlvoId: id, depois: { excluida: true } },

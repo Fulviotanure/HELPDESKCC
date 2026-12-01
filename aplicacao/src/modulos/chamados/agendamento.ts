@@ -111,9 +111,10 @@ export function rotuloDoAgendamento(quando: Date, agora: Date): string {
   return `${semana.charAt(0).toUpperCase()}${semana.slice(1)} ${diaMes(quando)}, ${hora}`;
 }
 
-/** Fim do dia de amanhã (23:59 em Brasília): o sino lembra dos retornos até aí. */
+/** Último instante de amanhã (23:59:59,999 em Brasília): o sino lembra dos retornos até aí. */
 export function fimDeAmanha(agora: Date): Date {
-  return deCampoLocal(`${diaSeguinte(diaEmBrasilia(agora))}T23:59`) ?? new Date(agora.getTime() + 48 * 3_600_000);
+  const aMinuto = deCampoLocal(`${diaSeguinte(diaEmBrasilia(agora))}T23:59`);
+  return aMinuto ? new Date(aMinuto.getTime() + 59_999) : new Date(agora.getTime() + 48 * 3_600_000);
 }
 
 /** Mensagem de erro se o instante não serve para agendar; null se serve. */

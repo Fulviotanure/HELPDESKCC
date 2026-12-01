@@ -16,13 +16,18 @@ export interface AvisoDeAgendamento {
   quando: string;
 }
 
+/** Até 20 atrasados e até 20 próximos: muitos atrasados não escondem os de hoje e de amanhã (auditoria da fase 5, B8). */
+const POR_GRUPO = 20;
+
 export async function avisosDeAgendamento(pessoaId: string, agora: Date = new Date()): Promise<AvisoDeAgendamento[]> {
-  const chamados = await banco.chamado.findMany({
-    where: { responsavelId: pessoaId, status: { in: [...STATUS_ABERTOS] }, agendadoPara: { not: null, lte: fimDeAmanha(agora) } },
-    orderBy: [{ agendadoPara: "asc" }, { numero: "asc" }],
-    take: 20,
-    select: { numero: true, assunto: true, agendadoPara: true, organizacao: { select: { nomeFantasia: true } } },
-  });
+  const base = { responsavelId: pessoaId, status: { in: [...STATUS_ABERTOS] } };
+  const select = { numero: true, assunto: true, agendadoPara: true, organizacao: { select: { nomeFantasia: true } } } as const;
+  const ordem = [{ agendadoPara: "asc" }, { numero: "asc" }] as const;
+  const [atrasados, proximos] = await Promise.all([
+    banco.chamado.findMany({ where: { ...base, agendadoPara: { not: null, lte: agora } }, orderBy: [...ordem], take: POR_GRUPO, select }),
+    banco.chamado.findMany({ where: { ...base, agendadoPara: { gt: agora, lte: fimDeAmanha(agora) } }, orderBy: [...ordem], take: POR_GRUPO, select }),
+  ]);
+  const chamados = [...atrasados, ...proximos];
   return chamados.map((c) => ({
     numero: c.numero,
     assunto: c.assunto,

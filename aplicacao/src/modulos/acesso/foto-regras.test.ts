@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FOTO_MAX_BYTES, problemaDaFoto, tipoDaFoto } from "./foto-regras";
+import { dimensoesDaFoto, FOTO_MAX_BYTES, FOTO_MAX_LADO, problemaDaFoto, tipoDaFoto } from "./foto-regras";
 
 const preenchido = (inicio: number[], total = 64) => Uint8Array.from([...inicio, ...new Array(Math.max(0, total - inicio.length)).fill(0)]);
 
@@ -36,5 +36,47 @@ describe("problema da foto", () => {
     expect(problemaDaFoto(preenchido(JPEG, FOTO_MAX_BYTES + 1))).toMatch(/300 KB/);
     expect(problemaDaFoto(new Uint8Array(0))).toMatch(/Escolha uma imagem/);
     expect(problemaDaFoto(preenchido(GIF))).toMatch(/JPEG, PNG ou WebP/);
+  });
+});
+
+// Cabeçalhos mínimos, só com o que declara o tamanho (auditoria da fase 5, B2).
+const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const png = (l: number, a: number) => Uint8Array.from([...PNG, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, ...u32(l), ...u32(a), 8, 6, 0, 0, 0]);
+const jpeg = (l: number, a: number) =>
+  Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, ...new Array(14).fill(0), 0xff, 0xc0, 0x00, 0x11, 0x08, a >> 8, a & 255, l >> 8, l & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+const riff = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50];
+const webpLossy = (l: number, a: number) => Uint8Array.from([...riff, 0x56, 0x50, 0x38, 0x20, 0, 0, 0, 0, 0, 0, 0, 0x9d, 0x01, 0x2a, l & 255, l >> 8, a & 255, a >> 8, 0, 0]);
+const webpLossless = (l: number, a: number) => {
+  const w = l - 1;
+  const h = a - 1;
+  return Uint8Array.from([...riff, 0x56, 0x50, 0x38, 0x4c, 0, 0, 0, 0, 0x2f, w & 255, ((w >> 8) & 0x3f) | ((h & 3) << 6), (h >> 2) & 255, (h >> 10) & 0x0f, 0, 0, 0, 0, 0]);
+};
+const webpExtendido = (l: number, a: number) =>
+  Uint8Array.from([...riff, 0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, 0, 0, 0, 0, (l - 1) & 255, ((l - 1) >> 8) & 255, ((l - 1) >> 16) & 255, (a - 1) & 255, ((a - 1) >> 8) & 255, ((a - 1) >> 16) & 255, 0, 0]);
+
+describe("tamanho declarado da foto (B2)", () => {
+  it("lê largura e altura de PNG, JPEG e WebP (lossy, lossless e extendido)", () => {
+    expect(dimensoesDaFoto(png(256, 200))).toEqual({ largura: 256, altura: 200 });
+    expect(dimensoesDaFoto(jpeg(256, 200))).toEqual({ largura: 256, altura: 200 });
+    expect(dimensoesDaFoto(webpLossy(256, 200))).toEqual({ largura: 256, altura: 200 });
+    expect(dimensoesDaFoto(webpLossless(256, 200))).toEqual({ largura: 256, altura: 200 });
+    expect(dimensoesDaFoto(webpExtendido(256, 200))).toEqual({ largura: 256, altura: 200 });
+    expect(dimensoesDaFoto(webpLossless(16384, 16384))).toEqual({ largura: 16384, altura: 16384 });
+  });
+
+  it("cabeçalho ilegível ou truncado não dá dimensão (e a foto não é recusada por isso)", () => {
+    expect(dimensoesDaFoto(preenchido(JPEG))).toBeNull();
+    expect(dimensoesDaFoto(preenchido(PNG))).toBeNull();
+    expect(dimensoesDaFoto(preenchido(WEBP))).toBeNull();
+    expect(problemaDaFoto(preenchido(JPEG))).toBeNull();
+  });
+
+  it("serve até FOTO_MAX_LADO e recusa acima, em qualquer formato", () => {
+    for (const fazer of [png, jpeg, webpLossy, webpLossless, webpExtendido]) {
+      expect(problemaDaFoto(fazer(FOTO_MAX_LADO, FOTO_MAX_LADO))).toBeNull();
+      expect(problemaDaFoto(fazer(FOTO_MAX_LADO + 1, 10))).toMatch(/1024 px/);
+      expect(problemaDaFoto(fazer(10, FOTO_MAX_LADO + 1))).toMatch(/1024 px/);
+    }
+    expect(problemaDaFoto(jpeg(30000, 30000))).toMatch(/1024 px/);
   });
 });
