@@ -1,0 +1,35 @@
+import "server-only";
+import { banco } from "@/lib/banco";
+import { ErroValidacao } from "@/lib/erros";
+import { problemaDaFoto, tipoDaFoto } from "./foto-regras";
+
+/**
+ * Foto de perfil do agente (D-069). Cada pessoa só mexe na própria (quem chama passa o id da sessão, nunca um id
+ * vindo do formulário). O conteúdo é conferido aqui pelos bytes; o banco confere tamanho e tipo de novo.
+ */
+
+export async function salvarFoto(pessoaId: string, bytes: Uint8Array): Promise<void> {
+  const problema = problemaDaFoto(bytes);
+  if (problema) throw new ErroValidacao(problema);
+  const tipo = tipoDaFoto(bytes)!;
+  const dados = Buffer.from(bytes);
+  await banco.fotoPessoa.upsert({
+    where: { pessoaId },
+    create: { pessoaId, tipo, dados },
+    update: { tipo, dados, atualizadaEm: new Date() },
+  });
+}
+
+export async function removerFoto(pessoaId: string): Promise<void> {
+  await banco.fotoPessoa.deleteMany({ where: { pessoaId } });
+}
+
+export async function lerFoto(pessoaId: string): Promise<{ tipo: string; dados: Buffer; atualizadaEm: Date } | null> {
+  return banco.fotoPessoa.findUnique({ where: { pessoaId }, select: { tipo: true, dados: true, atualizadaEm: true } }).then((f) => (f ? { ...f, dados: Buffer.from(f.dados) } : null));
+}
+
+/** Endereço da foto (com a versão, para o navegador trocar a imagem na hora) ou null se a pessoa não tem foto. */
+export async function enderecoDaFoto(pessoaId: string): Promise<string | null> {
+  const f = await banco.fotoPessoa.findUnique({ where: { pessoaId }, select: { atualizadaEm: true } });
+  return f ? `/atendimento/perfil/foto/${pessoaId}?v=${f.atualizadaEm.getTime()}` : null;
+}

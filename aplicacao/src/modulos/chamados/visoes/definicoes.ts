@@ -7,13 +7,15 @@ import type { OrigemChamado, StatusChamado, UrgenciaChamado } from "@/generated/
 
 /** Catálogo fechado de colunas. A ordem aqui é a da lista de escolha na configuração. */
 export const COLUNAS = {
-  numero: { rotulo: "Número" },
+  numero: { rotulo: "Nº" },
   assunto: { rotulo: "Assunto" },
   status: { rotulo: "Status" },
   solicitante: { rotulo: "Solicitante" },
   organizacao: { rotulo: "Empresa" },
   // "Agente": quem assumiu; vazio aparece como "Não assumido" (D-051).
   responsavel: { rotulo: "Agente" },
+  // Retorno agendado ao cliente (D-054, D-070).
+  agendadoPara: { rotulo: "Agendamento" },
   equipe: { rotulo: "Fila" },
   servico: { rotulo: "Serviço" },
   tipo: { rotulo: "Tipo" },
@@ -55,6 +57,7 @@ export type Condicao =
   | { campo: "interno"; valor: boolean }
   | { campo: "aguardandoAgente"; valor: boolean }
   | { campo: "novoNaFila"; valor: boolean }
+  | { campo: "agendado"; valor: boolean }
   | { campo: "criadoEm" | "atualizadoEm"; ultimosDias?: number; de?: string; ate?: string };
 
 export interface Filtro {
@@ -73,6 +76,7 @@ export interface VisaoDeFabrica {
 
 const DO_AGENTE = { campo: "responsavel", valores: [EU] } as const satisfies Condicao;
 
+// D-068: colunas no formato do desenho (Nº, Assunto com empresa e solicitante embaixo, Status, Agente e a data da visão).
 export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
   {
     chave: "novos",
@@ -84,7 +88,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
         { campo: "status", valores: [...STATUS_ABERTOS] },
       ],
     },
-    colunas: ["numero", "assunto", "organizacao", "solicitante", "servico", "responsavel", "criadoEm"],
+    colunas: ["numero", "assunto", "status", "responsavel", "criadoEm"],
     ordenarPor: "criadoEm",
     ordemDescendente: false,
     ordem: 1,
@@ -93,7 +97,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     chave: "atribuidos",
     nome: "Atribuídos a mim",
     filtros: { condicoes: [DO_AGENTE, { campo: "status", valores: ["EM_ATENDIMENTO", "AGUARDANDO_CLIENTE"] }] },
-    colunas: ["numero", "assunto", "organizacao", "status", "atualizadoEm"],
+    colunas: ["numero", "assunto", "status", "responsavel", "atualizadoEm"],
     ordenarPor: "atualizadoEm",
     ordemDescendente: true,
     ordem: 2,
@@ -102,7 +106,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     chave: "aguardando-agente",
     nome: "Aguardando agente",
     filtros: { condicoes: [DO_AGENTE, { campo: "aguardandoAgente", valor: true }] },
-    colunas: ["numero", "assunto", "organizacao", "aguardandoAgenteDesde"],
+    colunas: ["numero", "assunto", "status", "responsavel", "aguardandoAgenteDesde"],
     ordenarPor: "aguardandoAgenteDesde",
     ordemDescendente: false,
     ordem: 3,
@@ -111,7 +115,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     chave: "concluidos",
     nome: "Concluídos",
     filtros: { condicoes: [DO_AGENTE, { campo: "status", valores: ["RESOLVIDO"] }] },
-    colunas: ["numero", "assunto", "organizacao", "resolvidoEm"],
+    colunas: ["numero", "assunto", "status", "responsavel", "resolvidoEm"],
     ordenarPor: "resolvidoEm",
     ordemDescendente: true,
     ordem: 4,
@@ -120,7 +124,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     chave: "finalizados",
     nome: "Finalizados",
     filtros: { condicoes: [DO_AGENTE, { campo: "status", valores: ["FECHADO"] }] },
-    colunas: ["numero", "assunto", "organizacao", "fechadoEm"],
+    colunas: ["numero", "assunto", "status", "responsavel", "fechadoEm"],
     ordenarPor: "fechadoEm",
     ordemDescendente: true,
     ordem: 5,
@@ -129,7 +133,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     chave: "todos",
     nome: "Todos",
     filtros: { condicoes: [{ campo: "equipe", valores: [FILA_ATUAL] }] },
-    colunas: ["numero", "assunto", "organizacao", "status", "responsavel", "atualizadoEm"],
+    colunas: ["numero", "assunto", "status", "responsavel", "atualizadoEm"],
     ordenarPor: "atualizadoEm",
     ordemDescendente: true,
     ordem: 6,
@@ -139,7 +143,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     chave: "urgentes",
     nome: "Urgentes",
     filtros: { condicoes: [{ campo: "equipe", valores: [FILA_ATUAL] }, { campo: "urgencia", valores: ["URGENTE"] }, { campo: "status", valores: [...STATUS_ABERTOS] }] },
-    colunas: ["numero", "assunto", "organizacao", "status", "responsavel", "atualizadoEm"],
+    colunas: ["numero", "assunto", "status", "responsavel", "atualizadoEm"],
     ordenarPor: "atualizadoEm",
     ordemDescendente: true,
     ordem: 7,
@@ -148,9 +152,19 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     chave: "nao-assumidos",
     nome: "Não assumidos",
     filtros: { condicoes: [{ campo: "equipe", valores: [FILA_ATUAL] }, { campo: "responsavel", valores: [SEM_RESPONSAVEL] }, { campo: "status", valores: [...STATUS_ABERTOS] }] },
-    colunas: ["numero", "assunto", "organizacao", "solicitante", "servico", "criadoEm"],
+    colunas: ["numero", "assunto", "status", "responsavel", "criadoEm"],
     ordenarPor: "criadoEm",
     ordemDescendente: false,
     ordem: 8,
+  },
+  // D-054, D-070: os meus tickets abertos com retorno marcado; o mais próximo (ou atrasado) primeiro.
+  {
+    chave: "agendamentos",
+    nome: "Agendamentos",
+    filtros: { condicoes: [DO_AGENTE, { campo: "agendado", valor: true }, { campo: "status", valores: [...STATUS_ABERTOS] }] },
+    colunas: ["numero", "assunto", "status", "responsavel", "agendadoPara"],
+    ordenarPor: "agendadoPara",
+    ordemDescendente: false,
+    ordem: 9,
   },
 ];

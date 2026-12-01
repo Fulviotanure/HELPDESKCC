@@ -67,6 +67,7 @@ function validarCondicao(bruta: unknown): Resultado<Condicao> {
     case "interno":
     case "aguardandoAgente":
     case "novoNaFila":
+    case "agendado":
       return typeof c.valor === "boolean" ? { ok: { campo: c.campo, valor: c.valor } } : { erro: `Valor inválido em ${c.campo}.` };
     case "criadoEm":
     case "atualizadoEm": {

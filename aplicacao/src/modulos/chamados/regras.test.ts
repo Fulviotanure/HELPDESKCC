@@ -4,10 +4,27 @@ import {
   normalizarTags,
   normalizarTexto,
   normalizarValorCampo,
+  rotuloDoCanal,
   STATUS,
   statusAberto,
   transicaoPermitida,
 } from "./regras";
+
+describe("canal da mensagem na conversa (D-064)", () => {
+  it("e-mail, WhatsApp e telefone aparecem pelo nome; o resto é Sistema", () => {
+    expect(rotuloDoCanal("EMAIL")).toBe("E-mail");
+    expect(rotuloDoCanal("WHATSAPP")).toBe("WhatsApp");
+    expect(rotuloDoCanal("TELEFONE")).toBe("Telefone");
+    expect(rotuloDoCanal("PORTAL")).toBe("Sistema");
+    expect(rotuloDoCanal("INTERNO")).toBe("Sistema");
+    expect(rotuloDoCanal("API")).toBe("Sistema");
+  });
+
+  it("mensagem sem canal gravado (anterior à coluna) é Sistema", () => {
+    expect(rotuloDoCanal(null)).toBe("Sistema");
+    expect(rotuloDoCanal(undefined)).toBe("Sistema");
+  });
+});
 
 describe("ciclo de status (critério 3)", () => {
   it("transições da especificação são aceitas", () => {

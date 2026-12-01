@@ -41,6 +41,15 @@ export const ROTULO_ORIGEM: Record<OrigemChamado, string> = {
   INTERNO: "Interno",
 };
 
+/**
+ * Canal mostrado em cada mensagem da conversa (D-064): "E-mail" quando veio por e-mail; WhatsApp e Telefone quando
+ * o agente registrou por esses meios; todo o resto (portal, atendimento, sem valor) é "Sistema".
+ */
+export function rotuloDoCanal(origem: OrigemChamado | null | undefined): string {
+  if (origem === "EMAIL" || origem === "WHATSAPP" || origem === "TELEFONE") return ROTULO_ORIGEM[origem];
+  return "Sistema";
+}
+
 /** D-050: só Normal e Urgente; qualquer agente com chamados.editar marca; o cliente não escolhe (entra Normal). */
 export const URGENCIAS = ["NORMAL", "URGENTE"] as const satisfies UrgenciaChamado[];
 export const STATUS = ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "FECHADO", "CANCELADO"] as const;
@@ -93,8 +102,12 @@ export const LIMITES = {
   motivoMin: 5,
   tagMax: 50,
   tagsPorChamado: 10,
-  observadoresPorChamado: 20,
+  /** Solicitantes além do principal (D-058). */
+  solicitantesAdicionaisPorChamado: 20,
 } as const;
+
+/** Id no formato UUID, sem folga: uma cadeia de 36 hífens não passa e não chega ao banco (auditoria da fase 3, B5). */
+export const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Assunto: espaços normalizados; null se fora de 10 a 150 caracteres. */
 export function normalizarAssunto(texto: string): string | null {

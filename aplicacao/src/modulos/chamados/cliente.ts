@@ -3,16 +3,16 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { StatusChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
 import { lerNumeroChamado } from "./numero";
-import { ROTULO_STATUS_PORTAL } from "./regras";
+import { REGEX_UUID, ROTULO_STATUS_PORTAL } from "./regras";
 
 /**
  * Única porta de leitura de um chamado para o cliente (critério 6). Lista fechada de campos (`select`), nunca
  * espalha o registro: nota interna, eventos internos, campos internos e chamados internos não saem daqui.
- * A posse é conferida aqui dentro (auditoria da Etapa 2, M2): solicitante, observador, ou gestor (perfil com escopo
- * ORGANIZACAO e vínculo de gestor) da empresa do chamado. "Não existe" e "não é seu" têm a mesma resposta (null).
+ * A posse é conferida aqui dentro (auditoria da Etapa 2, M2): solicitante (principal ou adicional), ou gestor (perfil
+ * com escopo ORGANIZACAO e vínculo de gestor) da empresa do chamado. "Não existe" e "não é seu" têm a mesma resposta (null).
  */
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = REGEX_UUID;
 
 export interface ChamadoParaCliente {
   id: string;
@@ -27,7 +27,6 @@ export interface ChamadoParaCliente {
   servico: string | null;
   responsavel: string | null;
   justificativa: string | null;
-  tags: string[];
   campos: { nome: string; valor: string }[];
   criadoEm: Date;
   atualizadoEm: Date;
@@ -37,18 +36,25 @@ export type ItemLinhaDoTempoCliente =
   | { tipo: "mensagem"; id: string; texto: string; html: string | null; autor: string; daEquipe: boolean; criadoEm: Date }
   | { tipo: "status"; id: string; rotulo: string; criadoEm: Date };
 
-/** Papel do cliente no chamado (especificação 03, seção 3). Só o solicitante aprova ou recusa a solução. */
-export type PapelDoCliente = "SOLICITANTE" | "OBSERVADOR" | "GESTOR";
+/**
+ * Papel do cliente no chamado (especificação 03, seção 3). SOLICITANTE é o principal ou um adicional (D-060: o papel
+ * de observador foi extinto); qualquer solicitante aprova ou recusa a solução, o gestor não.
+ */
+export type PapelDoCliente = "SOLICITANTE" | "GESTOR";
 
 type ClienteDoBanco = Pick<typeof banco, "pessoa" | "chamado">;
 
 /** Permissão que deixa um agente usar o portal como solicitante (D-048). */
 export const PERMISSAO_PORTAL_AGENTE = "portal.usar_como_cliente";
 
-/** Quem está no portal: empresas em que é gestor (vazio para cliente comum e para agente). */
+/**
+ * Quem está no portal: empresas em que tem vínculo hoje (o acesso como solicitante adicional depende dele, auditoria
+ * da fase 3, M1) e empresas em que é gestor (vazio para cliente comum e para agente).
+ */
 export interface PessoaDoPortal {
   id: string;
   tipo: "CLIENTE" | "AGENTE";
+  empresas: string[];
   empresasGestor: string[];
 }
 
@@ -63,18 +69,23 @@ export async function pessoaDoPortal(pessoaId: string, db: Pick<typeof banco, "p
     select: {
       tipo: true,
       perfilAcesso: { select: { escopoChamadosCliente: true, permissoes: { where: { chave: PERMISSAO_PORTAL_AGENTE }, select: { chave: true } } } },
-      vinculos: { where: { gestor: true }, select: { organizacaoId: true } },
+      vinculos: { select: { organizacaoId: true, gestor: true } },
     },
   });
   if (!p) return null;
-  if (p.tipo === "AGENTE") return p.perfilAcesso?.permissoes.length ? { id: pessoaId, tipo: "AGENTE", empresasGestor: [] } : null;
+  if (p.tipo === "AGENTE") return p.perfilAcesso?.permissoes.length ? { id: pessoaId, tipo: "AGENTE", empresas: [], empresasGestor: [] } : null;
   const gestor = p.perfilAcesso?.escopoChamadosCliente === "ORGANIZACAO";
-  return { id: pessoaId, tipo: "CLIENTE", empresasGestor: gestor ? p.vinculos.map((v) => v.organizacaoId) : [] };
+  return {
+    id: pessoaId,
+    tipo: "CLIENTE",
+    empresas: p.vinculos.map((v) => v.organizacaoId),
+    empresasGestor: gestor ? p.vinculos.filter((v) => v.gestor).map((v) => v.organizacaoId) : [],
+  };
 }
 
 /**
  * Regra única de posse do portal (D-047): quem usa o portal (`pessoaDoPortal`) e chamado público, e ela é
- * solicitante, observadora ou gestora da empresa do chamado. Aceita a transação de quem chama, para a conferência
+ * solicitante (principal ou adicional) ou gestora da empresa do chamado. Aceita a transação de quem chama, para a conferência
  * valer dentro dela. null = não vê (inclusive "não existe").
  */
 export async function papelDoCliente(clienteId: string, chamadoId: string, db: ClienteDoBanco = banco): Promise<PapelDoCliente | null> {
@@ -84,14 +95,18 @@ export async function papelDoCliente(clienteId: string, chamadoId: string, db: C
   if (!quem) return null;
   const chamado = await db.chamado.findUnique({
     where: { id: chamadoId },
-    select: { interno: true, solicitanteId: true, organizacaoId: true, observadores: { where: { pessoaId: clienteId }, select: { pessoaId: true } } },
+    select: { interno: true, solicitanteId: true, organizacaoId: true, solicitantesAdicionais: { where: { pessoaId: clienteId }, select: { pessoaId: true } } },
   });
   if (!chamado || chamado.interno) return null;
   if (chamado.solicitanteId === clienteId) return "SOLICITANTE";
-  // D-048: o agente no portal é só solicitante comum. Observador de chamado de cliente (permitido no atendimento)
-  // não o faz ver nem responder pelo caminho do cliente (auditoria da Etapa 3, M1).
+  // D-048: o agente no portal é só solicitante comum dos chamados que ele mesmo abriu. Ser solicitante adicional de
+  // chamado de cliente não o faz ver nem responder pelo caminho do cliente (auditoria da Etapa 3, M1); aliás, a
+  // regra de solicitantes.ts nem deixa um agente entrar em chamado público.
   if (quem.tipo === "AGENTE") return null;
-  if (chamado.observadores.length > 0) return "OBSERVADOR";
+  // Solicitante adicional: só enquanto ainda tem vínculo com a empresa do chamado (quem saiu da empresa perde o acesso,
+  // e uma linha que entrou sem passar por solicitantes.ts não abre chamado de outra empresa).
+  const daEmpresa = chamado.organizacaoId !== null && quem.empresas.includes(chamado.organizacaoId);
+  if (chamado.solicitantesAdicionais.length > 0 && daEmpresa) return "SOLICITANTE";
   return chamado.organizacaoId !== null && quem.empresasGestor.includes(chamado.organizacaoId) ? "GESTOR" : null;
 }
 
@@ -126,7 +141,6 @@ export async function chamadoParaCliente(clienteId: string, chamadoId: string): 
       atualizadoEm: true,
       servico: { select: { nome: true } },
       responsavel: { select: { nome: true } },
-      tags: { select: { tag: { select: { nome: true } } } },
       valores: { where: { campo: { visivelCliente: true } }, select: { valor: true, campo: { select: { nome: true } } } },
     },
   });
@@ -142,7 +156,6 @@ export async function chamadoParaCliente(clienteId: string, chamadoId: string): 
     servico: c.servico?.nome ?? null,
     responsavel: c.responsavel?.nome ?? null,
     justificativa: c.justificativa,
-    tags: c.tags.map((t) => t.tag.nome),
     campos: c.valores.map((v) => ({ nome: v.campo.nome, valor: v.valor })),
     criadoEm: c.criadoEm,
     atualizadoEm: c.atualizadoEm,
@@ -219,13 +232,17 @@ function paraItem(c: Prisma.ChamadoGetPayload<{ select: typeof SELECAO_ITEM }>):
 
 
 /**
- * Filtro de banco equivalente a `papelDoCliente` para listas: "meus" = solicitante ou observador; "empresa" soma os
+ * Filtro de banco equivalente a `papelDoCliente` para listas: "meus" = solicitante principal ou adicional; "empresa" soma os
  * chamados das empresas em que é gestor. Nunca chamado interno.
  */
 function filtroVisivel(quem: PessoaDoPortal, escopo: "meus" | "empresa"): Prisma.ChamadoWhereInput {
   // Agente no portal (D-048): só os que ele mesmo abriu.
   if (quem.tipo === "AGENTE") return { interno: false, solicitanteId: quem.id };
-  const ou: Prisma.ChamadoWhereInput[] = [{ solicitanteId: quem.id }, { observadores: { some: { pessoaId: quem.id } } }];
+  const ou: Prisma.ChamadoWhereInput[] = [
+    { solicitanteId: quem.id },
+    // Adicional: igual a papelDoCliente, só dos chamados das empresas a que ainda está vinculado.
+    { solicitantesAdicionais: { some: { pessoaId: quem.id } }, organizacaoId: { in: quem.empresas } },
+  ];
   if (escopo === "empresa" && quem.empresasGestor.length) ou.push({ organizacaoId: { in: quem.empresasGestor } });
   return { interno: false, OR: ou };
 }
@@ -288,15 +305,19 @@ export interface InicioCliente {
 }
 
 /**
- * Página Início: chamados em que a pessoa é solicitante ou observadora (a visão da empresa inteira fica na lista).
- * "Aguardando sua resposta" = Aguardando cliente + Resolvido à espera da aprovação dela (só o solicitante aprova).
+ * Página Início: chamados em que a pessoa é solicitante, principal ou adicional (a visão da empresa inteira fica na
+ * lista). "Aguardando sua resposta" = Aguardando cliente + Resolvido à espera da aprovação dela (qualquer solicitante
+ * aprova, o gestor não).
  */
 export async function inicioDoCliente(clienteId: string): Promise<InicioCliente | null> {
   const quem = await pessoaDoPortal(clienteId);
   if (!quem) return null;
   const meus = filtroVisivel(quem, "meus");
   const desde = new Date(Date.now() - DIAS_RESOLVIDOS_RECENTES * 24 * 60 * 60 * 1000);
-  const aguardandoMinhaAprovacao: Prisma.ChamadoWhereInput = { status: "RESOLVIDO", solicitanteId: clienteId };
+  const aguardandoMinhaAprovacao: Prisma.ChamadoWhereInput = {
+    status: "RESOLVIDO",
+    OR: [{ solicitanteId: clienteId }, { solicitantesAdicionais: { some: { pessoaId: clienteId } } }],
+  };
   const consulta = (where: Prisma.ChamadoWhereInput) =>
     banco.chamado.findMany({
       where: { AND: [meus, where] },

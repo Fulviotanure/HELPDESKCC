@@ -71,7 +71,8 @@ async function condicaoParaWhere(c: Condicao, ctx: ContextoVisao, servicos: () =
     case "organizacao":
       return { organizacaoId: { in: c.valores } };
     case "solicitante":
-      return { solicitanteId: { in: c.valores } };
+      // Principal ou adicional (D-058): o ticket aparece para qualquer um dos solicitantes.
+      return { OR: [{ solicitanteId: { in: c.valores } }, { solicitantesAdicionais: { some: { pessoaId: { in: c.valores } } } }] };
     case "tags":
       return { tags: { some: { tag: { nome: { in: c.valores } } } } };
     case "interno":
@@ -80,6 +81,8 @@ async function condicaoParaWhere(c: Condicao, ctx: ContextoVisao, servicos: () =
       return c.valor ? { aguardandoAgenteDesde: { not: null } } : { aguardandoAgenteDesde: null };
     case "novoNaFila":
       return c.valor ? { novoNaFilaDesde: { not: null } } : { novoNaFilaDesde: null };
+    case "agendado":
+      return c.valor ? { agendadoPara: { not: null } } : { agendadoPara: null };
     case "criadoEm":
     case "atualizadoEm": {
       const intervalo: Prisma.DateTimeFilter = {};
@@ -118,6 +121,7 @@ export function ordenacao(coluna: ChaveColuna, desc: boolean): Prisma.ChamadoOrd
     servico: { servico: { nome: sentido } },
     criadoEm: { criadoEm: sentido },
     atualizadoEm: { atualizadoEm: sentido },
+    agendadoPara: { agendadoPara: comNulos },
     aguardandoAgenteDesde: { aguardandoAgenteDesde: comNulos },
     primeiraRespostaEm: { primeiraRespostaEm: comNulos },
     resolvidoEm: { resolvidoEm: comNulos },
@@ -141,6 +145,11 @@ export async function whereDaBusca(busca: string | undefined): Promise<{ where: 
     LEFT JOIN organizacao o ON o.id = c."organizacaoId"
     WHERE sem_acento(c.assunto) LIKE sem_acento(${padrao})
        OR sem_acento(p.nome) LIKE sem_acento(${padrao})
+       OR EXISTS (
+         SELECT 1 FROM chamado_solicitante cs
+         JOIN pessoa ps ON ps.id = cs."pessoaId"
+         WHERE cs."chamadoId" = c.id AND sem_acento(ps.nome) LIKE sem_acento(${padrao})
+       )
        OR sem_acento(o."nomeFantasia") LIKE sem_acento(${padrao})
     ORDER BY c."atualizadoEm" DESC
     LIMIT ${LIMITE_BUSCA}`;
@@ -166,6 +175,7 @@ export const SELECAO_LISTA = {
   resolvidoEm: true,
   fechadoEm: true,
   versao: true,
+  agendadoPara: true,
   solicitante: { select: { nome: true } },
   organizacao: { select: { nomeFantasia: true } },
   responsavel: { select: { nome: true } },

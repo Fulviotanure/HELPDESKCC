@@ -15,6 +15,7 @@ import { obterChamadoParaAgente } from "./leitura";
 import type { AcaoResposta } from "./regras";
 import {
   abrirChamado,
+  adicionarSolicitante,
   alterarDados,
   alterarStatus,
   assumir,
@@ -23,6 +24,7 @@ import {
   MENSAGEM_VERSAO,
   registrarMensagemDoCliente,
   registrarNotaInterna,
+  removerSolicitante,
   responder,
 } from "./servico";
 
@@ -36,7 +38,7 @@ let filaTeste = "";
 let filaB = "";
 let orgId = "";
 let clienteId = "";
-let observadorClienteId = "";
+let adicionalClienteId = "";
 let s1 = ""; // folha com campo opcional (TEXTO)
 let s2 = ""; // folha com campo obrigatório (LISTA)
 let s3Pai = ""; // tem filho: não é escolhível
@@ -98,7 +100,7 @@ beforeAll(async () => {
 
   orgId = (await novaOrg()).id;
   clienteId = (await cliente([orgId])).id;
-  observadorClienteId = (await cliente([orgId])).id;
+  adicionalClienteId = (await cliente([orgId])).id;
 
   const m = sufixo();
   nomeS1 = `Serviço S1 ${m}`;
@@ -368,13 +370,13 @@ describe("mensagem do cliente em cada status (critério 5)", () => {
     expect((await ler(c.id)).aguardandoAgenteDesde).toEqual(desde);
   });
 
-  it("observador cliente pode mandar; ao deixar de ser observador, 'não encontrado'; cliente bloqueado e agente também", async () => {
+  it("solicitante adicional pode mandar; ao sair, 'não encontrado'; cliente bloqueado e agente também", async () => {
     const c = await abrir();
-    const r = await alterarDados(n1, c.id, { observadorIds: [observadorClienteId] });
+    const r = await adicionarSolicitante(n1, c.id, adicionalClienteId);
     expect(r).toHaveProperty("versao");
-    await registrarMensagemDoCliente(observadorClienteId, c.id, "Sou observador.");
-    await alterarDados(n1, c.id, { observadorIds: [] });
-    await expect(registrarMensagemDoCliente(observadorClienteId, c.id, "Ainda posso?")).rejects.toThrow(/não encontrado/);
+    await registrarMensagemDoCliente(adicionalClienteId, c.id, "Sou solicitante adicional.");
+    await removerSolicitante(n1, c.id, adicionalClienteId);
+    await expect(registrarMensagemDoCliente(adicionalClienteId, c.id, "Ainda posso?")).rejects.toThrow(/não encontrado/);
     // Solicitante bloqueado depois da abertura não manda mais mensagem.
     const bloqueado = await cliente([orgId]);
     const doBloqueado = await abrir({ solicitanteId: bloqueado.id });
@@ -655,7 +657,7 @@ describe("alterarDados: serviço e campos adicionais", () => {
   });
 });
 
-describe("tags e observadores", () => {
+describe("tags e solicitantes adicionais", () => {
   it("tags com maiúsculas e repetidas viram uma só, minúscula; lista vazia limpa; 11 tags é recusado", async () => {
     const nome = `Fechamento${sufixo()}`;
     const c = await abrir({ tags: [nome.toUpperCase(), nome, ` ${nome.toLowerCase()} `] });
@@ -669,12 +671,10 @@ describe("tags e observadores", () => {
     expect("erros" in r && r.erros.tags).toBeTruthy();
   });
 
-  it("solicitante na lista é ignorado; repetidos contam uma vez; pessoa excluída, sem tipo ou id inválido é recusado", async () => {
-    const c = await abrir();
-    const r = await alterarDados(n1, c.id, { observadorIds: [clienteId, observadorClienteId, observadorClienteId, agB.id] });
-    expect(r).toHaveProperty("versao");
-    const obs = await banco.chamadoObservador.findMany({ where: { chamadoId: c.id }, select: { pessoaId: true } });
-    expect(obs.map((o) => o.pessoaId).sort()).toEqual([observadorClienteId, agB.id].sort());
+  it("abertura com adicionais: o principal na lista é ignorado; repetidos contam uma vez; agente, pessoa excluída, sem tipo, id inválido e mais de 20 são recusados", async () => {
+    const c = await abrir({ solicitantesAdicionaisIds: [clienteId, adicionalClienteId, adicionalClienteId] });
+    const adicionais = await banco.chamadoSolicitante.findMany({ where: { chamadoId: c.id }, select: { pessoaId: true } });
+    expect(adicionais.map((o) => o.pessoaId)).toEqual([adicionalClienteId]);
 
     const excluida = await banco.pessoa.create({
       data: {
@@ -688,25 +688,26 @@ describe("tags e observadores", () => {
       },
     });
     const semTipo = await banco.pessoa.create({ data: { nome: "Sem tipo", email: `st-${randomUUID()}@cliente.exemplo`, situacaoAcesso: "PRIMEIRO_ACESSO" } });
-    for (const id of [excluida.id, semTipo.id, randomUUID(), "lixo"]) {
-      const x = await alterarDados(n1, c.id, { observadorIds: [id] });
-      expect("erros" in x && x.erros.observadorIds).toBeTruthy();
+    const base = { solicitanteId: clienteId, organizacaoId: orgId, servicoId: s1, assunto: "Chamado de teste dos adicionais", descricao: "Descrição fictícia.", origem: "TELEFONE" };
+    for (const id of [excluida.id, semTipo.id, randomUUID(), "lixo", agB.id]) {
+      const x = await abrirChamado(n1, { ...base, solicitantesAdicionaisIds: [id] });
+      expect("erros" in x && x.erros.solicitantesAdicionais).toBeTruthy();
     }
-    expect(await banco.chamadoObservador.count({ where: { chamadoId: c.id } })).toBe(2); // nada mudou
-    const muitos = await alterarDados(n1, c.id, { observadorIds: Array.from({ length: 21 }, () => randomUUID()) });
-    expect("erros" in muitos && muitos.erros.observadorIds).toMatch(/No máximo/);
+    const antes = await banco.chamado.count({ where: { assunto: base.assunto } });
+    const muitos = await abrirChamado(n1, { ...base, solicitantesAdicionaisIds: Array.from({ length: 21 }, () => randomUUID()) });
+    expect("erros" in muitos && muitos.erros.solicitantesAdicionais).toMatch(/No máximo/);
+    expect(await banco.chamado.count({ where: { assunto: base.assunto } })).toBe(antes); // nada foi aberto
   });
 });
 
-describe("observadores em ticket sem empresa", () => {
-  it("ticket interno de agente sem vínculo: cliente não vira observador; agente sim", async () => {
+describe("solicitantes adicionais em ticket sem empresa", () => {
+  it("ticket interno de agente sem vínculo: cliente não entra; agente sim", async () => {
     const semVinculo = await agente("Suporte – N2", []);
     await banco.vinculoOrganizacao.deleteMany({ where: { pessoaId: semVinculo.id } }); // só os vínculos deste agente fictício
     const c = await abrir({ solicitanteId: semVinculo.id, interno: true, origem: "INTERNO" });
     expect((await ler(c.id)).organizacaoId).toBeNull();
-    const r = await alterarDados(n1, c.id, { observadorIds: [observadorClienteId] });
-    expect("erros" in r && r.erros.observadorIds).toBeTruthy();
-    expect(await alterarDados(n1, c.id, { observadorIds: [agB.id] })).toHaveProperty("versao");
+    await expect(adicionarSolicitante(n1, c.id, adicionalClienteId)).rejects.toThrow(/não pode ser solicitante/);
+    expect(await adicionarSolicitante(n1, c.id, agB.id)).toHaveProperty("versao");
   });
 });
 

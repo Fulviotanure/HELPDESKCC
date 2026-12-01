@@ -11,6 +11,7 @@ import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { chamadoParaCliente, linhaDoTempoDoCliente } from "./cliente";
 import {
   abrirChamado,
+  adicionarSolicitante,
   alterarDados,
   alterarStatus,
   assumir,
@@ -153,6 +154,23 @@ describe("respostas e mensagens (critérios 4 e 5)", () => {
     expect(c.novoNaFilaDesde).toBeNull();
   });
 
+  it("cada mensagem guarda o canal (D-064): agente e nota pelo sistema, cliente pelo portal", async () => {
+    const { id } = await abrir();
+    await responder(n1, id, "Resposta pública.");
+    await registrarNotaInterna(n1, id, "Nota interna.");
+    await registrarMensagemDoCliente(clienteId, id, "Resposta do cliente.");
+    const canais = await banco.interacao.findMany({
+      where: { chamadoId: id, tipo: { in: ["MENSAGEM_PUBLICA", "NOTA_INTERNA"] } },
+      orderBy: { criadoEm: "asc" },
+      select: { texto: true, origem: true },
+    });
+    expect(canais.map((i) => [i.texto, i.origem])).toEqual([
+      ["Resposta pública.", "INTERNO"],
+      ["Nota interna.", "INTERNO"],
+      ["Resposta do cliente.", "PORTAL"],
+    ]);
+  });
+
   it("mensagem do cliente volta Aguardando cliente/Resolvido para Em atendimento e marca aguardando agente", async () => {
     const { id } = await abrir();
     await assumir(n1, id);
@@ -280,12 +298,12 @@ describe("vazamento para o cliente (critério 6)", () => {
 });
 
 describe("posse na leitura do cliente (auditoria M2)", () => {
-  it("outro cliente da mesma empresa não vê; observador e gestor com escopo da empresa veem; id inválido = null", async () => {
+  it("outro cliente da mesma empresa não vê; solicitante adicional e gestor com escopo da empresa veem; id inválido = null", async () => {
     const { id } = await abrir();
     expect(await chamadoParaCliente(outroClienteId, id)).toBeNull();
     expect(await chamadoParaCliente(outroClienteId, "nao-e-uuid")).toBeNull();
 
-    await alterarDados(n1, id, { observadorIds: [outroClienteId] });
+    await adicionarSolicitante(n1, id, outroClienteId);
     expect(await chamadoParaCliente(outroClienteId, id)).not.toBeNull();
 
     const gestor = await banco.pessoa.create({
@@ -302,15 +320,15 @@ describe("posse na leitura do cliente (auditoria M2)", () => {
   });
 });
 
-describe("observadores (auditoria M1)", () => {
-  it("cliente de outra empresa não vira observador; agente pode", async () => {
+describe("solicitantes adicionais (auditoria M1, D-060)", () => {
+  it("cliente de outra empresa não entra; agente também não, em chamado público", async () => {
     const { id } = await abrir();
     const outraOrg = await banco.organizacao.create({
       data: { tipo: "EMPRESA", nomeFantasia: "Outra", razaoSocial: "Outra Ltda", cnpjCpf: completarCnpj(String(Math.floor(Math.random() * 1e8)).padStart(8, "0") + "0003") },
     });
     const deFora = await cliente([outraOrg.id]);
-    const r = await alterarDados(n1, id, { observadorIds: [deFora.id] });
-    expect("erros" in r && r.erros.observadorIds).toBeTruthy();
-    expect("versao" in (await alterarDados(n1, id, { observadorIds: [n2.id] }))).toBe(true);
+    await expect(adicionarSolicitante(n1, id, deFora.id)).rejects.toThrow(/não pode ser solicitante/);
+    await expect(adicionarSolicitante(n1, id, n2.id)).rejects.toThrow(/não pode ser solicitante/);
+    expect(await banco.chamadoSolicitante.count({ where: { chamadoId: id } })).toBe(0);
   });
 });

@@ -1,6 +1,8 @@
 // Portal do cliente, passo 1 (especificação 03, critérios 1, 2, 3 e 6): regra única de posse, isolamento entre
 // empresas, leitura por número e resposta do gestor.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { banco } from "@/lib/banco";
 import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
@@ -16,9 +18,13 @@ import {
   papelDoCliente,
   pessoaDoPortal,
 } from "./cliente";
+import { obterChamadoParaAgente } from "./leitura";
+import { candidatosASolicitante, validarSolicitantesAdicionais } from "./solicitantes";
+import { whereDaBusca } from "./visoes/consulta";
 import {
   abrirChamado,
   abrirChamadoPeloCliente,
+  adicionarSolicitante,
   alterarDados,
   alterarStatus,
   aprovarSolucao,
@@ -27,6 +33,7 @@ import {
   registrarMensagemDoCliente,
   editarNotaInterna,
   registrarNotaInterna,
+  removerSolicitante,
   responder,
 } from "./servico";
 
@@ -41,7 +48,7 @@ interface Empresa {
   orgId: string;
   comum: string; // cliente comum, solicitante
   colega: string; // cliente comum da mesma empresa, sem relação com o chamado
-  observador: string;
+  adicional: string; // solicitante adicional (D-060)
   gestor: string;
   chamado: { id: string; numero: number };
   interno: { id: string; numero: number };
@@ -88,11 +95,11 @@ async function montarEmpresa(): Promise<Empresa> {
   });
   const comum = await pessoaCliente(org.id);
   const colega = await pessoaCliente(org.id);
-  const observador = await pessoaCliente(org.id);
+  const adicional = await pessoaCliente(org.id);
   const gestor = await pessoaCliente(org.id, { perfil: "Clientes Gestores", gestor: true });
-  const chamado = await abrir(comum, org.id, { observadorIds: [observador], campos: { [campoInterno]: "CAMPO_INTERNO_SECRETO" } });
+  const chamado = await abrir(comum, org.id, { solicitantesAdicionaisIds: [adicional], campos: { [campoInterno]: "CAMPO_INTERNO_SECRETO" } });
   const interno = await abrir(comum, org.id, { origem: "INTERNO" });
-  return { orgId: org.id, comum, colega, observador, gestor, chamado, interno };
+  return { orgId: org.id, comum, colega, adicional, gestor, chamado, interno };
 }
 
 beforeAll(async () => {
@@ -122,9 +129,9 @@ beforeAll(async () => {
 afterAll(() => banco.$disconnect());
 
 describe("papel do cliente (critério 2)", () => {
-  it("solicitante, observador e gestor têm o papel certo; colega comum não vê", async () => {
+  it("solicitante principal e adicional (D-060) e gestor têm o papel certo; colega comum não vê", async () => {
     expect(await papelDoCliente(A.comum, A.chamado.id)).toBe("SOLICITANTE");
-    expect(await papelDoCliente(A.observador, A.chamado.id)).toBe("OBSERVADOR");
+    expect(await papelDoCliente(A.adicional, A.chamado.id)).toBe("SOLICITANTE");
     expect(await papelDoCliente(A.gestor, A.chamado.id)).toBe("GESTOR");
     expect(await papelDoCliente(A.colega, A.chamado.id)).toBeNull();
   });
@@ -153,9 +160,43 @@ describe("papel do cliente (critério 2)", () => {
   });
 });
 
+describe("dados só do atendimento: DB da empresa e tags; solicitantes adicionais (D-055, D-058, D-059, D-060)", () => {
+  it("o agente lê o DB da empresa; o cliente nunca recebe DB nem tags", async () => {
+    const nomeDb = `cont_teste_${sufixo()}`;
+    const tag = `etiqueta-${sufixo()}`;
+    await banco.organizacao.update({ where: { id: A.orgId }, data: { bancoDados: nomeDb, bancoDados2: `${nomeDb}_2` } });
+    const c = await abrir(A.comum, A.orgId, { tags: [tag], solicitantesAdicionaisIds: [A.adicional] });
+
+    const agente = await obterChamadoParaAgente(n1, String(c.numero));
+    expect(agente?.organizacao).toMatchObject({ bancoDados: nomeDb, bancoDados2: `${nomeDb}_2` });
+    // Tags continuam gravadas, mas não saem para a tela do ticket; o observador não existe mais (D-060), o
+    // solicitante adicional sai com nome e e-mail.
+    expect(agente).not.toHaveProperty("tags");
+    expect(agente).not.toHaveProperty("observadores");
+    expect(await banco.chamadoTag.count({ where: { chamadoId: c.id } })).toBe(1);
+    expect(agente?.solicitantesAdicionais.map((s) => s.pessoa.id)).toEqual([A.adicional]);
+    expect(await banco.chamadoObservador.count({ where: { chamadoId: c.id } })).toBe(0);
+
+    for (const quem of [A.comum, A.adicional, A.gestor]) {
+      const lido = await chamadoParaCliente(quem, c.id);
+      expect(lido).not.toBeNull();
+      expect(lido).not.toHaveProperty("tags");
+      const texto = JSON.stringify(lido);
+      expect(texto).not.toContain(nomeDb);
+      expect(texto).not.toContain(tag);
+    }
+  });
+
+  it("empresa sem DB informado: o agente recebe vazio, sem erro", async () => {
+    const c = await abrir(B.comum, B.orgId);
+    const agente = await obterChamadoParaAgente(n1, String(c.numero));
+    expect(agente?.organizacao).toMatchObject({ bancoDados: null, bancoDados2: null });
+  });
+});
+
 describe("isolamento entre empresas (critério 1)", () => {
   it("ninguém da empresa B lê o chamado da empresa A, por id ou por número", async () => {
-    for (const quem of [B.comum, B.colega, B.observador, B.gestor]) {
+    for (const quem of [B.comum, B.colega, B.adicional, B.gestor]) {
       expect(await papelDoCliente(quem, A.chamado.id)).toBeNull();
       expect(await chamadoParaCliente(quem, A.chamado.id)).toBeNull();
       expect(await linhaDoTempoDoCliente(quem, A.chamado.id)).toBeNull();
@@ -165,7 +206,7 @@ describe("isolamento entre empresas (critério 1)", () => {
 
   it("ninguém da empresa B responde no chamado da empresa A; a mensagem é a mesma de chamado inexistente", async () => {
     const inexistente = await registrarMensagemDoCliente(B.gestor, randomUUID(), "Oi").catch((e: Error) => e.message);
-    for (const quem of [B.comum, B.observador, B.gestor]) {
+    for (const quem of [B.comum, B.adicional, B.gestor]) {
       const alheio = await registrarMensagemDoCliente(quem, A.chamado.id, "Tentativa de outra empresa.").catch((e: Error) => e.message);
       expect(alheio).toBe(inexistente);
     }
@@ -209,9 +250,9 @@ describe("vazamento (critério 3)", () => {
     }
   });
 
-  it("gestor e observador não recebem nota interna nem campo interno", async () => {
+  it("gestor e solicitante adicional não recebem nota interna nem campo interno", async () => {
     await registrarNotaInterna(n1, A.chamado.id, "NOTA_INTERNA_SECRETA");
-    for (const quem of [A.gestor, A.observador]) {
+    for (const quem of [A.gestor, A.adicional]) {
       const tudo = JSON.stringify(await chamadoParaCliente(quem, A.chamado.id)) + JSON.stringify(await linhaDoTempoDoCliente(quem, A.chamado.id));
       expect(tudo).not.toContain("NOTA_INTERNA_SECRETA");
       expect(tudo).not.toContain("CAMPO_INTERNO_SECRETO");
@@ -220,15 +261,15 @@ describe("vazamento (critério 3)", () => {
 });
 
 describe("resposta do cliente (critério 6)", () => {
-  it("solicitante, observador e gestor respondem; a mensagem fica com o autor certo", async () => {
-    const c = await abrir(A.comum, A.orgId, { observadorIds: [A.observador] });
+  it("solicitante, solicitante adicional e gestor respondem; a mensagem fica com o autor certo", async () => {
+    const c = await abrir(A.comum, A.orgId, { solicitantesAdicionaisIds: [A.adicional] });
     await registrarMensagemDoCliente(A.comum, c.id, "Do solicitante.");
-    await registrarMensagemDoCliente(A.observador, c.id, "Do observador.");
+    await registrarMensagemDoCliente(A.adicional, c.id, "Do solicitante adicional.");
     await registrarMensagemDoCliente(A.gestor, c.id, "Do gestor.");
     const msgs = await banco.interacao.findMany({ where: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA" }, orderBy: { criadoEm: "asc" } });
     expect(msgs.map((m) => [m.texto, m.autorId])).toEqual([
       ["Do solicitante.", A.comum],
-      ["Do observador.", A.observador],
+      ["Do solicitante adicional.", A.adicional],
       ["Do gestor.", A.gestor],
     ]);
   });
@@ -311,11 +352,11 @@ describe("abertura pelo portal (critérios 4 e 5)", () => {
     expect(await papelDoCliente(A.colega, r.id)).toBe("SOLICITANTE");
   });
 
-  it("ignora tags, observadores, equipe, responsável, interno e solicitante enviados pelo cliente", async () => {
+  it("ignora tags, solicitantes adicionais, equipe, responsável, interno e solicitante enviados pelo cliente", async () => {
     const extra = {
       interno: true,
       tags: ["vip"],
-      observadorIds: [B.comum],
+      solicitantesAdicionaisIds: [B.comum],
       equipeId: randomUUID(),
       responsavelId: n1.id,
       solicitanteId: B.comum,
@@ -324,10 +365,10 @@ describe("abertura pelo portal (critérios 4 e 5)", () => {
     };
     const r = await abrirChamadoPeloCliente(A.colega, dados(extra) as never);
     if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
-    const c = await banco.chamado.findUniqueOrThrow({ where: { id: r.id }, include: { tags: true, observadores: true, equipe: true } });
+    const c = await banco.chamado.findUniqueOrThrow({ where: { id: r.id }, include: { tags: true, solicitantesAdicionais: true, equipe: true } });
     expect(c).toMatchObject({ interno: false, origem: "PORTAL", solicitanteId: A.colega, responsavelId: null });
     expect(c.tags).toEqual([]);
-    expect(c.observadores).toEqual([]);
+    expect(c.solicitantesAdicionais).toEqual([]);
     expect(c.equipe.nome).toBe("Suporte – N1");
   });
 
@@ -434,11 +475,21 @@ describe("aprovar solução (critério 7)", () => {
     await expect(banco.chamado.update({ where: { id: c.id }, data: { avaliacaoNota: 11 } })).rejects.toThrow();
   });
 
-  it("observador e gestor não aprovam; outra empresa recebe 'não encontrado'", async () => {
-    const c = await resolvido(A.comum, A.orgId, { observadorIds: [A.observador] });
-    await expect(aprovarSolucao(A.observador, c.id, 9)).rejects.toThrow(/Só quem abriu/);
-    await expect(aprovarSolucao(A.gestor, c.id, 9)).rejects.toThrow(/Só quem abriu/);
+  it("D-060: solicitante adicional aprova a solução; o fechamento fica com o autor dele", async () => {
+    const c = await resolvido(A.comum, A.orgId, { solicitantesAdicionaisIds: [A.adicional] });
+    await aprovarSolucao(A.adicional, c.id, 8, "Resolvido, obrigado.");
+    expect(await banco.chamado.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ status: "FECHADO", avaliacaoNota: 8 });
+    const evento = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, evento: "STATUS_ALTERADO" }, orderBy: { criadoEm: "desc" } });
+    expect(evento).toMatchObject({ autorId: A.adicional, depois: { status: "FECHADO" } });
+    // o principal que chega depois encontra o chamado já fechado
+    await expect(aprovarSolucao(A.comum, c.id, 9)).rejects.toThrow(/não está mais aguardando/);
+  });
+
+  it("gestor não aprova; outra empresa recebe 'não encontrado'", async () => {
+    const c = await resolvido(A.comum, A.orgId, { solicitantesAdicionaisIds: [A.adicional] });
+    await expect(aprovarSolucao(A.gestor, c.id, 9)).rejects.toThrow(/Só os solicitantes/);
     await expect(aprovarSolucao(B.gestor, c.id, 9)).rejects.toThrow(/não encontrado/);
+    await expect(aprovarSolucao(B.adicional, c.id, 9)).rejects.toThrow(/não encontrado/);
     await expect(aprovarSolucao(A.comum, randomUUID(), 9)).rejects.toThrow(/não encontrado/);
     expect((await banco.chamado.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("RESOLVIDO");
   });
@@ -466,11 +517,18 @@ describe("não resolvido (critério 8)", () => {
     expect(evento.depois).toMatchObject({ status: "EM_ATENDIMENTO", motivo: "Cliente informou que não foi resolvido" });
   });
 
-  it("comentário obrigatório; só o solicitante; só em Resolvido", async () => {
-    const c = await resolvido(A.comum, A.orgId, { observadorIds: [A.observador] });
+  it("D-060: solicitante adicional também recusa; a mensagem fica com o autor dele", async () => {
+    const c = await resolvido(A.comum, A.orgId, { solicitantesAdicionaisIds: [A.adicional] });
+    await recusarSolucao(A.adicional, c.id, "Ainda não resolveu para mim.");
+    expect((await banco.chamado.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("EM_ATENDIMENTO");
+    const msg = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA" }, orderBy: { criadoEm: "desc" } });
+    expect(msg).toMatchObject({ autorId: A.adicional, texto: "Ainda não resolveu para mim." });
+  });
+
+  it("comentário obrigatório; só solicitante (não o gestor); só em Resolvido", async () => {
+    const c = await resolvido(A.comum, A.orgId, { solicitantesAdicionaisIds: [A.adicional] });
     await expect(recusarSolucao(A.comum, c.id, "   ")).rejects.toThrow(/Conte o que/);
-    await expect(recusarSolucao(A.observador, c.id, "Não resolveu.")).rejects.toThrow(/Só quem abriu/);
-    await expect(recusarSolucao(A.gestor, c.id, "Não resolveu.")).rejects.toThrow(/Só quem abriu/);
+    await expect(recusarSolucao(A.gestor, c.id, "Não resolveu.")).rejects.toThrow(/Só os solicitantes/);
     await expect(recusarSolucao(B.comum, c.id, "Não resolveu.")).rejects.toThrow(/não encontrado/);
     await aprovarSolucao(A.comum, c.id, 9);
     await expect(recusarSolucao(A.comum, c.id, "Mudei de ideia.")).rejects.toThrow(/não está mais aguardando/);
@@ -486,12 +544,12 @@ describe("lista e Início (critério 10)", () => {
 
   const numeros = (itens: { numero: number }[] | undefined) => (itens ?? []).map((i) => i.numero).sort((a, b) => a - b);
 
-  it("cliente comum lista só os seus (solicitante ou observador), nunca interno", async () => {
+  it("cliente comum lista só os seus (solicitante principal ou adicional), nunca interno", async () => {
     const doColega = await abrir(E.colega, E.orgId);
-    const comoObservador = await abrir(E.colega, E.orgId, { observadorIds: [E.comum] });
+    const comoAdicional = await abrir(E.colega, E.orgId, { solicitantesAdicionaisIds: [E.comum] });
     const lista = await listarChamadosDoCliente(E.comum);
     expect(lista?.ehGestor).toBe(false);
-    expect(numeros(lista?.itens)).toEqual(numeros([E.chamado, comoObservador]));
+    expect(numeros(lista?.itens)).toEqual(numeros([E.chamado, comoAdicional]));
     expect(numeros(lista?.itens)).not.toContain(doColega.numero);
     expect(numeros(lista?.itens)).not.toContain(E.interno.numero);
     // pedir "empresa" sem ser gestor não amplia nada
@@ -538,7 +596,7 @@ describe("lista e Início (critério 10)", () => {
     expect((await listarChamadosDoCliente(muito, { pagina: 99 }))?.pagina).toBe(2);
   });
 
-  it("Início: aguardando (Aguardando cliente + Resolvido do solicitante), abertos e resolvidos recentes", async () => {
+  it("Início: aguardando (Aguardando cliente + Resolvido de que é solicitante, principal ou adicional), abertos e resolvidos recentes", async () => {
     const quem = await pessoaCliente(E.orgId);
     const aberto = await abrir(quem, E.orgId);
     const aguardando = await abrir(quem, E.orgId);
@@ -547,12 +605,15 @@ describe("lista e Início (critério 10)", () => {
     const paraAprovar = await resolvido(quem, E.orgId);
     const fechado = await resolvido(quem, E.orgId);
     await aprovarSolucao(quem, fechado.id, 9);
-    const observado = await resolvido(E.colega, E.orgId, { observadorIds: [quem] });
+    // D-060: como solicitante adicional, a aprovação também é dele; o do colega fechado fica só em "recentes".
+    const comoAdicional = await resolvido(E.colega, E.orgId, { solicitantesAdicionaisIds: [quem] });
+    const doColegaFechado = await resolvido(E.colega, E.orgId, { solicitantesAdicionaisIds: [quem] });
+    await aprovarSolucao(E.colega, doColegaFechado.id, 9);
 
     const inicio = await inicioDoCliente(quem);
-    expect(numeros(inicio?.aguardando)).toEqual(numeros([aguardando, paraAprovar]));
+    expect(numeros(inicio?.aguardando)).toEqual(numeros([aguardando, paraAprovar, comoAdicional]));
     expect(numeros(inicio?.abertos)).toEqual([aberto.numero]);
-    expect(numeros(inicio?.resolvidosRecentes)).toEqual(numeros([fechado, observado]));
+    expect(numeros(inicio?.resolvidosRecentes)).toEqual(numeros([fechado, doColegaFechado]));
   });
 
   it("agente, cliente bloqueado e id inválido não têm lista nem Início", async () => {
@@ -599,7 +660,7 @@ describe("agente com portal.usar_como_cliente (D-048)", () => {
   const dados = { servicoId: "", assunto: "Teste da visão de cliente", descricao: "Chamado de teste aberto por agente." };
 
   it("Administradores tem a permissão; N1 não", async () => {
-    expect(await pessoaDoPortal(adminId)).toEqual({ id: adminId, tipo: "AGENTE", empresasGestor: [] });
+    expect(await pessoaDoPortal(adminId)).toEqual({ id: adminId, tipo: "AGENTE", empresas: [], empresasGestor: [] });
     expect(await pessoaDoPortal(n1.id)).toBeNull();
   });
 
@@ -734,7 +795,7 @@ describe("testador: bordas do portal", () => {
       recusar: await msg(recusarSolucao(B.comum, randomUUID(), "Não resolveu.")),
       responder: await msg(registrarMensagemDoCliente(B.comum, randomUUID(), "Oi")),
     };
-    for (const quem of [B.comum, B.observador, B.gestor]) {
+    for (const quem of [B.comum, B.adicional, B.gestor]) {
       expect(await msg(aprovarSolucao(quem, c.id, 9))).toBe(inexistente.aprovar);
       expect(await msg(recusarSolucao(quem, c.id, "Não resolveu."))).toBe(inexistente.recusar);
       expect(await msg(registrarMensagemDoCliente(quem, c.id, "Oi"))).toBe(inexistente.responder);
@@ -787,16 +848,16 @@ describe("testador: bordas do portal", () => {
     expect(await banco.chamado.count({ where: { solicitanteId: A.colega, assunto: d.assunto } })).toBe(2);
   });
 
-  it("critério 6: observador responde em Resolvido (volta a Em atendimento); ninguém responde em Fechado", async () => {
-    const c = await resolvido(A.comum, A.orgId, { observadorIds: [A.observador] });
-    await registrarMensagemDoCliente(A.observador, c.id, "Do observador, ainda com dúvida.");
+  it("critério 6: solicitante adicional responde em Resolvido (volta a Em atendimento); ninguém responde em Fechado", async () => {
+    const c = await resolvido(A.comum, A.orgId, { solicitantesAdicionaisIds: [A.adicional] });
+    await registrarMensagemDoCliente(A.adicional, c.id, "Do solicitante adicional, ainda com dúvida.");
     const depois = await banco.chamado.findUniqueOrThrow({ where: { id: c.id } });
     expect(depois.status).toBe("EM_ATENDIMENTO");
     expect(depois.aguardandoAgenteDesde).not.toBeNull();
 
-    const f = await resolvido(A.comum, A.orgId, { observadorIds: [A.observador] });
+    const f = await resolvido(A.comum, A.orgId, { solicitantesAdicionaisIds: [A.adicional] });
     await aprovarSolucao(A.comum, f.id, 10);
-    for (const quem of [A.comum, A.observador, A.gestor]) {
+    for (const quem of [A.comum, A.adicional, A.gestor]) {
       await expect(registrarMensagemDoCliente(quem, f.id, "Depois de fechado")).rejects.toThrow(/encerrado/);
     }
     expect(await banco.interacao.count({ where: { chamadoId: f.id, texto: "Depois de fechado" } })).toBe(0);
@@ -851,17 +912,31 @@ describe("testador: bordas do portal", () => {
 // ─── Correções da revisão do auditor e do testador (24/11/2026) ─────────────
 
 describe("correções da revisão", () => {
-  it("M1: agente com a permissão do portal e observador de chamado de cliente não o vê nem responde pelo portal", async () => {
+  it("M1: agente com a permissão do portal não entra como solicitante de chamado de cliente e, mesmo se entrasse, não o vê nem responde pelo portal", async () => {
     const admin = await banco.pessoa.create({
       data: {
-        nome: `Admin observador ${sufixo()}`,
+        nome: `Admin adicional ${sufixo()}`,
         email: `ao-${randomUUID()}@conciliadorcontabil.com.br`,
         tipo: "AGENTE",
         perfilAcessoId: perfis.get("Administradores")!,
         situacaoAcesso: "ATIVA",
       },
     });
-    const c = await abrir(A.comum, A.orgId, { observadorIds: [admin.id] });
+    const c = await abrir(A.comum, A.orgId);
+    // A regra de solicitantes.ts recusa agente em chamado público...
+    await expect(adicionarSolicitante(n1, c.id, admin.id)).rejects.toThrow(/não pode ser solicitante/);
+    const aberturaComAgente = await abrirChamado(n1, {
+      solicitanteId: A.comum,
+      organizacaoId: A.orgId,
+      servicoId,
+      assunto: "Chamado com agente como adicional",
+      descricao: "Descrição fictícia.",
+      origem: "TELEFONE",
+      solicitantesAdicionaisIds: [admin.id],
+    });
+    expect("erros" in aberturaComAgente && aberturaComAgente.erros.solicitantesAdicionais).toBeTruthy();
+    // ...e, se um registro assim existisse (inserido direto no banco), o portal ainda não o enxerga (D-048, D-053).
+    await banco.chamadoSolicitante.create({ data: { chamadoId: c.id, pessoaId: admin.id } });
     expect(await pessoaDoPortal(admin.id)).not.toBeNull();
     expect(await papelDoCliente(admin.id, c.id)).toBeNull();
     expect((await listarChamadosDoCliente(admin.id))?.itens.map((i) => i.numero)).not.toContain(c.numero);
@@ -887,5 +962,281 @@ describe("correções da revisão", () => {
     const depois = await banco.interacao.findUniqueOrThrow({ where: { id: nota.id }, include: { versoes: true } });
     expect(depois).toMatchObject({ texto: "Versão 2", html: null });
     expect(depois.versoes.map((v) => v.textoAnterior)).toEqual(["Versão 1"]);
+  });
+});
+
+// ─── Vários solicitantes (fase 3 do layout, D-058 e D-060) ──────────────────
+
+describe("solicitantes adicionais (D-058, D-060)", () => {
+  async function novoAgente() {
+    return banco.pessoa.create({
+      data: {
+        nome: `Agente adicional ${sufixo()}`,
+        email: `aa-${randomUUID()}@conciliadorcontabil.com.br`,
+        tipo: "AGENTE",
+        perfilAcessoId: perfis.get("Suporte – N1")!,
+        situacaoAcesso: "ATIVA",
+      },
+    });
+  }
+  const semPermissao = () => ({ ...n1, permissoes: new Set<string>() }) as typeof n1;
+
+  it("adicionar dá o papel de solicitante e o chamado aparece no portal da pessoa; remover tira, com evento nos dois", async () => {
+    const novo = await pessoaCliente(A.orgId);
+    const nome = (await banco.pessoa.findUniqueOrThrow({ where: { id: novo } })).nome;
+    const c = await abrir(A.comum, A.orgId);
+    expect(await papelDoCliente(novo, c.id)).toBeNull();
+
+    const { versao } = await adicionarSolicitante(n1, c.id, novo);
+    expect(versao).toBe(2);
+    expect(await papelDoCliente(novo, c.id)).toBe("SOLICITANTE");
+    expect((await listarChamadosDoCliente(novo))?.itens.map((i) => i.numero)).toContain(c.numero);
+    await registrarMensagemDoCliente(novo, c.id, "Eu também acompanho este chamado.");
+    const add = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, evento: "SOLICITANTE_ADICIONADO" } });
+    expect(add).toMatchObject({ autorId: n1.id, tipo: "EVENTO", depois: { solicitante: nome } });
+    expect(add.antes).toBeNull();
+
+    await removerSolicitante(n1, c.id, novo);
+    expect(await papelDoCliente(novo, c.id)).toBeNull();
+    expect((await listarChamadosDoCliente(novo))?.itens.map((i) => i.numero)).not.toContain(c.numero);
+    await expect(registrarMensagemDoCliente(novo, c.id, "Ainda posso?")).rejects.toThrow(/não encontrado/);
+    const rem = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, evento: "SOLICITANTE_REMOVIDO" } });
+    expect(rem).toMatchObject({ autorId: n1.id, antes: { solicitante: nome } });
+    expect(rem.depois).toBeNull();
+    // a mensagem que ele escreveu antes continua na conversa
+    expect(await banco.interacao.count({ where: { chamadoId: c.id, texto: "Eu também acompanho este chamado." } })).toBe(1);
+  });
+
+  it("os eventos de solicitante não aparecem na conversa do cliente", async () => {
+    const novo = await pessoaCliente(A.orgId);
+    const c = await abrir(A.comum, A.orgId);
+    await adicionarSolicitante(n1, c.id, novo);
+    const linha = JSON.stringify(await linhaDoTempoDoCliente(A.comum, c.id));
+    expect(linha).not.toMatch(/SOLICITANTE_|adicionou/);
+  });
+
+  it("recusa quem não pode: outra empresa, o principal, repetido, bloqueado, excluído e agente em chamado público", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    const alvo = await pessoaCliente(A.orgId);
+    await adicionarSolicitante(n1, c.id, alvo);
+    const bloqueado = await pessoaCliente(A.orgId);
+    await banco.pessoa.update({ where: { id: bloqueado }, data: { situacaoAcesso: "BLOQUEADA" } });
+    const excluido = await pessoaCliente(A.orgId);
+    await banco.pessoa.update({ where: { id: excluido }, data: { excluidoEm: new Date() } });
+    const agente = await novoAgente();
+
+    for (const id of [B.comum, bloqueado, excluido, agente.id]) {
+      await expect(adicionarSolicitante(n1, c.id, id)).rejects.toThrow(/não pode ser solicitante/);
+    }
+    await expect(adicionarSolicitante(n1, c.id, A.comum)).rejects.toThrow(/solicitante principal/);
+    await expect(adicionarSolicitante(n1, c.id, alvo)).rejects.toThrow(/já é solicitante/);
+    await expect(adicionarSolicitante(n1, c.id, "nao-e-uuid")).rejects.toThrow(/Pessoa inválida/);
+    expect(await banco.chamadoSolicitante.count({ where: { chamadoId: c.id } })).toBe(1); // só o "alvo"
+  });
+
+  it("exige permissão, versão atual e chamado aberto; remover só quem é adicional", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    const novo = await pessoaCliente(A.orgId);
+    await expect(adicionarSolicitante(semPermissao(), c.id, novo)).rejects.toBeInstanceOf(ErroPermissao);
+    await expect(removerSolicitante(semPermissao(), c.id, novo)).rejects.toBeInstanceOf(ErroPermissao);
+    await expect(adicionarSolicitante(n1, c.id, novo, 99)).rejects.toThrow(/Alguém alterou este ticket/);
+    await expect(removerSolicitante(n1, c.id, novo)).rejects.toThrow(/não é solicitante adicional/);
+    await expect(removerSolicitante(n1, c.id, A.comum)).rejects.toThrow(/não é solicitante adicional/); // o principal não sai
+    expect(await banco.chamadoSolicitante.count({ where: { chamadoId: c.id } })).toBe(0);
+
+    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
+    await expect(adicionarSolicitante(n1, c.id, novo)).rejects.toThrow(/fechado ou cancelado/);
+  });
+
+  it("limite de 20 além do principal", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    for (let i = 0; i < 20; i++) await banco.chamadoSolicitante.create({ data: { chamadoId: c.id, pessoaId: await pessoaCliente(A.orgId) } });
+    await expect(adicionarSolicitante(n1, c.id, await pessoaCliente(A.orgId))).rejects.toThrow(/No máximo 20/);
+  });
+
+  it("chamado interno aceita agente como solicitante adicional e continua fora do portal", async () => {
+    const principal = await novoAgente();
+    const outro = await novoAgente();
+    const r = await abrirChamado(n1, {
+      solicitanteId: principal.id,
+      servicoId,
+      assunto: "Chamado interno com dois solicitantes",
+      descricao: "Descrição fictícia.",
+      origem: "INTERNO",
+    });
+    if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
+    await adicionarSolicitante(n1, r.id, outro.id);
+    await expect(adicionarSolicitante(n1, r.id, A.comum)).rejects.toThrow(/não pode ser solicitante/); // chamado sem empresa
+    expect(await papelDoCliente(outro.id, r.id)).toBeNull();
+  });
+
+  it("quem pode ser escolhido: só clientes da empresa que ainda não são solicitantes; exige ver os chamados", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    await adicionarSolicitante(n1, c.id, A.colega);
+    const bloqueado = await pessoaCliente(A.orgId);
+    await banco.pessoa.update({ where: { id: bloqueado }, data: { situacaoAcesso: "BLOQUEADA" } });
+    const base = { solicitanteId: A.comum, organizacaoId: A.orgId, interno: false, adicionaisIds: [A.colega] };
+    const ids = (await candidatosASolicitante(n1, base)).map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining([A.gestor, A.adicional]));
+    for (const fora of [A.comum, A.colega, bloqueado, B.comum, n1.id]) expect(ids).not.toContain(fora);
+    expect(await candidatosASolicitante(n1, { ...base, organizacaoId: null })).toEqual([]);
+    await expect(candidatosASolicitante(semPermissao(), base)).rejects.toBeInstanceOf(ErroPermissao);
+  });
+
+  it("a busca da lista acha o ticket pelo nome de um solicitante adicional", async () => {
+    const novo = await pessoaCliente(A.orgId);
+    const nome = (await banco.pessoa.findUniqueOrThrow({ where: { id: novo } })).nome;
+    const c = await abrir(A.comum, A.orgId);
+    await adicionarSolicitante(n1, c.id, novo);
+    const { where } = await whereDaBusca(nome);
+    expect((await banco.chamado.findMany({ where, select: { id: true } })).map((x) => x.id)).toEqual([c.id]);
+  });
+
+  it("migração: observador cliente da empresa do chamado vira solicitante adicional; agente e cliente de fora não", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    const interno = await abrir(A.comum, A.orgId, { origem: "INTERNO" });
+    const deFora = await pessoaCliente(B.orgId);
+    const bloqueado = await pessoaCliente(A.orgId);
+    await banco.pessoa.update({ where: { id: bloqueado }, data: { situacaoAcesso: "BLOQUEADA" } });
+    await banco.chamadoObservador.createMany({
+      data: [
+        { chamadoId: c.id, pessoaId: A.colega }, // cliente da empresa: converte
+        { chamadoId: c.id, pessoaId: n1.id }, // agente: não converte (D-053)
+        { chamadoId: c.id, pessoaId: deFora }, // cliente de outra empresa: não converte
+        { chamadoId: c.id, pessoaId: A.comum }, // o próprio solicitante principal: não duplica
+        { chamadoId: c.id, pessoaId: bloqueado }, // bloqueado: a primeira migração converte, a segunda tira
+        { chamadoId: interno.id, pessoaId: A.colega }, // chamado interno: não converte
+      ],
+    });
+    const lerMigracao = (pasta: string) => readFileSync(join(process.cwd(), `prisma/migrations/${pasta}/migration.sql`), "utf8");
+    const sql1 = lerMigracao("20261201120000_solicitantes_adicionais");
+    const insercao = sql1.slice(sql1.indexOf("INSERT INTO"));
+    await banco.$executeRawUnsafe(insercao);
+    await banco.$executeRawUnsafe(insercao); // repetir não duplica nem quebra
+    const ids = { in: [c.id, interno.id] };
+    const depoisDaPrimeira = await banco.chamadoSolicitante.findMany({ where: { chamadoId: ids } });
+    expect(depoisDaPrimeira.map((s) => s.pessoaId).sort()).toEqual([A.colega, bloqueado].sort());
+
+    // Segunda migração (auditoria B1): tira quem está em situação que a regra de solicitantes.ts recusa. Aqui só nos
+    // chamados deste teste, para não mexer nos de outros arquivos que rodam ao mesmo tempo.
+    const sql2 = lerMigracao("20261201130000_solicitantes_adicionais_situacao");
+    const exclusao = sql2.slice(sql2.indexOf("DELETE FROM")).replace("WHERE", `WHERE cs."chamadoId" IN ('${c.id}', '${interno.id}') AND`);
+    await banco.$executeRawUnsafe(exclusao);
+    const convertidos = await banco.chamadoSolicitante.findMany({ where: { chamadoId: ids } });
+    expect(convertidos.map((s) => [s.chamadoId, s.pessoaId])).toEqual([[c.id, A.colega]]);
+    expect(await papelDoCliente(A.colega, c.id)).toBe("SOLICITANTE");
+    expect(await banco.chamadoObservador.count({ where: { chamadoId: c.id } })).toBe(5); // os registros antigos ficam guardados
+  });
+});
+
+// ─── Achados da revisão do auditor na fase 3 ────────────────────────────────
+
+describe("solicitantes adicionais: revisão do auditor (fase 3)", () => {
+  it("M1: quem sai da empresa perde o acesso aos chamados dela em que era adicional", async () => {
+    const novo = await pessoaCliente(A.orgId);
+    const c = await abrir(A.comum, A.orgId);
+    await adicionarSolicitante(n1, c.id, novo);
+    expect(await papelDoCliente(novo, c.id)).toBe("SOLICITANTE");
+
+    await banco.vinculoOrganizacao.deleteMany({ where: { pessoaId: novo, organizacaoId: A.orgId } });
+    expect(await papelDoCliente(novo, c.id)).toBeNull();
+    expect(await chamadoParaCliente(novo, c.id)).toBeNull();
+    expect((await listarChamadosDoCliente(novo))?.itens.map((i) => i.numero) ?? []).not.toContain(c.numero);
+    const inicio = await inicioDoCliente(novo);
+    expect([...(inicio?.abertos ?? []), ...(inicio?.aguardando ?? []), ...(inicio?.resolvidosRecentes ?? [])].map((i) => i.numero)).not.toContain(c.numero);
+    await expect(registrarMensagemDoCliente(novo, c.id, "Já saí da empresa")).rejects.toThrow(/não encontrado/);
+  });
+
+  it("M1: linha inserida direto no banco para cliente de outra empresa não dá acesso", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    await banco.chamadoSolicitante.create({ data: { chamadoId: c.id, pessoaId: B.comum } });
+    expect(await papelDoCliente(B.comum, c.id)).toBeNull();
+    expect(await chamadoParaCliente(B.comum, c.id)).toBeNull();
+    expect(await chamadoDoClientePorNumero(B.comum, String(c.numero))).toBeNull();
+    expect((await listarChamadosDoCliente(B.comum))?.itens.map((i) => i.numero)).not.toContain(c.numero);
+    await expect(registrarMensagemDoCliente(B.comum, c.id, "Entrei por fora")).rejects.toThrow(/não encontrado/);
+    const resolvidoAlheio = await resolvido(A.comum, A.orgId);
+    await banco.chamadoSolicitante.create({ data: { chamadoId: resolvidoAlheio.id, pessoaId: B.comum } });
+    await expect(aprovarSolucao(B.comum, resolvidoAlheio.id, 10)).rejects.toThrow(/não encontrado/);
+    await expect(recusarSolucao(B.comum, resolvidoAlheio.id, "Não é meu")).rejects.toThrow(/não encontrado/);
+  });
+
+  it("B4: chamado público sem empresa não aceita solicitante adicional, em nenhum caminho", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    await banco.chamado.update({ where: { id: c.id }, data: { organizacaoId: null } });
+    await expect(adicionarSolicitante(n1, c.id, A.colega)).rejects.toThrow(/não pode ser solicitante/);
+    expect(await candidatosASolicitante(n1, { solicitanteId: A.comum, organizacaoId: null, interno: false, adicionaisIds: [] })).toEqual([]);
+    const erros: Record<string, string> = {};
+    await validarSolicitantesAdicionais([A.colega], { principalId: A.comum, organizacaoId: null, interno: false }, erros);
+    expect(erros.solicitantesAdicionais).toBeTruthy();
+  });
+
+  it("B6: quem edita mas não vê todos os chamados não adiciona nem remove solicitante", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    const soEditar = { ...n1, permissoes: new Set(["chamados.editar"]) } as typeof n1;
+    await expect(adicionarSolicitante(soEditar, c.id, A.colega)).rejects.toBeInstanceOf(ErroPermissao);
+    await adicionarSolicitante(n1, c.id, A.colega);
+    await expect(removerSolicitante(soEditar, c.id, A.colega)).rejects.toBeInstanceOf(ErroPermissao);
+    expect(await papelDoCliente(A.colega, c.id)).toBe("SOLICITANTE");
+  });
+
+  it("B5: id que não é UUID de verdade é recusado antes de chegar ao banco", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    for (const lixo of ["-".repeat(36), "a".repeat(36), "", "x"]) {
+      await expect(adicionarSolicitante(n1, c.id, lixo)).rejects.toThrow(/Pessoa inválida/);
+      await expect(removerSolicitante(n1, c.id, lixo)).rejects.toThrow(/Pessoa inválida/);
+    }
+    await expect(adicionarSolicitante(n1, "-".repeat(36), A.colega)).rejects.toThrow(/Ticket não encontrado/);
+  });
+
+  it("B9: situações que impedem (aguardando aprovação, recusada, primeiro acesso, bloqueada) não entram como adicional", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    for (const situacaoAcesso of ["AGUARDANDO_APROVACAO", "RECUSADA", "PRIMEIRO_ACESSO", "BLOQUEADA"] as const) {
+      const p = await pessoaCliente(A.orgId);
+      await banco.pessoa.update({ where: { id: p }, data: { situacaoAcesso } });
+      await expect(adicionarSolicitante(n1, c.id, p)).rejects.toThrow(/não pode ser solicitante/);
+    }
+    // Sem acesso ainda (SEM_ACESSO) pode: é cadastro de cliente que ainda não entrou, igual ao solicitante principal.
+    const semAcesso = await pessoaCliente(A.orgId);
+    await banco.pessoa.update({ where: { id: semAcesso }, data: { situacaoAcesso: "SEM_ACESSO" } });
+    await expect(adicionarSolicitante(n1, c.id, semAcesso)).resolves.toHaveProperty("versao");
+    expect(await papelDoCliente(semAcesso, c.id)).toBeNull(); // mas só vê quando o acesso for ativado
+  });
+
+  it("B9: adicional bloqueado ou excluído depois de entrar perde o acesso", async () => {
+    const c = await abrir(A.comum, A.orgId);
+    const p = await pessoaCliente(A.orgId);
+    await adicionarSolicitante(n1, c.id, p);
+    expect(await papelDoCliente(p, c.id)).toBe("SOLICITANTE");
+    await banco.pessoa.update({ where: { id: p }, data: { situacaoAcesso: "BLOQUEADA" } });
+    expect(await papelDoCliente(p, c.id)).toBeNull();
+    await banco.pessoa.update({ where: { id: p }, data: { situacaoAcesso: "ATIVA" } });
+    expect(await papelDoCliente(p, c.id)).toBe("SOLICITANTE");
+    await banco.pessoa.update({ where: { id: p }, data: { excluidoEm: new Date() } });
+    expect(await papelDoCliente(p, c.id)).toBeNull();
+    expect(await listarChamadosDoCliente(p)).toBeNull();
+  });
+
+  it("B9: dois solicitantes diferentes aprovando ao mesmo tempo: um só vence, e a nota fica com quem decidiu", async () => {
+    const c = await resolvido(A.comum, A.orgId, { solicitantesAdicionaisIds: [A.adicional] });
+    const r = await Promise.allSettled([aprovarSolucao(A.comum, c.id, 9), aprovarSolucao(A.adicional, c.id, 4, "Demorou.")]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const perdeu = r.find((x) => x.status === "rejected");
+    expect(perdeu?.status === "rejected" && String(perdeu.reason)).toMatch(/não está mais aguardando/);
+    const eventos = await banco.interacao.findMany({ where: { chamadoId: c.id, evento: "STATUS_ALTERADO", depois: { path: ["status"], equals: "FECHADO" } } });
+    expect(eventos).toHaveLength(1);
+    const chamado = await banco.chamado.findUniqueOrThrow({ where: { id: c.id } });
+    const venceu = eventos[0].autorId;
+    expect(chamado.status).toBe("FECHADO");
+    expect(chamado.avaliacaoNota).toBe(venceu === A.comum ? 9 : 4);
+    expect((eventos[0].depois as { nota?: number }).nota).toBe(chamado.avaliacaoNota);
+  });
+
+  it("B9: aprovar e recusar ao mesmo tempo por solicitantes diferentes tem um único efeito", async () => {
+    const c = await resolvido(A.comum, A.orgId, { solicitantesAdicionaisIds: [A.adicional] });
+    const r = await Promise.allSettled([aprovarSolucao(A.comum, c.id, 8), recusarSolucao(A.adicional, c.id, "Ainda com erro.")]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const status = (await banco.chamado.findUniqueOrThrow({ where: { id: c.id } })).status;
+    expect(status).toBe(r[0].status === "fulfilled" ? "FECHADO" : "EM_ATENDIMENTO");
   });
 });

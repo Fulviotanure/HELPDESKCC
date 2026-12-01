@@ -18,13 +18,17 @@ export async function obterChamadoParaAgente(autor: AutorDaAcao, numeroBruto: st
       solicitante: {
         select: { id: true, nome: true, email: true, tipo: true, telefones: { select: { numero: true, tipo: true } }, classificacao: { select: { nome: true } } },
       },
-      organizacao: { select: { id: true, nomeFantasia: true, classificacao: { select: { nome: true } } } },
+      // bancoDados e bancoDados2 só saem aqui, na leitura do agente (D-055): o portal do cliente nunca os recebe.
+      organizacao: { select: { id: true, nomeFantasia: true, bancoDados: true, bancoDados2: true, classificacao: { select: { nome: true } } } },
       equipe: { select: { id: true, nome: true } },
       responsavel: { select: { id: true, nome: true } },
       servico: { select: { id: true, nome: true, orientacao: true } },
       criadoPor: { select: { nome: true } },
-      tags: { select: { tag: { select: { nome: true } } } },
-      observadores: { select: { pessoa: { select: { id: true, nome: true } } } },
+      // Solicitantes além do principal (D-058). Tags e observadores não saem para a tela do ticket (D-059/D-060).
+      solicitantesAdicionais: {
+        orderBy: { criadoEm: "asc" },
+        select: { pessoa: { select: { id: true, nome: true, email: true } } },
+      },
       valores: { select: { campoId: true, valor: true, campo: { select: { nome: true, visivelCliente: true } } } },
       interacoes: {
         orderBy: { criadoEm: "asc" },
@@ -38,6 +42,7 @@ export async function obterChamadoParaAgente(autor: AutorDaAcao, numeroBruto: st
           depois: true,
           criadoEm: true,
           editadoEm: true,
+          origem: true,
           autorId: true,
           autor: { select: { nome: true, tipo: true } },
           _count: { select: { versoes: true } },
@@ -48,17 +53,6 @@ export async function obterChamadoParaAgente(autor: AutorDaAcao, numeroBruto: st
 }
 
 export type ChamadoDoAgente = NonNullable<Awaited<ReturnType<typeof obterChamadoParaAgente>>>;
-
-/** Outros chamados abertos da mesma empresa (barra lateral). */
-export async function outrosChamadosDaEmpresa(organizacaoId: string | null, excetoId: string) {
-  if (!organizacaoId) return [];
-  return banco.chamado.findMany({
-    where: { organizacaoId, id: { not: excetoId }, status: { in: ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE"] } },
-    orderBy: { atualizadoEm: "desc" },
-    take: 8,
-    select: { numero: true, assunto: true, status: true },
-  });
-}
 
 export interface CampoDoServico {
   id: string;

@@ -15,6 +15,7 @@ import {
   normalizarTexto,
   normalizarValorCampo,
   ORIGENS_DO_AGENTE,
+  REGEX_UUID,
   ROTULO_STATUS,
   STATUS,
   statusAberto,
@@ -24,6 +25,8 @@ import {
   validarAvaliacao,
 } from "./regras";
 import { papelDoCliente, pessoaDoPortal } from "./cliente";
+import { problemaDoAgendamento } from "./agendamento";
+import { filtroSolicitanteElegivel, validarSolicitantesAdicionais } from "./solicitantes";
 import { type ConteudoMensagem, prepararMensagem } from "./texto-rico";
 
 /**
@@ -35,7 +38,7 @@ import { type ConteudoMensagem, prepararMensagem } from "./texto-rico";
 type Transacao = Parameters<Parameters<typeof banco.$transaction>[0]>[0];
 type DadosChamado = Prisma.ChamadoUncheckedUpdateInput;
 
-const UUID = /^[0-9a-f-]{36}$/i;
+const UUID = REGEX_UUID;
 export const MENSAGEM_VERSAO = "Alguém alterou este ticket enquanto você editava. Recarregue a página e tente de novo.";
 const MENSAGEM_ENCERRADO = "Ticket fechado ou cancelado só aceita nota interna.";
 
@@ -46,7 +49,11 @@ export type CodigoEvento =
   | "EQUIPE_ALTERADA"
   | "SERVICO_ALTERADO"
   | "URGENCIA_ALTERADA"
-  | "ASSUNTO_ALTERADO";
+  | "ASSUNTO_ALTERADO"
+  | "SOLICITANTE_ADICIONADO"
+  | "SOLICITANTE_REMOVIDO"
+  | "AGENDAMENTO_DEFINIDO"
+  | "AGENDAMENTO_REMOVIDO";
 
 function exigirUuid(id: string, mensagem = "Ticket não encontrado."): void {
   if (typeof id !== "string" || !UUID.test(id)) throw new ErroValidacao(mensagem);
@@ -99,6 +106,8 @@ function efeitosDoStatus(atual: StatusChamado, para: StatusChamado, agora: Date)
   if (para === "RESOLVIDO") Object.assign(d, { resolvidoEm: agora, novoNaFilaDesde: null, aguardandoAgenteDesde: null });
   if (para === "CANCELADO") Object.assign(d, { canceladoEm: agora, novoNaFilaDesde: null, aguardandoAgenteDesde: null });
   if (para === "AGUARDANDO_CLIENTE") d.aguardandoAgenteDesde = null;
+  // O retorno agendado acaba junto com o atendimento (D-070).
+  if (para === "RESOLVIDO" || para === "FECHADO" || para === "CANCELADO") d.agendadoPara = null;
   return d;
 }
 
@@ -107,12 +116,17 @@ function exigirPodeResolver(c: { responsavelId: string | null; servicoId: string
   if (!c.servicoId) throw new ErroValidacao("Defina o serviço antes de resolver.");
 }
 
+const MOTIVO_SEM_RETORNO: Partial<Record<StatusChamado, string>> = { RESOLVIDO: "ticket resolvido", FECHADO: "ticket fechado", CANCELADO: "ticket cancelado" };
+
 async function eventoDeStatus(tx: Transacao, c: ChamadoTravado, para: StatusChamado, autorId: string | null, extra?: Record<string, unknown>) {
   if (c.status === para) return;
   await registrarEvento(tx, c.id, autorId, "STATUS_ALTERADO", { status: c.status }, { status: para, ...extra });
+  // O efeito do status apaga o agendamento (efeitosDoStatus); aqui fica o registro disso no histórico.
+  const motivo = MOTIVO_SEM_RETORNO[para];
+  if (c.agendadoPara && motivo) await registrarEvento(tx, c.id, autorId, "AGENDAMENTO_REMOVIDO", { agendadoPara: c.agendadoPara.toISOString() }, { motivo });
 }
 
-// ─── Serviço, campos adicionais, tags e observadores ───────────────────────
+// ─── Serviço, campos adicionais e tags ──────────────────────────────────────
 
 /** Serviço que pode ir no chamado: ativo, sem filhos ativos e com os ancestrais ativos. */
 async function servicoEscolhivel(db: Transacao | typeof banco, servicoId: string) {
@@ -172,30 +186,7 @@ async function idsDeTags(tx: Transacao, nomes: string[]): Promise<string[]> {
   return ids;
 }
 
-/**
- * Observadores: agentes livremente; cliente só se vinculado à empresa do chamado (auditoria da Etapa 2, M1 —
- * no portal o observador lê a conversa).
- */
-async function validarObservadores(ids: readonly string[], solicitanteId: string, organizacaoId: string | null, erros: ErrosCampos): Promise<string[]> {
-  const unicos = [...new Set(ids)].filter((id) => id !== solicitanteId);
-  if (unicos.length > LIMITES.observadoresPorChamado) {
-    erros.observadorIds = `No máximo ${LIMITES.observadoresPorChamado} observadores.`;
-    return [];
-  }
-  if (unicos.some((id) => !UUID.test(id))) {
-    erros.observadorIds = "Observador inválido.";
-    return [];
-  }
-  const validos = await banco.pessoa.count({
-    where: {
-      id: { in: unicos },
-      excluidoEm: null,
-      OR: [{ tipo: "AGENTE" }, ...(organizacaoId ? [{ tipo: "CLIENTE" as const, vinculos: { some: { organizacaoId } } }] : [])],
-    },
-  });
-  if (validos !== unicos.length) erros.observadorIds = "Observador precisa ser agente ou cliente da empresa do ticket.";
-  return unicos;
-}
+// Quem pode ser solicitante além do principal: solicitantes.ts (regra única, D-058 e D-060).
 
 // ─── Abertura pelo agente ───────────────────────────────────────────────────
 
@@ -209,7 +200,8 @@ export interface DadosAbertura {
   origem: string;
   interno?: boolean;
   tags?: string[];
-  observadorIds?: string[];
+  /** Solicitantes além do principal (D-058). A tela de abertura ainda não os envia: entram pela tela do ticket. */
+  solicitantesAdicionaisIds?: string[];
   campos?: ValoresCampos;
 }
 
@@ -267,7 +259,9 @@ export async function abrirChamado(autor: AutorDaAcao, dados: DadosAbertura): Pr
   if (!servico) erros.servicoId = "Escolha um serviço do catálogo.";
   else valores = validarCampos(await camposDoServico(banco, servico), dados.campos ?? {}, erros);
 
-  const observadores = solicitante ? await validarObservadores(dados.observadorIds ?? [], solicitante.id, organizacaoId, erros) : [];
+  const adicionais = solicitante
+    ? await validarSolicitantesAdicionais(dados.solicitantesAdicionaisIds ?? [], { principalId: solicitante.id, organizacaoId, interno }, erros)
+    : [];
   if (Object.keys(erros).length || !solicitante || !servico || !assunto || !descricao || "erro" in tags) return { erros };
 
   const fila = await banco.equipe.findUnique({ where: { nome: FILA_DE_ENTRADA } });
@@ -291,7 +285,7 @@ export async function abrirChamado(autor: AutorDaAcao, dados: DadosAbertura): Pr
         criadoPorId: autor.id,
         criadoEm: agora,
         tags: { create: tagIds.map((tagId) => ({ tagId })) },
-        observadores: { create: observadores.map((pessoaId) => ({ pessoaId })) },
+        solicitantesAdicionais: { create: adicionais.map((pessoaId) => ({ pessoaId })) },
         valores: { create: valores },
       },
       select: { id: true, numero: true },
@@ -323,7 +317,7 @@ export const JANELA_ENVIO_DUPLO_MS = 10_000;
 
 /**
  * Abertura pelo portal. Solicitante = o próprio cliente; origem PORTAL; nunca interno. Só lê os campos desta lista:
- * tags, observadores, equipe, responsável e interno não existem aqui. Campos adicionais: só os visíveis ao cliente
+ * tags, solicitantes adicionais, equipe, responsável e interno não existem aqui. Campos adicionais: só os visíveis ao cliente
  * (os internos o N1 completa depois). Entra na fila de entrada como Novo e "aguardando agente" (a descrição é do
  * cliente).
  */
@@ -414,12 +408,12 @@ export async function abrirChamadoPeloCliente(clienteId: string, dados: DadosAbe
   });
 }
 
-const MENSAGEM_SO_SOLICITANTE = "Só quem abriu o chamado pode aprovar ou recusar a solução.";
+const MENSAGEM_SO_SOLICITANTE = "Só os solicitantes do chamado podem aprovar ou recusar a solução.";
 const MENSAGEM_NAO_RESOLVIDO = "Este chamado não está mais aguardando aprovação. Recarregue a página.";
 /** No portal o nome é "chamado" (D-013, D-017); "não existe" e "não é seu" dão a mesma resposta. */
 const NAO_ENCONTRADO_CLIENTE = "Chamado não encontrado.";
 
-/** Trava o chamado e confere que o cliente é o solicitante e que está Resolvido. */
+/** Trava o chamado e confere que o cliente é um dos solicitantes (D-060) e que está Resolvido. */
 async function carregarParaDecisaoDoCliente(tx: Transacao, clienteId: string, chamadoId: string) {
   exigirUuid(clienteId, NAO_ENCONTRADO_CLIENTE);
   const c = await carregarParaAlterar(tx, chamadoId, undefined, NAO_ENCONTRADO_CLIENTE);
@@ -430,7 +424,7 @@ async function carregarParaDecisaoDoCliente(tx: Transacao, clienteId: string, ch
   return c;
 }
 
-/** "Aprovar solução e encerrar": só o solicitante, só em Resolvido → Fechado, com avaliação (D-049). */
+/** "Aprovar solução e encerrar": qualquer solicitante, só em Resolvido → Fechado, com avaliação (D-049, D-060). */
 export async function aprovarSolucao(clienteId: string, chamadoId: string, notaBruta: unknown, comentarioBruto?: string | null): Promise<void> {
   const { nota, comentario } = validarAvaliacao(notaBruta, comentarioBruto);
   await banco.$transaction(async (tx) => {
@@ -448,14 +442,14 @@ export async function aprovarSolucao(clienteId: string, chamadoId: string, notaB
   });
 }
 
-/** "Não resolvido": só o solicitante, só em Resolvido; o comentário vira mensagem pública e o chamado reabre. */
+/** "Não resolvido": qualquer solicitante, só em Resolvido; o comentário vira mensagem pública e o chamado reabre. */
 export async function recusarSolucao(clienteId: string, chamadoId: string, comentarioBruto: string): Promise<void> {
   const texto = normalizarTexto(comentarioBruto ?? "");
   if (!texto) throw new ErroValidacao(`Conte o que ainda não foi resolvido (até ${LIMITES.mensagemMax} caracteres).`);
   await banco.$transaction(async (tx) => {
     const c = await carregarParaDecisaoDoCliente(tx, clienteId, chamadoId);
     const agora = new Date();
-    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: clienteId, texto, criadoEm: agora } });
+    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: clienteId, texto, origem: "PORTAL", criadoEm: agora } });
     await eventoDeStatus(tx, c, "EM_ATENDIMENTO", clienteId, { motivo: "Cliente informou que não foi resolvido" });
     await salvar(tx, c.id, { ...efeitosDoStatus(c.status, "EM_ATENDIMENTO", agora), aguardandoAgenteDesde: agora });
   });
@@ -485,7 +479,7 @@ export async function responder(
     }
     if (para === "RESOLVIDO") exigirPodeResolver(c);
     const agora = new Date();
-    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: autor.id, ...mensagem, criadoEm: agora } });
+    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: autor.id, ...mensagem, origem: "INTERNO", criadoEm: agora } });
     const dados: DadosChamado = {
       primeiraRespostaEm: c.primeiraRespostaEm ?? agora,
       novoNaFilaDesde: null,
@@ -505,7 +499,7 @@ export async function registrarNotaInterna(autor: AutorDaAcao, chamadoId: string
   await banco.$transaction(async (tx) => {
     const existe = await tx.chamado.findUnique({ where: { id: chamadoId }, select: { id: true } });
     if (!existe) throw new ErroValidacao("Ticket não encontrado.");
-    await tx.interacao.create({ data: { chamadoId, tipo: "NOTA_INTERNA", autorId: autor.id, ...mensagem } });
+    await tx.interacao.create({ data: { chamadoId, tipo: "NOTA_INTERNA", autorId: autor.id, ...mensagem, origem: "INTERNO" } });
     // Atualiza "última atualização" sem mudar a versão: nota não conflita com a edição dos campos.
     await tx.chamado.update({ where: { id: chamadoId }, data: { atualizadoEm: new Date() } });
   });
@@ -533,8 +527,8 @@ export async function editarNotaInterna(autor: AutorDaAcao, interacaoId: string,
 }
 
 /**
- * Mensagem pública do cliente (usada pelo portal na Etapa 3 e pelo e-mail na Etapa 4). Só o solicitante ou um
- * observador, em chamado público e não encerrado. Marca "aguardando agente" e reabre o que estava aguardando ou
+ * Mensagem pública do cliente (usada pelo portal na Etapa 3 e pelo e-mail na Etapa 4). Só um solicitante (o
+ * principal ou um adicional) ou o gestor da empresa, em chamado público e não encerrado. Marca "aguardando agente" e reabre o que estava aguardando ou
  * resolvido.
  */
 export async function registrarMensagemDoCliente(clienteId: string, chamadoId: string, textoBruto: string): Promise<void> {
@@ -543,12 +537,12 @@ export async function registrarMensagemDoCliente(clienteId: string, chamadoId: s
   exigirUuid(clienteId, NAO_ENCONTRADO_CLIENTE);
   await banco.$transaction(async (tx) => {
     const c = await carregarParaAlterar(tx, chamadoId, undefined, NAO_ENCONTRADO_CLIENTE);
-    // Regra única de posse do portal (D-047): solicitante, observador ou gestor da empresa.
+    // Regra única de posse do portal (D-047): solicitante (principal ou adicional) ou gestor da empresa.
     // Mesma resposta para "não existe" e "não é seu": não revela chamados de outros.
     if (!(await papelDoCliente(clienteId, c.id, tx))) throw new ErroValidacao(NAO_ENCONTRADO_CLIENTE);
     if (statusEncerrado(c.status)) throw new ErroValidacao("Este chamado já foi encerrado. Abra um novo chamado.");
     const agora = new Date();
-    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: clienteId, texto, criadoEm: agora } });
+    await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: clienteId, texto, origem: "PORTAL", criadoEm: agora } });
     const para: StatusChamado = c.status === "AGUARDANDO_CLIENTE" || c.status === "RESOLVIDO" ? "EM_ATENDIMENTO" : c.status;
     await eventoDeStatus(tx, c, para, clienteId);
     await salvar(tx, c.id, { aguardandoAgenteDesde: c.aguardandoAgenteDesde ?? agora, ...efeitosDoStatus(c.status, para, agora) });
@@ -597,7 +591,9 @@ export async function encaminhar(autor: AutorDaAcao, chamadoId: string, destino:
       const agora = new Date();
       if (c.equipeId !== equipe.id) await registrarEvento(tx, c.id, autor.id, "EQUIPE_ALTERADA", { equipe: c.equipe.nome }, { equipe: equipe.nome });
       if (c.responsavelId) await registrarEvento(tx, c.id, autor.id, "RESPONSAVEL_ALTERADO", { responsavel: c.responsavel?.nome }, { responsavel: null });
-      return { versao: await salvar(tx, c.id, { equipeId: equipe.id, responsavelId: null, novoNaFilaDesde: agora }) };
+      // Sem agente não há quem avisar: o retorno agendado sai junto (D-070).
+      if (c.agendadoPara) await registrarEvento(tx, c.id, autor.id, "AGENDAMENTO_REMOVIDO", { agendadoPara: c.agendadoPara.toISOString() }, { motivo: "ticket sem agente" });
+      return { versao: await salvar(tx, c.id, { equipeId: equipe.id, responsavelId: null, novoNaFilaDesde: agora, agendadoPara: null }) };
     }
     return { versao: await atribuir(tx, c, equipe.id, equipe.nome, responsavelId, autor.id) };
   });
@@ -655,7 +651,6 @@ export interface AlteracaoDados {
   assunto?: string;
   justificativa?: string | null;
   tags?: string[];
-  observadorIds?: string[];
   /** Valores dos campos adicionais (vazio remove). Os obrigatórios do serviço final precisam ficar preenchidos. */
   campos?: ValoresCampos;
 }
@@ -708,7 +703,6 @@ export async function alterarDados(autor: AutorDaAcao, chamadoId: string, altera
       if ("erro" in r) erros.tags = r.erro;
       else tags = r.tags;
     }
-    const observadores = alteracao.observadorIds !== undefined ? await validarObservadores(alteracao.observadorIds, c.solicitanteId, c.organizacaoId, erros) : null;
 
     // Campos adicionais: valores atuais + alterados, conferidos contra o serviço final.
     let valores: { campoId: string; valor: string }[] | null = null;
@@ -727,14 +721,90 @@ export async function alterarDados(autor: AutorDaAcao, chamadoId: string, altera
       await tx.chamadoTag.deleteMany({ where: { chamadoId: c.id } });
       await tx.chamadoTag.createMany({ data: tagIds.map((tagId) => ({ chamadoId: c.id, tagId })) });
     }
-    if (observadores) {
-      await tx.chamadoObservador.deleteMany({ where: { chamadoId: c.id } });
-      await tx.chamadoObservador.createMany({ data: observadores.map((pessoaId) => ({ chamadoId: c.id, pessoaId })) });
-    }
     if (valores) {
       await tx.chamadoValorCampo.deleteMany({ where: { chamadoId: c.id } });
       await tx.chamadoValorCampo.createMany({ data: valores.map((v) => ({ chamadoId: c.id, ...v })) });
     }
     return { versao: await salvar(tx, c.id, dados) };
+  });
+}
+
+// ─── Solicitantes do chamado (D-058, D-060) ─────────────────────────────────
+
+/**
+ * Acrescenta um solicitante além do principal. Todo solicitante vê o chamado no portal, responde e aprova ou recusa a
+ * solução, então só entra quem é elegível (solicitantes.ts). Gera evento no histórico.
+ */
+export async function adicionarSolicitante(autor: AutorDaAcao, chamadoId: string, pessoaId: string, versao?: number): Promise<{ versao: number }> {
+  garantirPermissao(autor, "chamados.editar");
+  garantirPermissao(autor, "chamados.ver_todos"); // dá acesso de cliente ao chamado: só quem abre qualquer ticket (como nas ações em lote)
+  exigirUuid(pessoaId, "Pessoa inválida.");
+  return banco.$transaction(async (tx) => {
+    const c = await carregarParaAlterar(tx, chamadoId, versao);
+    if (statusEncerrado(c.status)) throw new ErroValidacao(MENSAGEM_ENCERRADO);
+    if (pessoaId === c.solicitanteId) throw new ErroValidacao("Esta pessoa já é o solicitante principal do ticket.");
+    const atuais = await tx.chamadoSolicitante.findMany({ where: { chamadoId: c.id }, select: { pessoaId: true } });
+    if (atuais.some((a) => a.pessoaId === pessoaId)) throw new ErroValidacao("Esta pessoa já é solicitante do ticket.");
+    if (atuais.length >= LIMITES.solicitantesAdicionaisPorChamado) {
+      throw new ErroValidacao(`No máximo ${LIMITES.solicitantesAdicionaisPorChamado} solicitantes além do principal.`);
+    }
+    const pessoa = await tx.pessoa.findFirst({ where: { id: pessoaId, ...filtroSolicitanteElegivel(c) }, select: { nome: true } });
+    if (!pessoa) throw new ErroValidacao("Esta pessoa não pode ser solicitante do ticket: precisa ser cliente da empresa do ticket (agente só em ticket interno).");
+    await tx.chamadoSolicitante.create({ data: { chamadoId: c.id, pessoaId } });
+    await registrarEvento(tx, c.id, autor.id, "SOLICITANTE_ADICIONADO", null, { solicitante: pessoa.nome });
+    return { versao: await salvar(tx, c.id, {}) };
+  });
+}
+
+/** Tira um solicitante adicional (o principal não sai). A pessoa deixa de ver o chamado no portal. Gera evento. */
+export async function removerSolicitante(autor: AutorDaAcao, chamadoId: string, pessoaId: string, versao?: number): Promise<{ versao: number }> {
+  garantirPermissao(autor, "chamados.editar");
+  garantirPermissao(autor, "chamados.ver_todos");
+  exigirUuid(pessoaId, "Pessoa inválida.");
+  return banco.$transaction(async (tx) => {
+    const c = await carregarParaAlterar(tx, chamadoId, versao);
+    if (statusEncerrado(c.status)) throw new ErroValidacao(MENSAGEM_ENCERRADO);
+    const vinculo = await tx.chamadoSolicitante.findUnique({
+      where: { chamadoId_pessoaId: { chamadoId: c.id, pessoaId } },
+      select: { pessoa: { select: { nome: true } } },
+    });
+    if (!vinculo) throw new ErroValidacao("Esta pessoa não é solicitante adicional do ticket.");
+    await tx.chamadoSolicitante.delete({ where: { chamadoId_pessoaId: { chamadoId: c.id, pessoaId } } });
+    await registrarEvento(tx, c.id, autor.id, "SOLICITANTE_REMOVIDO", { solicitante: vinculo.pessoa.nome }, null);
+    return { versao: await salvar(tx, c.id, {}) };
+  });
+}
+
+// ─── Retorno agendado ao cliente (D-054, D-070) ─────────────────────────────
+
+/**
+ * Marca (ou, com `quando` nulo, tira) o retorno agendado ao cliente. Só ticket aberto e com agente (é ele quem recebe o
+ * aviso no sino). Não muda por conta da resposta ao cliente: só o agente limpa, ou o ticket é resolvido, fechado, cancelado
+ * ou fica sem agente. Gera evento no histórico.
+ */
+export async function agendarRetorno(autor: AutorDaAcao, chamadoId: string, quando: Date | null, versao?: number): Promise<{ versao: number }> {
+  garantirPermissao(autor, "chamados.editar");
+  garantirPermissao(autor, "chamados.ver_todos");
+  return banco.$transaction(async (tx) => {
+    const c = await carregarParaAlterar(tx, chamadoId, versao);
+    if (!statusAberto(c.status)) throw new ErroValidacao("Só ticket aberto pode ter retorno agendado.");
+    if (quando) {
+      const problema = problemaDoAgendamento(quando, new Date());
+      if (problema) throw new ErroValidacao(problema);
+      if (!c.responsavelId) throw new ErroValidacao("Defina o agente do ticket antes de agendar o retorno.");
+      if (c.agendadoPara?.getTime() === quando.getTime()) return { versao: c.versao };
+      await registrarEvento(
+        tx,
+        c.id,
+        autor.id,
+        "AGENDAMENTO_DEFINIDO",
+        c.agendadoPara ? { agendadoPara: c.agendadoPara.toISOString() } : null,
+        { agendadoPara: quando.toISOString() },
+      );
+    } else {
+      if (!c.agendadoPara) return { versao: c.versao };
+      await registrarEvento(tx, c.id, autor.id, "AGENDAMENTO_REMOVIDO", { agendadoPara: c.agendadoPara.toISOString() }, { motivo: "retirado pelo agente" });
+    }
+    return { versao: await salvar(tx, c.id, { agendadoPara: quando }) };
   });
 }
