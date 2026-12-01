@@ -21,7 +21,8 @@
     "banco:teste-portal": "tsx --conditions=react-server prisma/chamados-teste-portal.ts",
     "migracao:agentes": "tsx --conditions=react-server prisma/importar-agentes.ts",
     "migracao:empresas": "tsx --conditions=react-server prisma/importar-empresas.ts",
-    "test:integracao": "vitest run --project integracao"
+    "test:integracao": "vitest run --project integracao",
+    "telas": "node ../testes/telas/fotografar.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -54,6 +55,9 @@
     "tsx": "4.23.15",
     "typescript": "^5",
     "vitest": "5.1.1"
+  },
+  "overrides": {
+    "effect": "3.22.5"
   },
   "allowScripts": {
     "prisma@7.10.1": true,
