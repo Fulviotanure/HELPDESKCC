@@ -31,7 +31,8 @@ const linkGerenciar = "text-sm font-semibold text-link hover:underline";
 
 /**
  * Página inicial do atendimento (D-051, especificação 04, seção 4.3; substitui o redirecionamento ao Dashboard da
- * D-037): cartões Tickets (contadores das visões, os mesmos do menu), Avisos, Links úteis, Dashboard e Configurações.
+ * D-037): cartões Tickets (contadores das visões), Avisos, Links úteis, Dashboard e Configurações (só o atalho para a tela de
+ * Configurações: as opções ficam dentro dela, D-069).
  */
 async function Conteudo() {
   const pessoa = await exigirArea("atendimento");
@@ -54,7 +55,7 @@ async function Conteudo() {
     <>
       <header className="mb-5">
         <h1 className="text-2xl font-semibold">Olá, {pessoa.nome.split(" ")[0]}.</h1>
-        {filaAtual && <p className="text-sm text-texto-secundario">Fila acompanhada: {filaAtual} (troque no menu, embaixo do seu nome).</p>}
+        {filaAtual && <p className="text-sm text-texto-secundario">Fila acompanhada: {filaAtual} (troque no cabeçalho da lista de tickets).</p>}
       </header>
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {verTickets && (
@@ -84,7 +85,7 @@ async function Conteudo() {
                         {urgente && <Icone nome="urgente" className="h-4 w-4" />}
                         {v.nome}
                       </span>
-                      <span className={`rounded-full px-2 text-xs font-semibold tabular-nums ${urgente ? "bg-erro text-primaria-texto" : "bg-selecao"}`}>{n}</span>
+                      <span className={`rounded-full px-2 text-xs font-semibold tabular-nums ${urgente ? "bg-erro text-erro-texto" : "bg-selecao"}`}>{n}</span>
                     </Link>
                   </li>
                 );
@@ -157,15 +158,10 @@ async function Conteudo() {
 
         {configuracoes.length > 0 && (
           <Cartao titulo="Configurações" icone="configuracoes">
-            <ul className="flex flex-wrap gap-2">
-              {configuracoes.map((c) => (
-                <li key={c.href}>
-                  <Link href={c.href} className="inline-block rounded-campo border border-borda px-3 py-1.5 text-sm hover:bg-selecao">
-                    {c.rotulo}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <p className="text-sm text-texto-secundario">Cadastros, acesso, serviços, visões e o que vem a seguir (macros, gatilhos e automações).</p>
+            <Link href="/atendimento/configuracoes" className={`mt-auto pt-4 ${linkGerenciar}`}>
+              Abrir Configurações
+            </Link>
           </Cartao>
         )}
       </div>

@@ -4,7 +4,7 @@ import { CamposAdicionais } from "@/componentes/chamados/CamposAdicionais";
 import { AreaTexto, BotaoPrimario, Campo, type EstadoFormulario, MensagemEstado, Selecao } from "@/componentes/formulario";
 import type { CampoDoServico } from "@/modulos/chamados/leitura";
 
-const caixa = "mt-1 block w-full rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const caixa = "mt-1 block w-full rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
 /**
  * Abertura pelo portal (especificação 03, seção 4.1): serviço com a orientação, campos adicionais visíveis ao

@@ -9,7 +9,7 @@ import type {
 /** Peças de formulário com os tokens da identidade visual. */
 
 const classeCampo =
-  "mt-1 block w-full rounded-campo border border-borda bg-superficie px-3 py-2 text-texto placeholder:text-texto-desabilitado focus:outline-2 focus:outline-foco disabled:bg-fundo disabled:text-texto-secundario aria-invalid:border-erro";
+  "mt-1 block w-full rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-texto placeholder:text-texto-desabilitado focus:outline-2 focus:outline-foco disabled:bg-fundo disabled:text-texto-secundario aria-invalid:border-erro";
 
 function Erro({ texto }: { texto?: string }) {
   return texto ? <span className="mt-1 block text-xs text-erro">{texto}</span> : null;
@@ -90,7 +90,7 @@ export function BotaoSecundario({ children, className = "w-full", ...props }: Bu
   return (
     <button
       {...props}
-      className={`${className} rounded-campo border border-borda bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:bg-selecao disabled:opacity-60`}
+      className={`${className} rounded-campo border border-borda-forte bg-superficie px-4 py-2 text-sm font-semibold text-texto hover:bg-hover-linha disabled:opacity-60`}
     >
       {children}
     </button>

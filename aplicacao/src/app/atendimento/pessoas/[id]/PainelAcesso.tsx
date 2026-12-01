@@ -17,7 +17,7 @@ export function FormularioPerfil({ acao, perfilAtual, perfis }: { acao: Acao; pe
           <select
             name="perfilAcessoId"
             defaultValue={perfilAtual}
-            className="mt-1 block rounded-campo border border-borda bg-superficie px-3 py-2 text-sm"
+            className="mt-1 block rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm"
           >
             {perfis.map((p) => (
               <option key={p.id} value={p.id}>

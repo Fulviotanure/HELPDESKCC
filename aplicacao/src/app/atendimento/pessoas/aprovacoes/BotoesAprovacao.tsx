@@ -33,9 +33,9 @@ function Recusar({ pessoaId }: { pessoaId: string }) {
         maxLength={500}
         placeholder="Motivo da recusa"
         aria-label="Motivo da recusa"
-        className="min-w-48 flex-1 rounded-campo border border-borda bg-superficie px-3 py-1.5 text-sm"
+        className="min-w-48 flex-1 rounded-campo border border-borda-forte bg-superficie px-3 py-1.5 text-sm"
       />
-      <button type="submit" className={`${botao} bg-erro text-primaria-texto`} disabled={pendente}>
+      <button type="submit" className={`${botao} bg-erro text-erro-texto`} disabled={pendente}>
         Confirmar recusa
       </button>
       <Mensagem estado={estado} />
@@ -62,7 +62,7 @@ export function AcoesAgente({
           defaultValue={perfilSolicitadoId ?? ""}
           required
           aria-label="Perfil de acesso"
-          className="rounded-campo border border-borda bg-superficie px-2 py-1.5 text-sm"
+          className="rounded-campo border border-borda-forte bg-superficie px-2 py-1.5 text-sm"
         >
           <option value="" disabled>
             Escolha o perfil

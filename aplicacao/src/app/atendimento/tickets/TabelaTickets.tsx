@@ -3,6 +3,20 @@ import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { BarraLote, type OpcoesLote } from "./BarraLote";
 
+/** Larguras do desenho: só o assunto estica; as demais colunas têm tamanho fixo (D-068). */
+const LARGURA: Record<string, string> = {
+  numero: "w-24",
+  status: "w-44",
+  responsavel: "w-56",
+  agendadoPara: "w-48",
+  criadoEm: "w-44",
+  atualizadoEm: "w-44",
+  aguardandoAgenteDesde: "w-44",
+  resolvidoEm: "w-44",
+  fechadoEm: "w-44",
+  primeiraRespostaEm: "w-44",
+};
+
 export interface ColunaTabela {
   chave: string;
   rotulo: string;
@@ -21,10 +35,23 @@ export interface LinhaTabela {
 }
 
 /**
- * Lista de tickets da visão (D-037): colunas na ordem configurada; cabeçalho ordena só neste momento; caixa de
- * seleção por linha para as ações em lote. Urgentes vêm primeiro (ordenação no servidor) e em vermelho (D-050).
+ * Lista de tickets da visão (D-037, D-068): um cartão com a barra de ferramentas em cima, a tabela (colunas na ordem
+ * configurada; cabeçalho ordena só neste momento) e o rodapé com a paginação. Caixa de seleção por linha para as ações em
+ * lote. Urgentes vêm primeiro (ordenação no servidor) e em vermelho (D-050).
  */
-export function TabelaTickets({ colunas, linhas, lote }: { colunas: ColunaTabela[]; linhas: LinhaTabela[]; lote: OpcoesLote | null }) {
+export function TabelaTickets({
+  colunas,
+  linhas,
+  lote,
+  barra,
+  rodape,
+}: {
+  colunas: ColunaTabela[];
+  linhas: LinhaTabela[];
+  lote: OpcoesLote | null;
+  barra?: ReactNode;
+  rodape?: ReactNode;
+}) {
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const todos = linhas.length > 0 && linhas.every((l) => selecionados.has(l.id));
   const alternar = (id: string) => {
@@ -35,27 +62,31 @@ export function TabelaTickets({ colunas, linhas, lote }: { colunas: ColunaTabela
   };
 
   return (
-    <>
-      {lote && selecionados.size > 0 && (
-        <BarraLote ids={[...selecionados]} opcoes={lote} aoTerminar={() => setSelecionados(new Set())} />
-      )}
-      <div className="overflow-x-auto rounded-cartao border border-borda bg-superficie">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-borda text-texto-secundario">
-            <tr>
+    <section aria-label="Lista de tickets" className="overflow-hidden rounded-cartao border border-borda bg-superficie shadow-cartao">
+      {barra && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">{barra}</div>}
+      {lote && selecionados.size > 0 && <BarraLote ids={[...selecionados]} opcoes={lote} aoTerminar={() => setSelecionados(new Set())} />}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <thead className="border-b border-borda bg-fundo text-xs font-bold uppercase tracking-[0.05em] text-texto-secundario">
+            <tr className="h-11">
               {lote && (
-                <th className="w-10 px-3 py-3">
+                <th className="w-12 px-3">
                   <input
                     type="checkbox"
                     aria-label="Selecionar todos desta página"
-                    className="accent-primaria"
+                    className="size-[18px] accent-primaria"
                     checked={todos}
                     onChange={() => setSelecionados(todos ? new Set() : new Set(linhas.map((l) => l.id)))}
                   />
                 </th>
               )}
               {colunas.map((c) => (
-                <th key={c.chave} scope="col" className="whitespace-nowrap px-3 py-3 font-semibold" aria-sort={c.ordem === "asc" ? "ascending" : c.ordem === "desc" ? "descending" : undefined}>
+                <th
+                  key={c.chave}
+                  scope="col"
+                  className={`whitespace-nowrap px-3 font-bold ${LARGURA[c.chave] ?? ""}`}
+                  aria-sort={c.ordem === "asc" ? "ascending" : c.ordem === "desc" ? "descending" : undefined}
+                >
                   {c.hrefOrdenar ? (
                     <Link href={c.hrefOrdenar} className="hover:text-texto">
                       {c.rotulo}
@@ -79,15 +110,21 @@ export function TabelaTickets({ colunas, linhas, lote }: { colunas: ColunaTabela
             {linhas.map((l) => (
               <tr
                 key={l.id}
-                className={`hover:bg-selecao/60 ${selecionados.has(l.id) ? "bg-selecao" : l.urgente ? "bg-erro/5" : ""} ${l.urgente ? "shadow-[inset_4px_0_0_var(--color-erro)]" : ""}`}
+                className={`h-[68px] ${selecionados.has(l.id) ? "bg-selecao" : l.urgente ? "bg-urgente-fundo hover:bg-urgente-hover" : "hover:bg-hover-linha"} ${l.urgente ? "shadow-[inset_4px_0_0_var(--color-erro)]" : ""}`}
               >
                 {lote && (
-                  <td className="px-3 py-2">
-                    <input type="checkbox" aria-label={`Selecionar ticket #${l.numero}`} className="accent-primaria" checked={selecionados.has(l.id)} onChange={() => alternar(l.id)} />
+                  <td className="px-3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Selecionar ticket #${l.numero}`}
+                      className="size-[18px] accent-primaria"
+                      checked={selecionados.has(l.id)}
+                      onChange={() => alternar(l.id)}
+                    />
                   </td>
                 )}
                 {l.celulas.map((celula, i) => (
-                  <td key={colunas[i].chave} className="px-3 py-2 align-middle">
+                  <td key={colunas[i].chave} className="px-3 py-2.5 align-middle">
                     {celula}
                   </td>
                 ))}
@@ -96,6 +133,7 @@ export function TabelaTickets({ colunas, linhas, lote }: { colunas: ColunaTabela
           </tbody>
         </table>
       </div>
-    </>
+      {rodape && <div className="border-t border-borda px-4 py-3 text-texto-secundario">{rodape}</div>}
+    </section>
   );
 }

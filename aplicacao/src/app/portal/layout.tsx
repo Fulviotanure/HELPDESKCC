@@ -22,7 +22,7 @@ async function Identificacao() {
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold">{pessoa.nome}</p>
         {empresas && <p className="truncate text-xs text-texto-secundario">{empresas}</p>}
-        {agente && <p className="mt-0.5 inline-block rounded bg-aviso/15 px-1.5 py-0.5 text-xs text-aviso">visão de cliente</p>}
+        {agente && <p className="mt-0.5 inline-block rounded border border-nota-borda bg-nota-fundo px-1.5 py-0.5 text-xs text-nota-texto">visão de cliente</p>}
       </div>
       {agente ? (
         <Link href="/atendimento" className="shrink-0 text-sm font-semibold text-link hover:underline" title="Voltar ao atendimento">

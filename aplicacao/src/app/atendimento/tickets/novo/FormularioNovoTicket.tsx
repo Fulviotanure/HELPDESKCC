@@ -12,7 +12,7 @@ export interface Solicitante {
   organizacoes: { id: string; nome: string }[];
 }
 
-const caixa = "mt-1 block w-full rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const caixa = "mt-1 block w-full rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
 /**
  * Abertura pelo agente (telefone, WhatsApp, e-mail, interno). Entra na fila de entrada (Suporte – N1, D-038).
@@ -111,7 +111,6 @@ export function FormularioNovoTicket({
         <CamposAdicionais campos={camposPorServico[servicoId] ?? []} valores={valoresCampos} erros={e} />
         <Campo rotulo="Assunto * (10 a 150 caracteres)" id="assunto" defaultValue={v("assunto")} minLength={10} maxLength={150} required erro={e.assunto} />
         <AreaTexto rotulo="Descrição *" id="descricao" rows={6} defaultValue={v("descricao")} maxLength={20000} required erro={e.descricao} />
-        <Campo rotulo="Tags (separadas por vírgula)" id="tags" defaultValue={v("tags")} erro={e.tags} />
       </section>
 
       <BotaoPrimario type="submit" disabled={pendente} className="w-full md:w-auto">

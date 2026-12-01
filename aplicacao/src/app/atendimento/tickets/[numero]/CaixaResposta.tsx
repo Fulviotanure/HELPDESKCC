@@ -38,9 +38,11 @@ function Ferramenta({ editor, icone, rotulo, ativo, aoClicar }: { editor: Editor
 }
 
 /**
- * Caixa de resposta fixa no rodapé da conversa (D-051/D-052, especificação 04, seção 5.2): abas Ação pública e Ação
- * interna, editor com formatação, seletor de status e "Adicionar ação". Começa compacta e cresce ao escrever.
- * O HTML vai ao servidor, que limpa e decide (D-012). Ctrl+Enter envia.
+ * Caixa de resposta (D-051/D-052, D-062): fica recolhida em um balão no canto inferior direito da conversa, para dar
+ * mais área de leitura, e só abre ao clicar (nunca sozinha). Aberta, mostra as abas Ação pública e Ação interna, o
+ * editor com formatação, o seletor de status e "Adicionar ação"; o editor cresce com o texto, com rolagem interna
+ * depois do limite. Recolhe de novo ao enviar. O HTML vai ao servidor, que limpa e decide (D-012). Ctrl+Enter envia.
+ * Macros: só o botão esqueleto (D-064); a funcionalidade vem depois.
  */
 export function CaixaResposta({
   numero,
@@ -57,10 +59,12 @@ export function CaixaResposta({
 }) {
   const [aba, setAba] = useState<Aba>(encerrado ? "interna" : "publica");
   const rascunho = rascunhoDe(numero, aba);
-  // Com rascunho guardado, já abre. Lido pelo armazenamento (no servidor não há rascunho: sem diferença na hidratação).
-  const temRascunho = rascunhoDe(numero, encerrado ? "interna" : "publica").useValor() !== null;
-  const [abertaEscolhida, setAberta] = useState<boolean | null>(null);
-  const aberta = abertaEscolhida ?? temRascunho;
+  // Rascunho guardado em qualquer aba: o balão avisa ("Continuar resposta"), mas a caixa só abre ao clicar (D-062).
+  // Lido pelo armazenamento (no servidor não há rascunho: sem diferença na hidratação).
+  const rascunhoPublica = rascunhoDe(numero, "publica").useValor() !== null;
+  const rascunhoInterna = rascunhoDe(numero, "interna").useValor() !== null;
+  const temRascunho = rascunhoPublica || rascunhoInterna;
+  const [aberta, setAberta] = useState(false);
   const [html, setHtml] = useState("");
   const formulario = useRef<HTMLFormElement>(null);
 
@@ -120,6 +124,7 @@ export function CaixaResposta({
       editor?.commands.clearContent();
       rascunho.gravar(null);
       setHtml("");
+      setAberta(false);
     }
     return r;
   }, {});
@@ -141,24 +146,31 @@ export function CaixaResposta({
   const c = () => editor?.chain().focus();
 
   if (!aberta) {
+    // Na tela larga o balão fica sobre a conversa (o cartão é relative); no celular, fixo no canto da tela.
     return (
-      <div className="border-t border-borda bg-superficie p-3">
+      <div className="pointer-events-none fixed bottom-5 right-5 z-20 lg:absolute lg:bottom-4 lg:right-5">
         <button
           type="button"
+          aria-expanded="false"
           onClick={() => {
             setAberta(true);
             requestAnimationFrame(() => editor?.commands.focus());
           }}
-          className="w-full rounded-campo border border-borda px-3 py-2 text-left text-sm text-texto-desabilitado hover:border-primaria"
+          className="pointer-events-auto flex min-h-12 items-center gap-2 rounded-[1.5rem_1.5rem_0.4rem_1.5rem] bg-primaria px-5 py-3 text-sm font-bold text-primaria-texto shadow-lg hover:bg-primaria-hover"
         >
-          {encerrado ? "Ticket encerrado: escreva uma ação interna…" : "Escreva uma ação pública ou interna…"}
+          <Icone nome="mensagemMais" />
+          {encerrado ? "Ação interna" : temRascunho ? "Continuar resposta" : "Responder"}
+          {temRascunho && <span className="h-2.5 w-2.5 rounded-full border-2 border-primaria-texto bg-destaque" aria-label="com rascunho" />}
         </button>
       </div>
     );
   }
 
   return (
-    <section className={`border-t-2 ${interna ? "border-nota-borda bg-nota-fundo" : "border-primaria bg-superficie"}`} aria-label="Caixa de resposta">
+    <section
+      className={`sticky bottom-0 z-10 overflow-hidden rounded-b-cartao border-t-2 lg:static ${interna ? "border-nota-borda bg-nota-fundo" : "border-primaria bg-superficie"}`}
+      aria-label="Caixa de resposta"
+    >
       <div className="flex items-center justify-between px-3 pt-2">
         <div role="tablist" className="flex gap-1">
           <button
@@ -200,6 +212,17 @@ export function CaixaResposta({
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Formatação">
+            <button
+              type="button"
+              disabled
+              title="Macros chegam em breve"
+              aria-label="Macros (em breve)"
+              className="flex items-center gap-1 rounded border border-borda-forte px-2 py-1 text-xs font-semibold text-link disabled:opacity-60"
+            >
+              <Icone nome="raio" className="h-4 w-4" />
+              Macros
+            </button>
+            <span className="mx-1 h-5 w-px bg-borda" aria-hidden="true" />
             <Ferramenta editor={editor} icone="negrito" rotulo="Negrito (Ctrl+B)" ativo={marcas?.negrito} aoClicar={() => c()?.toggleBold().run()} />
             <Ferramenta editor={editor} icone="italico" rotulo="Itálico (Ctrl+I)" ativo={marcas?.italico} aoClicar={() => c()?.toggleItalic().run()} />
             <Ferramenta editor={editor} icone="sublinhado" rotulo="Sublinhado (Ctrl+U)" ativo={marcas?.sublinhado} aoClicar={() => c()?.toggleUnderline().run()} />
@@ -215,7 +238,7 @@ export function CaixaResposta({
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {!interna && (
-              <select name="acao" defaultValue="RESPONDER" aria-label="Status depois de enviar" className="rounded-campo border border-borda bg-superficie px-2 py-2 text-sm">
+              <select name="acao" defaultValue="RESPONDER" aria-label="Status depois de enviar" className="rounded-campo border border-borda-forte bg-superficie px-2 py-2 text-sm">
                 <option value="RESPONDER">Manter o status atual</option>
                 <option value="AGUARDAR_CLIENTE">Aguardar cliente</option>
                 <option value="RESOLVER">Resolver</option>

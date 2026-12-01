@@ -116,7 +116,6 @@ async function Conteudo({ params, searchParams }: PageProps<"/portal/chamados/[n
             <Item rotulo="Serviço">{chamado.servico ?? "A definir pela equipe"}</Item>
             <Item rotulo="Responsável">{chamado.responsavel ?? "Aguardando atendimento"}</Item>
             {chamado.justificativa && <Item rotulo="Justificativa">{chamado.justificativa}</Item>}
-            {chamado.tags.length > 0 && <Item rotulo="Tags">{chamado.tags.join(", ")}</Item>}
             {chamado.campos.map((c) => (
               <Item key={c.nome} rotulo={c.nome}>
                 {c.valor}

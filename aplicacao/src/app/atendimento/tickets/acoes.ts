@@ -7,15 +7,19 @@ import type { StatusChamado } from "@/generated/prisma/enums";
 import { executarAcao, texto } from "@/lib/acao";
 import { ErroValidacao } from "@/lib/erros";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
+import { deCampoLocal } from "@/modulos/chamados/agendamento";
 import type { AcaoResposta } from "@/modulos/chamados/regras";
 import {
   abrirChamado,
+  adicionarSolicitante,
+  agendarRetorno,
   alterarDados,
   alterarStatus,
   assumir,
   editarNotaInterna,
   encaminhar,
   registrarNotaInterna,
+  removerSolicitante,
   responder,
 } from "@/modulos/chamados/servico";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
@@ -25,13 +29,6 @@ import { ErroPermissao } from "@/modulos/permissoes/regras";
 function versao(dados: FormData): number | undefined {
   const v = Number(texto(dados, "versao"));
   return Number.isInteger(v) && v > 0 ? v : undefined;
-}
-
-function lerTags(dados: FormData): string[] {
-  return texto(dados, "tags")
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
 }
 
 function lerCampos(dados: FormData): Record<string, string> {
@@ -53,7 +50,7 @@ export async function acaoAbrirChamado(_e: EstadoFormulario, dados: FormData): P
     descricao: String(dados.get("descricao") ?? ""),
     origem: texto(dados, "origem"),
     interno: dados.get("interno") === "on",
-    tags: lerTags(dados),
+    // Sem tags nem observadores na abertura (D-059/D-060): o servidor ignora o que vier no formulário.
     campos: lerCampos(dados),
   });
   if ("erros" in r) return { erro: "Confira os campos destacados.", erros: r.erros, valores: valoresDoFormulario(dados) };
@@ -97,6 +94,26 @@ export async function acaoEncaminhar(chamadoId: string, _e: EstadoFormulario, da
   return executarAcao("Ticket encaminhado.", () => encaminhar(autor, chamadoId, destino, versao(dados)));
 }
 
+export async function acaoAdicionarSolicitante(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const autor = await exigirPermissao("chamados.editar");
+  const pessoaId = texto(dados, "pessoaId");
+  if (!pessoaId) return { erro: "Escolha a pessoa." };
+  return executarAcao("Solicitante adicionado.", () => adicionarSolicitante(autor, chamadoId, pessoaId, versao(dados)));
+}
+
+export async function acaoRemoverSolicitante(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const autor = await exigirPermissao("chamados.editar");
+  return executarAcao("Solicitante removido.", () => removerSolicitante(autor, chamadoId, texto(dados, "pessoaId"), versao(dados)));
+}
+
+export async function acaoAgendarRetorno(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const autor = await exigirPermissao("chamados.editar");
+  const bruto = texto(dados, "quando");
+  const quando = bruto ? deCampoLocal(bruto) : null;
+  if (bruto && !quando) return { erro: "Data e hora inválidas." };
+  return executarAcao(quando ? "Retorno agendado." : "Agendamento retirado.", () => agendarRetorno(autor, chamadoId, quando, versao(dados)));
+}
+
 export async function acaoAlterarStatus(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
   const autor = await exigirPermissao("chamados.editar");
   return executarAcao("Status alterado.", () =>
@@ -115,9 +132,7 @@ export async function acaoAlterarDados(chamadoId: string, _e: EstadoFormulario, 
         urgencia: texto(dados, "urgencia") || undefined,
         assunto: texto(dados, "assunto"),
         justificativa: texto(dados, "justificativa") || null,
-        tags: lerTags(dados),
-        // Só mexe nos observadores se a lista estava no formulário.
-        observadorIds: dados.get("observadoresEnviados") === "1" ? dados.getAll("observadorIds").filter((v): v is string => typeof v === "string") : undefined,
+        // Tags e observadores não são alterados por aqui (D-059/D-060): saíram da tela e os dados ficam como estão.
         campos: lerCampos(dados),
       },
       versao(dados),

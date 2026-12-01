@@ -11,7 +11,7 @@ export function FormularioCargo({ cargos }: { cargos: { id: string; nome: string
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Qual é o seu cargo?</legend>
         {cargos.map((c) => (
-          <label key={c.id} className="flex cursor-pointer items-start gap-3 rounded-campo border border-borda p-3 has-checked:border-primaria has-checked:bg-selecao">
+          <label key={c.id} className="flex cursor-pointer items-start gap-3 rounded-campo border border-borda-forte p-3 has-checked:border-primaria has-checked:bg-selecao">
             <input type="radio" name="perfil" value={c.id} required className="mt-1 accent-primaria" />
             <span>
               <span className="block text-sm font-semibold">{c.nome}</span>

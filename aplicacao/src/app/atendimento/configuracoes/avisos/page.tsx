@@ -9,7 +9,7 @@ import { acaoCriarAviso, acaoCriarLink, acaoExcluirAviso, acaoExcluirLink } from
 
 export const metadata: Metadata = { title: "Avisos e links úteis" };
 
-const caixa = "rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const caixa = "rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
 /** Cadastro dos avisos e links úteis que aparecem na página inicial do atendimento (D-051). */
 async function Conteudo() {

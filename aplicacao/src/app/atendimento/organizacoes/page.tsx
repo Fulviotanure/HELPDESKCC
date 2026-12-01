@@ -20,7 +20,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/o
     listarOrganizacoes(autor, { ...filtros, pagina: lerPagina(sp.pagina) }),
     opcoesOrganizacao(),
   ]);
-  const campo = "rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+  const campo = "rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
   return (
     <>
@@ -58,7 +58,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/o
             </option>
           ))}
         </select>
-        <button type="submit" className="rounded-campo border border-borda bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
+        <button type="submit" className="rounded-campo border border-borda-forte bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
           Buscar
         </button>
       </form>

@@ -1,7 +1,8 @@
 import { ConteudoMensagem } from "@/componentes/chamados/ConteudoMensagem";
 import { formatarDataHora } from "@/lib/datas";
+import { iniciais } from "@/lib/iniciais";
 import type { ChamadoDoAgente } from "@/modulos/chamados/leitura";
-import { ROTULO_STATUS, ROTULO_URGENCIA_HISTORICO } from "@/modulos/chamados/regras";
+import { ROTULO_STATUS, ROTULO_URGENCIA_HISTORICO, rotuloDoCanal } from "@/modulos/chamados/regras";
 import { acaoEditarNota } from "../acoes";
 import { EditarNota } from "./EditarNota";
 
@@ -10,6 +11,7 @@ type Dados = Record<string, unknown> | null;
 
 const rotulo = (mapa: Record<string, string>, v: unknown) => (typeof v === "string" ? (mapa[v] ?? v) : "—");
 const nome = (v: unknown) => (typeof v === "string" && v ? v : null);
+const quando = (v: unknown) => (typeof v === "string" ? formatarDataHora(new Date(v)) : "—");
 
 /** Texto do evento automático (imutável) na linha do tempo. */
 export function descreverEvento(evento: string | null, antes: Dados, depois: Dados): string {
@@ -30,6 +32,17 @@ export function descreverEvento(evento: string | null, antes: Dados, depois: Dad
       return `mudou a urgência de ${rotulo(ROTULO_URGENCIA_HISTORICO, antes?.urgencia)} para ${rotulo(ROTULO_URGENCIA_HISTORICO, depois?.urgencia)}`;
     case "ASSUNTO_ALTERADO":
       return `mudou o assunto (antes: "${nome(antes?.assunto) ?? "—"}")`;
+    case "SOLICITANTE_ADICIONADO":
+      return `adicionou ${nome(depois?.solicitante) ?? "uma pessoa"} como solicitante`;
+    case "AGENDAMENTO_DEFINIDO": {
+      const novo = quando(depois?.agendadoPara);
+      const antigo = quando(antes?.agendadoPara);
+      return antigo ? `mudou o retorno agendado de ${antigo} para ${novo}` : `agendou o retorno ao cliente para ${novo}`;
+    }
+    case "AGENDAMENTO_REMOVIDO":
+      return `tirou o retorno agendado (era ${quando(antes?.agendadoPara)})${nome(depois?.motivo) ? ` — ${depois?.motivo}` : ""}`;
+    case "SOLICITANTE_REMOVIDO":
+      return `tirou ${nome(antes?.solicitante) ?? "uma pessoa"} dos solicitantes`;
     default:
       return "registrou um evento";
   }
@@ -44,9 +57,53 @@ function Quando({ i }: { i: Interacao }) {
   );
 }
 
+/** Canal da mensagem (D-064), discreto: o cliente pode responder pelo sistema ou por e-mail. */
+function Canal({ origem }: { origem: Interacao["origem"] }) {
+  return <span className="text-xs text-texto-secundario">· via {rotuloDoCanal(origem)}</span>;
+}
+
+/** Círculo com as iniciais ao lado da mensagem (D-068). */
+function Avatar({ nome }: { nome: string }) {
+  return (
+    <span aria-hidden="true" className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-full bg-selecao text-[11px] font-bold text-link">
+      {iniciais(nome)}
+    </span>
+  );
+}
+
+/** Cabeçalho do balão: quem, em que papel, e quando (e por qual canal) à direita. */
+function CabecalhoBalao({ nome, papel, i, origem, criadoEm, classePapel = "text-texto-secundario" }: {
+  nome: string;
+  papel: string;
+  i?: Interacao;
+  origem: Interacao["origem"];
+  criadoEm: Date;
+  classePapel?: string;
+}) {
+  return (
+    <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <strong className="font-semibold">{nome}</strong>
+      <span className={`text-xs ${classePapel}`}>{papel}</span>
+      <span className="ml-auto flex items-baseline gap-x-1">
+        {i ? (
+          <Quando i={i} />
+        ) : (
+          <time dateTime={criadoEm.toISOString()} className="text-xs tabular-nums text-texto-secundario">
+            {formatarDataHora(criadoEm)}
+          </time>
+        )}
+        <Canal origem={origem} />
+      </span>
+    </div>
+  );
+}
+
+const BALAO = "min-w-0 max-w-[92%] rounded-cartao border px-3.5 py-3 md:max-w-[78%]";
+
 /**
- * Linha do tempo do agente, em ordem de chat (a mais recente embaixo, junto da caixa de resposta): mensagens
- * públicas, ações internas (amarelas, com cadeado) e eventos automáticos. Cada item tem data-tipo para o filtro
+ * Linha do tempo do agente, em ordem de chat (a mais recente embaixo, junto da caixa de resposta), no formato do
+ * desenho de Design (D-068): balões com as iniciais; mensagem do cliente à esquerda, resposta da equipe e ação interna
+ * (amarela, com cadeado) à direita, e as mudanças como uma pílula tracejada no meio. Cada item tem data-tipo para o filtro
  * "Visualizar". Só aqui, na área de atendimento, a nota aparece; a leitura do cliente é outra (cliente.ts).
  */
 export function LinhaDoTempo({
@@ -61,53 +118,67 @@ export function LinhaDoTempo({
   podeEditar: boolean;
 }) {
   return (
-    <ol className="space-y-3" aria-label="Linha do tempo">
-      <li data-tipo="publica" className="rounded-cartao border border-borda bg-superficie p-4">
-        <p className="mb-1 text-sm">
-          <strong>{chamado.solicitante.nome}</strong> <span className="text-texto-secundario">— descrição do pedido</span>
-        </p>
-        <ConteudoMensagem texto={chamado.descricao} />
-        <time dateTime={chamado.criadoEm.toISOString()} className="text-xs text-texto-secundario">
-          {formatarDataHora(chamado.criadoEm)}
-          {chamado.criadoPor && chamado.criadoPor.nome !== chamado.solicitante.nome && ` · registrado por ${chamado.criadoPor.nome}`}
-        </time>
+    <ol className="space-y-3.5" aria-label="Linha do tempo">
+      <li data-tipo="publica" className="flex items-start gap-2.5">
+        <Avatar nome={chamado.solicitante.nome} />
+        <div className={`${BALAO} rounded-tl-[4px] border-borda bg-superficie`}>
+          <CabecalhoBalao
+            nome={chamado.solicitante.nome}
+            papel="descrição do pedido"
+            origem={chamado.origem}
+            criadoEm={chamado.criadoEm}
+          />
+          <ConteudoMensagem texto={chamado.descricao} />
+          {chamado.criadoPor && chamado.criadoPor.nome !== chamado.solicitante.nome && (
+            <p className="mt-1 text-xs text-texto-secundario">registrado por {chamado.criadoPor.nome}</p>
+          )}
+        </div>
       </li>
       {chamado.interacoes.map((i) => {
         if (i.tipo === "EVENTO") {
           return (
-            <li key={i.id} data-tipo="evento" className="flex flex-wrap items-baseline gap-x-2 px-2 text-xs text-texto-secundario">
-              <span>
-                <strong className="text-texto">{i.autor?.nome ?? "Sistema"}</strong> {descreverEvento(i.evento, i.antes as Dados, i.depois as Dados)}
-              </span>
-              <Quando i={i} />
+            <li key={i.id} data-tipo="evento" className="flex justify-center">
+              <div className="flex max-w-full flex-wrap items-baseline justify-center gap-x-2 rounded-full border border-dashed border-borda-forte px-3.5 py-1 text-[13px] text-texto-secundario">
+                <span>
+                  <strong className="font-semibold text-texto">{i.autor?.nome ?? "Sistema"}</strong> {descreverEvento(i.evento, i.antes as Dados, i.depois as Dados)}
+                </span>
+                <Quando i={i} />
+              </div>
             </li>
           );
         }
+        const nome = i.autor?.nome ?? "";
         if (i.tipo === "NOTA_INTERNA") {
           const podeMexer = podeEditar && (i.autorId === pessoaId || podeEditarDeOutros);
           return (
-            <li key={i.id} data-tipo="interna" className="rounded-cartao border border-nota-borda bg-nota-fundo p-4">
-              <p className="mb-1 text-sm">
-                <span aria-hidden="true">🔒 </span>
-                <strong>{i.autor?.nome}</strong> <span className="text-texto-secundario">— ação interna (o cliente não vê)</span>
-                {i._count.versoes > 0 && <span className="ml-1 text-xs text-texto-secundario">({i._count.versoes} edição(ões) guardada(s))</span>}
-              </p>
-              <ConteudoMensagem texto={i.texto} html={i.html} />
-              <div className="mt-1 flex flex-wrap items-center gap-3">
-                <Quando i={i} />
-                {podeMexer && <EditarNota acao={acaoEditarNota.bind(null, i.id)} texto={i.texto ?? ""} />}
+            <li key={i.id} data-tipo="interna" className="flex flex-row-reverse items-start gap-2.5">
+              <Avatar nome={nome} />
+              <div className={`${BALAO} rounded-tr-[4px] border-nota-borda bg-nota-fundo`}>
+                <CabecalhoBalao
+                  nome={nome}
+                  papel="ação interna · o cliente não vê"
+                  classePapel="font-semibold text-nota-texto"
+                  i={i}
+                  origem={i.origem}
+                  criadoEm={i.criadoEm}
+                />
+                <ConteudoMensagem texto={i.texto} html={i.html} />
+                <div className="mt-1 flex flex-wrap items-center gap-3">
+                  {i._count.versoes > 0 && <span className="text-xs text-nota-texto">{i._count.versoes} edição(ões) guardada(s)</span>}
+                  {podeMexer && <EditarNota acao={acaoEditarNota.bind(null, i.id)} texto={i.texto ?? ""} />}
+                </div>
               </div>
             </li>
           );
         }
         const daEquipe = i.autor?.tipo === "AGENTE";
         return (
-          <li key={i.id} data-tipo="publica" className={`rounded-cartao border p-4 ${daEquipe ? "border-borda bg-selecao/40 md:ml-8" : "border-borda bg-superficie md:mr-8"}`}>
-            <p className="mb-1 text-sm">
-              <strong>{i.autor?.nome}</strong> <span className="text-texto-secundario">{daEquipe ? "— resposta pública" : "— mensagem do cliente"}</span>
-            </p>
-            <ConteudoMensagem texto={i.texto} html={i.html} />
-            <Quando i={i} />
+          <li key={i.id} data-tipo="publica" className={`flex items-start gap-2.5 ${daEquipe ? "flex-row-reverse" : ""}`}>
+            <Avatar nome={nome} />
+            <div className={`${BALAO} ${daEquipe ? "rounded-tr-[4px] border-transparent bg-bolha-agente" : "rounded-tl-[4px] border-borda bg-superficie"}`}>
+              <CabecalhoBalao nome={nome} papel={daEquipe ? "resposta pública" : "mensagem do cliente"} i={i} origem={i.origem} criadoEm={i.criadoEm} />
+              <ConteudoMensagem texto={i.texto} html={i.html} />
+            </div>
           </li>
         );
       })}

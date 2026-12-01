@@ -7,12 +7,15 @@ export function Paginacao({
   pagina,
   paginas,
   total,
+  semMargem = false,
 }: {
   caminho: string;
   parametros: Record<string, string | undefined>;
   pagina: number;
   paginas: number;
   total: number;
+  /** Dentro de um cartão que já dá o espaço (rodapé da lista de tickets). */
+  semMargem?: boolean;
 }) {
   const link = (p: number) => {
     const q = new URLSearchParams();
@@ -22,7 +25,7 @@ export function Paginacao({
     return s ? `${caminho}?${s}` : caminho;
   };
   return (
-    <nav className="mt-4 flex items-center justify-between text-sm text-texto-secundario" aria-label="Paginação">
+    <nav className={`${semMargem ? "" : "mt-4 "}flex items-center justify-between text-sm text-texto-secundario`} aria-label="Paginação">
       <span>
         {total} {total === 1 ? "resultado" : "resultados"}
       </span>

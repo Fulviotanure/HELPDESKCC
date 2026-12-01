@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo } from "react";
-import { Icone } from "@/componentes/Icones";
+import { type ReactNode, useEffect, useMemo } from "react";
+import { Icone, type NomeIcone } from "@/componentes/Icones";
 import { criarArmazenamento } from "@/lib/armazenamento-local";
 import { abrirAba, type EstadoAbas, fecharAba, lerEstado, numeroDaRota, registrarGeral, rotuloGeral } from "./abas";
+import { AlternarTema } from "./AlternarTema";
 import { useEstrutura } from "./EstruturaAtendimento";
 
 /**
@@ -20,7 +21,8 @@ function atualizar(f: (e: EstadoAbas) => EstadoAbas) {
   if (novo !== atual) armazenamento.gravar(JSON.stringify(novo));
 }
 
-export function AbasAtendimento() {
+/** `direita`: menu da pessoa (nome e Sair), vindo do layout porque depende da sessão (D-064). */
+export function AbasAtendimento({ direita }: { direita?: ReactNode }) {
   const caminho = usePathname();
   const parametros = useSearchParams();
   const router = useRouter();
@@ -42,44 +44,61 @@ export function AbasAtendimento() {
   };
 
   const geral = numeroAtivo ? estado.geral : endereco;
-  const aba = "flex h-9 shrink-0 items-center gap-1.5 rounded-t-campo px-3 text-sm font-medium";
-  const ativa = "bg-primaria text-primaria-texto";
-  const inativa = "bg-selecao/60 text-texto hover:bg-selecao";
+  const rotuloDaGeral = rotuloGeral(geral);
+  const iconeDaGeral: NomeIcone = { Tickets: "caixa", Dashboard: "grafico", Configurações: "ajustes" }[rotuloDaGeral] as NomeIcone | undefined ?? "inicio";
+  const aba = "relative flex h-12 shrink-0 items-center border-r border-borda font-medium whitespace-nowrap";
+  const ativa = "bg-fundo font-semibold text-texto shadow-[inset_0_3px_0_var(--color-primaria)]";
+  const inativa = "text-texto-secundario hover:bg-hover-linha hover:text-texto";
+  const ligacao = "inline-flex h-full items-center gap-2 pl-4 pr-2 last:pr-4";
 
   return (
-    <div className="flex items-end gap-1 border-b-2 border-primaria bg-superficie px-2 pt-2">
-      <button type="button" onClick={abrirGaveta} className="mb-1 rounded-campo p-1.5 hover:bg-selecao md:hidden" aria-label="Abrir menu">
+    <div className="relative z-30 flex min-h-12 items-stretch border-b border-borda bg-superficie">
+      {/* O botão do menu só existe no celular e onde há barra lateral, ou seja, fora da tela do ticket (D-069). */}
+      <button
+        type="button"
+        onClick={abrirGaveta}
+        className="flex w-12 shrink-0 items-center justify-center border-r border-borda hover:bg-hover-linha md:hidden group-has-[[data-sem-barra]]/estrutura:hidden"
+        aria-label="Abrir menu"
+      >
         <Icone nome="menu" />
       </button>
-      <nav aria-label="Abas abertas" className="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto">
-        <Link href={geral} aria-current={numeroAtivo ? undefined : "page"} className={`${aba} ${numeroAtivo ? inativa : ativa}`}>
-          <Icone nome="inicio" className="h-4 w-4" />
-          {rotuloGeral(geral)}
-        </Link>
+      <nav aria-label="Abas abertas" className="flex min-w-0 flex-1 overflow-x-auto">
+        <div className={`${aba} ${numeroAtivo ? inativa : ativa}`}>
+          <Link href={geral} aria-current={numeroAtivo ? undefined : "page"} className={ligacao}>
+            <Icone nome={iconeDaGeral} className="h-4 w-4" />
+            {rotuloDaGeral}
+          </Link>
+        </div>
         {estado.abas.map((a) => {
           const atual = a.numero === numeroAtivo;
           const rotulo = `#${a.numero}${a.assunto ? ` - ${a.assunto}` : ""}`;
           return (
-            <span key={a.numero} className={`${aba} max-w-60 pr-1 ${atual ? ativa : inativa}`}>
-              <Link href={`/atendimento/tickets/${a.numero}`} aria-current={atual ? "page" : undefined} title={rotulo} className="flex min-w-0 items-center gap-1.5">
-                <Icone nome="tickets" className="h-4 w-4" />
-                <span className="truncate">{rotulo}</span>
+            <div key={a.numero} className={`${aba} ${atual ? ativa : inativa}`}>
+              <Link href={`/atendimento/tickets/${a.numero}`} aria-current={atual ? "page" : undefined} title={rotulo} className={ligacao}>
+                <span className="font-bold tabular-nums text-link">#{a.numero}</span>
+                {a.assunto && <span className="max-w-[150px] truncate">{a.assunto}</span>}
               </Link>
               <button
                 type="button"
                 onClick={() => fechar(a.numero)}
                 aria-label={`Fechar aba do ticket #${a.numero}`}
-                className="rounded p-0.5 opacity-70 hover:bg-texto/15 hover:opacity-100"
+                className="mr-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-texto-secundario hover:bg-selecao hover:text-texto"
               >
-                <Icone nome="fechar" className="h-3.5 w-3.5" />
+                <Icone nome="fechar" className="h-4 w-4" />
               </button>
-            </span>
+            </div>
           );
         })}
-        <Link href="/atendimento/tickets/novo" title="Novo ticket" aria-label="Novo ticket" className={`${aba} px-2 text-texto-secundario hover:bg-selecao`}>
-          <Icone nome="mais" className="h-4 w-4" />
-        </Link>
+        <div className={`${aba} ${inativa}`}>
+          <Link href="/atendimento/tickets/novo" title="Novo ticket" aria-label="Novo ticket" className="mx-2 inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-selecao">
+            <Icone nome="mais" />
+          </Link>
+        </div>
       </nav>
+      <div className="flex shrink-0 items-center gap-1 px-3">
+        <AlternarTema />
+        {direita}
+      </div>
     </div>
   );
 }

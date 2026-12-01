@@ -39,14 +39,14 @@ export function FiltroConversa({ marcador, children }: { marcador: number; child
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <fieldset className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-b border-borda px-4 py-2 text-xs text-texto-secundario">
+      <fieldset className="flex flex-wrap items-center gap-x-[18px] gap-y-1 border-b border-borda px-6 py-2 text-[13px] text-texto-secundario">
         <legend className="sr-only">Visualizar na conversa</legend>
-        <span aria-hidden="true">Visualizar:</span>
+        <span aria-hidden="true" className="font-bold">Visualizar:</span>
         {(Object.keys(ROTULOS) as (keyof Filtro)[]).map((k) => (
           <label key={k} className="flex items-center gap-1.5">
             <input
               type="checkbox"
-              className="accent-primaria"
+              className="size-[18px] accent-primaria"
               checked={filtro[k]}
               onChange={() => preferencia.gravar(JSON.stringify({ ...filtro, [k]: !filtro[k] }))}
             />
@@ -54,7 +54,7 @@ export function FiltroConversa({ marcador, children }: { marcador: number; child
           </label>
         ))}
       </fieldset>
-      <div ref={rolagem} className={`min-h-0 flex-1 overflow-y-auto p-4 ${classes.join(" ")}`}>
+      <div ref={rolagem} className={`min-h-0 flex-1 overflow-y-auto bg-fundo px-6 pb-24 pt-5 ${classes.join(" ")}`}>
         {children}
       </div>
     </div>

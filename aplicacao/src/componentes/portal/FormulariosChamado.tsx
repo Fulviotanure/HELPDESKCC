@@ -6,7 +6,7 @@ import { NOTA_BAIXA_MAX } from "@/modulos/chamados/regras";
 type AcaoComDados = (estado: EstadoFormulario, dados: FormData) => Promise<EstadoFormulario>;
 
 const area =
-  "block w-full rounded-campo border border-borda bg-superficie px-3 py-2 text-sm text-texto placeholder:text-texto-desabilitado focus:outline-2 focus:outline-foco";
+  "block w-full rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm text-texto placeholder:text-texto-desabilitado focus:outline-2 focus:outline-foco";
 const botao = "rounded-campo px-4 py-2 text-sm font-semibold disabled:opacity-60";
 
 /** Nova mensagem do cliente na conversa. O botão fica desabilitado durante o envio. */
@@ -77,7 +77,7 @@ export function DecisaoSolucao({ aprovar, recusar }: { aprovar: AcaoComDados; re
               {Array.from({ length: 11 }, (_, n) => (
                 <label key={n} className="cursor-pointer">
                   <input type="radio" name="nota" value={n} required checked={nota === n} onChange={() => setNota(n)} className="peer sr-only" />
-                  <span className="flex h-9 w-9 items-center justify-center rounded-campo border border-borda text-sm peer-checked:border-primaria peer-checked:bg-primaria peer-checked:text-primaria-texto peer-focus-visible:outline-2 peer-focus-visible:outline-foco hover:bg-selecao">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-campo border border-borda-forte text-sm peer-checked:border-primaria peer-checked:bg-primaria peer-checked:text-primaria-texto peer-focus-visible:outline-2 peer-focus-visible:outline-foco hover:bg-selecao">
                     {n}
                   </span>
                 </label>

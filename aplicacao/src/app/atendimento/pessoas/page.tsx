@@ -21,7 +21,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/p
     banco.perfilAcesso.findMany({ orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
   ]);
   const podeCadastrar = autor.permissoes.has("pessoas.cadastrar_cliente") || autor.permissoes.has("pessoas.cadastrar_agente");
-  const campo = "rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+  const campo = "rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
   return (
     <>
@@ -64,7 +64,7 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/p
             </option>
           ))}
         </select>
-        <button type="submit" className="rounded-campo border border-borda bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
+        <button type="submit" className="rounded-campo border border-borda-forte bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
           Buscar
         </button>
       </form>

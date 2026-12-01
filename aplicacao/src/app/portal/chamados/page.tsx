@@ -8,7 +8,7 @@ import { FILTROS_STATUS_PORTAL, listarChamadosDoCliente } from "@/modulos/chamad
 
 export const metadata: Metadata = { title: "Meus chamados" };
 
-const caixa = "mt-1 block w-full rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const caixa = "mt-1 block w-full rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
 function um(valor: string | string[] | undefined): string {
   return (Array.isArray(valor) ? valor[0] : valor) ?? "";

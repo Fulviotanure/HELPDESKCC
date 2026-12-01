@@ -78,6 +78,7 @@ export function rotuloGeral(endereco: string): string {
   const caminho = endereco.split("?")[0];
   if (caminho.startsWith("/atendimento/tickets")) return "Tickets";
   if (caminho.startsWith("/atendimento/dashboard")) return "Dashboard";
+  if (caminho.startsWith("/atendimento/perfil")) return "Perfil";
   if (caminho.startsWith("/atendimento/configuracoes") || caminho.startsWith("/atendimento/organizacoes") || caminho.startsWith("/atendimento/pessoas")) {
     return "Configurações";
   }

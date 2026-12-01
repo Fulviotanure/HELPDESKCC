@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
+import { AbasDaFicha } from "@/componentes/atendimento/AbasDaFicha";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
+import { TicketsDaFicha } from "@/componentes/chamados/TicketsDaFicha";
 import { BotaoAcao, FormularioLinha } from "@/componentes/FormularioLinha";
+import { lerPagina } from "@/lib/busca";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
+import { contarTicketsDaEmpresa, ticketsDaEmpresa } from "@/modulos/chamados/ficha";
+import { lerFiltroTickets } from "@/modulos/chamados/ficha-regras";
 import { formatarDocumento } from "@/modulos/documentos/cnpj-cpf";
 import { obterOrganizacao, opcoesOrganizacao } from "@/modulos/organizacoes/servico";
 import { ROTULO_SITUACAO_ACESSO } from "@/modulos/pessoas/servico";
@@ -44,16 +49,29 @@ function camposDoFormulario(org: NonNullable<Awaited<ReturnType<typeof obterOrga
   };
 }
 
-const campoLinha = "rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const campoLinha = "rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
-async function Conteudo({ params }: { params: PageProps<"/atendimento/organizacoes/[id]">["params"] }) {
+async function Conteudo({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/atendimento/organizacoes/[id]">["params"];
+  searchParams: PageProps<"/atendimento/organizacoes/[id]">["searchParams"];
+}) {
   const autor = await exigirPermissao("organizacoes.ver");
   const { id } = await params;
   const org = await obterOrganizacao(autor, id);
   if (!org) notFound();
+  const sp = await searchParams;
   const { classificacoes, agentes } = await opcoesOrganizacao();
   const pode = (chave: Parameters<typeof autor.permissoes.has>[0]) => autor.permissoes.has(chave);
   const podeCadastrar = pode("organizacoes.cadastrar");
+
+  // Tickets da empresa (D-061, D-073): só para quem tem chamados.ver_todos, na aba Tickets (?aba=tickets).
+  const filtroTickets = lerFiltroTickets(sp.filtro);
+  const tickets = pode("chamados.ver_todos") && sp.aba === "tickets" ? await ticketsDaEmpresa(autor, org.id, { filtro: filtroTickets, pagina: lerPagina(sp.pagina) }) : null;
+  const contagemTickets = !pode("chamados.ver_todos") ? null : tickets ? tickets.contagens : await contarTicketsDaEmpresa(autor, org.id);
+  const enderecoDaEmpresa = `/atendimento/organizacoes/${org.id}`;
 
   return (
     <>
@@ -88,6 +106,19 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/organizaco
           </div>
         )
       )}
+      {contagemTickets && (
+        <AbasDaFicha
+          caminho={enderecoDaEmpresa}
+          ativa={tickets ? "tickets" : "cadastro"}
+          abas={[
+            { id: "cadastro", rotulo: "Cadastro" },
+            { id: "tickets", rotulo: "Tickets", contagem: contagemTickets.todos, href: `${enderecoDaEmpresa}?aba=tickets` },
+          ]}
+        />
+      )}
+      {tickets ? (
+        <TicketsDaFicha caminho={enderecoDaEmpresa} parametros={{}} filtro={filtroTickets} dados={tickets} coluna="solicitante" rotulo="Tickets desta empresa" />
+      ) : (
       <div className="space-y-6">
         <Cartao titulo="Cadastro">
           <FormularioOrganizacao
@@ -156,6 +187,7 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/organizaco
           </ul>
         </Cartao>
       </div>
+      )}
     </>
   );
 }
@@ -164,7 +196,7 @@ export default function PaginaOrganizacao(props: PageProps<"/atendimento/organiz
   return (
     <main>
       <Suspense fallback={<p className="text-sm text-texto-secundario">Carregando…</p>}>
-        <Conteudo params={props.params} />
+        <Conteudo params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </main>
   );

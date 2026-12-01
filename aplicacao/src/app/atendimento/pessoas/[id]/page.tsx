@@ -2,10 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
+import { AbasDaFicha } from "@/componentes/atendimento/AbasDaFicha";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
+import { TicketsDaFicha } from "@/componentes/chamados/TicketsDaFicha";
 import { BotaoAcao, FormularioLinha } from "@/componentes/FormularioLinha";
 import { banco } from "@/lib/banco";
+import { lerPagina } from "@/lib/busca";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
+import { contarTicketsDaPessoa, ticketsDaPessoa } from "@/modulos/chamados/ficha";
+import { lerFiltroTickets } from "@/modulos/chamados/ficha-regras";
 import { opcoesOrganizacao } from "@/modulos/organizacoes/servico";
 import {
   buscarOrganizacoesParaVinculo,
@@ -40,7 +45,7 @@ export const metadata: Metadata = { title: "Pessoa" };
 
 const ROTULO_EMAIL: Record<(typeof TIPOS_EMAIL)[number], string> = { PESSOAL: "Pessoal", PROFISSIONAL: "Profissional", CUSTOMER_SUCCESS: "Customer Success" };
 const ROTULO_TELEFONE: Record<(typeof TIPOS_TELEFONE)[number], string> = { CELULAR: "Celular", COMERCIAL: "Comercial", WHATSAPP: "WhatsApp", OUTRO: "Outro" };
-const campoLinha = "rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const campoLinha = "rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
 function Cartao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -64,6 +69,13 @@ async function Conteudo({
   if (!pessoa) notFound();
   const sp = await searchParams;
   const buscaOrg = typeof sp.org === "string" ? sp.org : "";
+
+  // Tickets da pessoa (D-061, D-073): só para quem tem chamados.ver_todos, na aba Tickets (?aba=tickets).
+  const podeVerTickets = autor.permissoes.has("chamados.ver_todos");
+  const filtroTickets = lerFiltroTickets(sp.filtro);
+  const tickets = podeVerTickets && sp.aba === "tickets" ? await ticketsDaPessoa(autor, pessoa.id, { filtro: filtroTickets, pagina: lerPagina(sp.pagina) }) : null;
+  const contagemTickets = !podeVerTickets ? null : tickets ? tickets.contagens : await contarTicketsDaPessoa(autor, pessoa.id);
+  const enderecoDaPessoa = `/atendimento/pessoas/${pessoa.id}`;
 
   const chaveCadastro = pessoa.tipo === "AGENTE" ? "pessoas.cadastrar_agente" : "pessoas.cadastrar_cliente";
   const podeGerenciar =
@@ -103,6 +115,19 @@ async function Conteudo({
           )
         }
       />
+      {contagemTickets && (
+        <AbasDaFicha
+          caminho={enderecoDaPessoa}
+          ativa={tickets ? "tickets" : "cadastro"}
+          abas={[
+            { id: "cadastro", rotulo: "Cadastro" },
+            { id: "tickets", rotulo: "Tickets", contagem: contagemTickets.todos, href: `${enderecoDaPessoa}?aba=tickets` },
+          ]}
+        />
+      )}
+      {tickets ? (
+        <TicketsDaFicha caminho={enderecoDaPessoa} parametros={{}} filtro={filtroTickets} dados={tickets} coluna="empresa" rotulo="Tickets desta pessoa" />
+      ) : (
       <div className="space-y-6">
         <Cartao titulo="Acesso">
           <dl className="mb-4 grid gap-2 text-sm md:grid-cols-3">
@@ -268,7 +293,7 @@ async function Conteudo({
             <>
               <form className="flex flex-wrap gap-2" role="search">
                 <input name="org" defaultValue={buscaOrg} placeholder="Buscar empresa para vincular" aria-label="Buscar empresa" className={`${campoLinha} min-w-64 flex-1`} />
-                <button type="submit" className="rounded-campo border border-borda bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
+                <button type="submit" className="rounded-campo border border-borda-forte bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
                   Buscar
                 </button>
               </form>
@@ -310,6 +335,7 @@ async function Conteudo({
           </Cartao>
         )}
       </div>
+      )}
     </>
   );
 }

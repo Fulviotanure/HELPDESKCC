@@ -10,7 +10,7 @@ import { acaoCriarRegra, acaoExcluirRegra } from "../acoes";
 
 export const metadata: Metadata = { title: "Regras de associação" };
 
-const campo = "rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const campo = "rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/atendimento/configuracoes/regras-associacao">["searchParams"] }) {
   const autor = await exigirPermissao("regras_associacao.gerenciar");
@@ -33,7 +33,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/atendiment
         <h2 className="mb-3 text-lg font-semibold">Nova regra</h2>
         <form className="mb-3 flex flex-wrap gap-2" role="search">
           <input name="org" defaultValue={busca} placeholder="Buscar a empresa" aria-label="Buscar empresa" className={`${campo} min-w-64 flex-1`} />
-          <button type="submit" className="rounded-campo border border-borda bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
+          <button type="submit" className="rounded-campo border border-borda-forte bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
             Buscar
           </button>
         </form>

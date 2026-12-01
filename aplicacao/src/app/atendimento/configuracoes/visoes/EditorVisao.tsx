@@ -27,6 +27,7 @@ const CAMPOS: Record<Condicao["campo"], string> = {
   interno: "Ticket interno",
   aguardandoAgente: "Aguardando resposta do agente",
   novoNaFila: "Novo na fila",
+  agendado: "Com retorno agendado",
   criadoEm: "Criado em",
   atualizadoEm: "Atualizado em",
 };
@@ -34,12 +35,12 @@ const CAMPOS: Record<Condicao["campo"], string> = {
 const opcoesDe = (r: Record<string, string>): Opcao[] => Object.entries(r).map(([valor, rotulo]) => ({ valor, rotulo }));
 
 function novaCondicao(campo: Condicao["campo"]): Condicao {
-  if (campo === "interno" || campo === "aguardandoAgente" || campo === "novoNaFila") return { campo, valor: true };
+  if (campo === "interno" || campo === "aguardandoAgente" || campo === "novoNaFila" || campo === "agendado") return { campo, valor: true };
   if (campo === "criadoEm" || campo === "atualizadoEm") return { campo, ultimosDias: 7 };
   return { campo, valores: [] } as Condicao;
 }
 
-const caixa = "rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const caixa = "rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
 function Marcacoes({ opcoes, valores, aoMudar }: { opcoes: Opcao[]; valores: string[]; aoMudar: (v: string[]) => void }) {
   const marcados = new Set(valores);
@@ -94,6 +95,7 @@ function ValorCondicao({ c, opcoes, aoMudar }: { c: Condicao; opcoes: OpcoesEdit
     case "interno":
     case "aguardandoAgente":
     case "novoNaFila":
+    case "agendado":
       return (
         <select className={caixa} value={c.valor ? "sim" : "nao"} onChange={(e) => aoMudar({ ...c, valor: e.currentTarget.value === "sim" })}>
           <option value="sim">Sim</option>
@@ -178,7 +180,7 @@ export function EditorVisao({
         <p className="mb-3 text-xs text-texto-secundario">O ticket precisa atender a todas as condições; dentro de uma condição, basta um dos valores marcados.</p>
         <ol className="space-y-3">
           {condicoes.map((c, i) => (
-            <li key={i} className="rounded-campo border border-borda p-3">
+            <li key={i} className="rounded-campo border border-borda-forte p-3">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-sm font-semibold">{CAMPOS[c.campo]}</span>
                 <button type="button" className="text-sm font-semibold text-erro hover:underline" onClick={() => setCondicoes(condicoes.filter((_, j) => j !== i))}>
@@ -200,7 +202,8 @@ export function EditorVisao({
             }}
           >
             <option value="">+ Adicionar condição…</option>
-            {(Object.keys(CAMPOS) as Condicao["campo"][]).map((k) => (
+            {/* Tags saíram da tela (D-059): condições antigas por tag continuam funcionando, mas não se cria nova. */}
+            {(Object.keys(CAMPOS) as Condicao["campo"][]).filter((k) => k !== "tags").map((k) => (
               <option key={k} value={k}>
                 {CAMPOS[k]}
               </option>
@@ -237,7 +240,7 @@ export function EditorVisao({
                 if (arrastando !== null) mover(arrastando, i);
                 setArrastando(null);
               }}
-              className={`flex cursor-move items-center justify-between rounded-campo border border-borda px-3 py-1.5 text-sm ${arrastando === i ? "bg-selecao" : "bg-superficie"}`}
+              className={`flex cursor-move items-center justify-between rounded-campo border border-borda-forte px-3 py-1.5 text-sm ${arrastando === i ? "bg-selecao" : "bg-superficie"}`}
             >
               <span>
                 <span aria-hidden="true" className="mr-2 text-texto-secundario">⋮⋮</span>
@@ -253,7 +256,7 @@ export function EditorVisao({
         </ol>
         <div className="mt-3 flex flex-wrap gap-2">
           {CHAVES_COLUNAS.filter((c) => !colunas.includes(c)).map((c) => (
-            <button key={c} type="button" onClick={() => setColunas([...colunas, c])} className="rounded-campo border border-borda px-2 py-1 text-xs hover:bg-selecao">
+            <button key={c} type="button" onClick={() => setColunas([...colunas, c])} className="rounded-campo border border-borda-forte px-2 py-1 text-xs hover:bg-selecao">
               + {COLUNAS[c].rotulo}
             </button>
           ))}

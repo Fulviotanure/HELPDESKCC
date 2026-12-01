@@ -133,8 +133,8 @@ export function FormularioOrganizacao({
               rotulo: "Conciliador",
               conteudo: (
                 <div className={grade}>
-                  <Campo rotulo="Banco de dados" id="bancoDados" defaultValue={v("bancoDados")} erro={e.bancoDados} />
-                  <Campo rotulo="Banco de dados 2" id="bancoDados2" defaultValue={v("bancoDados2")} erro={e.bancoDados2} />
+                  <Campo rotulo="DB: banco de dados do cliente (só o nome, nunca a senha)" id="bancoDados" defaultValue={v("bancoDados")} erro={e.bancoDados} placeholder="cont_alfa" maxLength={200} />
+                  <Campo rotulo="DB 2 (opcional)" id="bancoDados2" defaultValue={v("bancoDados2")} erro={e.bancoDados2} maxLength={200} />
                   <Campo rotulo="Layout do sistema contábil" id="layoutSistemaContabil" defaultValue={v("layoutSistemaContabil")} erro={e.layoutSistemaContabil} />
                   <Campo rotulo="CNPJ/CPF da empresa contábil" id="cnpjCpfEmpresaContabil" defaultValue={v("cnpjCpfEmpresaContabil")} erro={e.cnpjCpfEmpresaContabil} />
                   <Selecao

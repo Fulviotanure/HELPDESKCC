@@ -10,7 +10,7 @@ import { acaoAlternarServico, acaoAtualizarServico, acaoCriarServico, acaoMoverS
 
 export const metadata: Metadata = { title: "Serviços" };
 
-const campo = "rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const campo = "rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
 type Servico = Awaited<ReturnType<typeof listarCatalogo>>[number];
 

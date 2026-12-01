@@ -1,12 +1,15 @@
 import { Suspense } from "react";
 import { AbasAtendimento } from "@/componentes/atendimento/AbasAtendimento";
+import { AvisosDeAgendamento } from "@/componentes/atendimento/AvisosDeAgendamento";
 import { LogoBarra, MenuAtendimento } from "@/componentes/atendimento/BarraLateral";
 import { EstruturaAtendimento } from "@/componentes/atendimento/EstruturaAtendimento";
+import { MenuPessoa } from "@/componentes/atendimento/MenuPessoa";
 
 /**
- * Estrutura da área de atendimento (D-051): barra lateral recolhível, abas no topo e o conteúdo em largura total,
- * com rolagem própria (a tela do ticket fixa a caixa de resposta no rodapé desta área). O layout não protege nada
- * sozinho (cada página chama exigirArea/exigirPermissao); o menu só esconde o que a pessoa não pode usar.
+ * Estrutura da área de atendimento (D-051, D-064, D-069): barra lateral recolhível (só navegação) em todas as páginas, menos
+ * na tela do ticket (a página põe a marca data-sem-barra e o CSS a esconde), faixa de abas no topo com a pessoa no canto direito
+ * e o conteúdo com rolagem própria. O layout não protege nada sozinho (cada página chama exigirArea/exigirPermissao); o menu só
+ * esconde o que a pessoa não pode usar.
  */
 export default function LayoutAtendimento({ children }: LayoutProps<"/atendimento">) {
   return (
@@ -21,7 +24,18 @@ export default function LayoutAtendimento({ children }: LayoutProps<"/atendiment
       }
     >
       <Suspense fallback={<div className="h-11 border-b-2 border-primaria bg-superficie" />}>
-        <AbasAtendimento />
+        <AbasAtendimento
+          direita={
+            <>
+              <Suspense fallback={null}>
+                <AvisosDeAgendamento />
+              </Suspense>
+              <Suspense fallback={null}>
+                <MenuPessoa />
+              </Suspense>
+            </>
+          }
+        />
       </Suspense>
       <div id="area-conteudo" className="min-h-0 flex-1 overflow-y-auto bg-fundo p-4 md:px-6 md:py-5">
         {children}

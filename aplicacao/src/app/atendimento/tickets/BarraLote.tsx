@@ -9,7 +9,7 @@ export interface OpcoesLote {
   podeExportar: boolean;
 }
 
-const campo = "rounded-campo border border-borda bg-superficie px-2 py-1.5 text-sm";
+const campo = "rounded-campo border border-borda-forte bg-superficie px-2 py-1.5 text-sm";
 const botao = "rounded-campo bg-primaria px-3 py-1.5 text-sm font-semibold text-primaria-texto hover:bg-primaria-hover disabled:opacity-60";
 
 /** Barra de ações em lote (critério 11): assumir, encaminhar, alterar status, exportar CSV. */
@@ -30,7 +30,7 @@ export function BarraLote({ ids, opcoes, aoTerminar }: { ids: string[]; opcoes: 
     });
 
   return (
-    <div className="mb-3 space-y-2 rounded-cartao border border-borda bg-superficie p-3" role="region" aria-label="Ações em lote">
+    <div className="space-y-2 border-b border-borda bg-selecao px-4 py-3" role="region" aria-label="Ações em lote">
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-semibold">{ids.length} selecionado(s)</span>
         {opcoes.podeEditar && (
@@ -66,7 +66,7 @@ export function BarraLote({ ids, opcoes, aoTerminar }: { ids: string[]; opcoes: 
             {ids.map((id) => (
               <input key={id} type="hidden" name="id" value={id} />
             ))}
-            <button type="submit" className="rounded-campo border border-borda px-3 py-1.5 text-sm font-semibold hover:bg-selecao">
+            <button type="submit" className="rounded-campo border border-borda-forte px-3 py-1.5 text-sm font-semibold hover:bg-selecao">
               Exportar CSV
             </button>
           </form>

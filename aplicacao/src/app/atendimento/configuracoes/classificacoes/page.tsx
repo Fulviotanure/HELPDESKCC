@@ -33,7 +33,7 @@ async function Lista() {
             maxLength={50}
             placeholder="Nova classificação"
             aria-label="Nova classificação"
-            className="rounded-campo border border-borda bg-superficie px-3 py-2 text-sm"
+            className="rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm"
           />
         </FormularioLinha>
       </section>

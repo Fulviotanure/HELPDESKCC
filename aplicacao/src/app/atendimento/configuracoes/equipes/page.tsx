@@ -9,7 +9,7 @@ import { acaoAdicionarMembro, acaoAlternarEquipe, acaoCriarEquipe, acaoRemoverMe
 
 export const metadata: Metadata = { title: "Equipes" };
 
-const campo = "rounded-campo border border-borda bg-superficie px-3 py-2 text-sm";
+const campo = "rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
 
 async function Lista() {
   const autor = await exigirPermissao("equipes.gerenciar");
