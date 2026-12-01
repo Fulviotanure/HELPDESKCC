@@ -29,6 +29,7 @@ npm run dev                       # http://localhost:3000
 | `npm run lint` | ESLint |
 | `npm run test` / `npm run test:observar` | Testes unitários (Vitest) uma vez / observando alterações |
 | `npm run test:integracao` | Testes `*.integracao.test.ts` no banco `chamados_teste` (criado e migrado sozinho; precisa do Docker) |
+| `npm run telas` | Teste de telas: fotografa as telas nos dois temas no Chrome headless e confere (servidor no ar; ver `../testes/telas/LEIA-ME.md`) |
 | `npm run banco:migrar -- --name <descricao>` | Cria e aplica migração a partir de `prisma/schema.prisma` |
 | `npm run banco:aplicar` | Aplica migrações existentes (sem criar novas) |
 | `npm run banco:gerar` | Regenera o cliente do Prisma |
@@ -79,7 +80,8 @@ Ver `.env.exemplo`. Além do banco: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GO
 Toda página e toda ação de área logada chama `exigirArea` ou `exigirPermissao` (`src/modulos/acesso/sessao.ts`), e o
 serviço chamado confere a permissão de novo (`garantirPermissao`). Esconder botão não é proteção.
 
-Cores e fontes: `src/app/globals.css` espelha `documentacao/04_identidade_visual.md`. Classes Tailwind com os
+Cores e fontes: `src/app/globals.css` espelha `documentacao/04_identidade_visual.md` (o teste `src/app/identidade-visual.test.ts`
+confere contraste, ausência de roxo no escuro e se a tabela da documentação bate com o CSS). Classes Tailwind com os
 nomes dos tokens: `bg-fundo`, `bg-superficie`, `text-texto`, `text-texto-secundario`, `bg-primaria`, `bg-destaque`,
 `text-link`, `border-borda`, `rounded-campo`, `rounded-cartao`...
 
