@@ -25,7 +25,7 @@ const CATALOGO: Record<string, Entrada> = {
   Serviços: { grupo: "Atendimento", descricao: "Catálogo de serviços e a orientação mostrada ao cliente.", icone: "ajustes" },
   "Campos adicionais": { grupo: "Atendimento", descricao: "Campos extras que cada serviço pede no ticket.", icone: "ajustes" },
   Classificações: { grupo: "Atendimento", descricao: "Classificações das empresas.", icone: "ajustes" },
-  Empresas: { grupo: "Cadastros e acesso", descricao: "Clientes, departamentos e domínios.", icone: "empresa" },
+  Empresas: { grupo: "Cadastros e acesso", descricao: "Clientes, domínios e o banco de dados de cada empresa.", icone: "empresa" },
   Agentes: { grupo: "Cadastros e acesso", descricao: "Quem atende: convites, bloqueios e dados.", icone: "pessoa" },
   Clientes: { grupo: "Cadastros e acesso", descricao: "Pessoas das empresas clientes e o acesso ao portal.", icone: "pessoa" },
   Equipes: { grupo: "Cadastros e acesso", descricao: "Filas de atendimento e quem faz parte de cada uma.", icone: "equipe" },

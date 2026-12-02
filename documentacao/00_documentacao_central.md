@@ -65,9 +65,9 @@ novo nasce em português, com as regras do negócio no servidor e só com o que 
 | Perfil | Tipo | Pode |
 | --- | --- | --- |
 | **Cliente** | Externo | Abrir chamados em seu nome; ver **somente os seus**; responder; aprovar solução; responder pesquisa |
-| **Cliente Gestor** | Externo | Tudo do Cliente + ver os chamados **de toda a sua organização** (empresa ou departamento) |
-| **Atendente N1** | Interno | Ver e editar todos os chamados; responder; nota interna; cadastrar **apenas clientes** (pessoas e departamentos); ver empresas; **não exclui nada** |
-| **Atendente N2 / CS / Financeiro-ADM** | Interno | Tudo do N1 + cadastrar e excluir pessoas, empresas e departamentos; base de conhecimento; macros compartilhadas; gatilhos; regras de associação |
+| **Cliente Gestor** | Externo | Tudo do Cliente + ver os chamados **de toda a sua empresa** |
+| **Atendente N1** | Interno | Ver e editar todos os chamados; responder; nota interna; cadastrar **apenas clientes** (pessoas); ver empresas; **não exclui nada** |
+| **Atendente N2 / CS / Financeiro-ADM** | Interno | Tudo do N1 + cadastrar e excluir pessoas e empresas; base de conhecimento; macros compartilhadas; gatilhos; regras de associação |
 | **Supervisor** | Interno | Tudo do N2 + editar/excluir comentários de outros; ver avaliações da pesquisa; relatórios e indicadores globais |
 | **Administrador** | Interno | Tudo + parâmetros da conta, equipes, perfis de acesso, serviços, status, urgências, SLA, campos adicionais |
 
@@ -101,7 +101,7 @@ Um agente pode pertencer a várias equipes.
 
 ## 4. Cadastro de pessoas e organizações
 
-No Movidesk tudo é "Pessoa", com **tipo** (Pessoa, Empresa, Departamento) e **perfil** (Agente e/ou Cliente).
+No Movidesk tudo é "Pessoa", com **tipo** (Pessoa, Empresa, Departamento) e **perfil** (Agente e/ou Cliente). No novo sistema **não existe departamento** (D-075): o fluxo é empresa → pessoa → chamado.
 O sistema novo pode separar em tabelas, mas precisa cobrir:
 
 ### 4.1 Empresa / organização (Confirmado)
@@ -109,7 +109,7 @@ O sistema novo pode separar em tabelas, mas precisa cobrir:
 - Nome fantasia, razão social, CNPJ/CPF (único), ramo de atividade, inscrições estadual/municipal, e-mail
   principal, telefones, endereço completo, situação (Ativo, Em implantação, Bloqueado, Inativo), observações internas.
 - **Domínios de e-mail** da empresa (vários) para associar automaticamente quem se cadastra ou escreve.
-- **Departamentos** dentro da empresa.
+- Sem departamentos (D-075): a pessoa pertence à empresa e o chamado é da pessoa.
 - **Classificação**: ATENÇÃO, CONSOLIDADO, INSATISFEITO, MATERNIDADE, PRIME, TESTANDO (lista editável).
 - **Campos adicionais** usados hoje: Banco de dados (DB, DB_2), Layout do sistema contábil, CNPJ/CPF da empresa
   contábil, CS responsável, Extrato automático, Pacote + conhecimento, Vendedor responsável.
@@ -119,7 +119,7 @@ O sistema novo pode separar em tabelas, mas precisa cobrir:
 
 - Nome, usuário/login, senha (ou SSO), CPF, código de referência (e adicional), foto, cargo, superior hierárquico,
   perfil de acesso, classificação.
-- **Pode pertencer a mais de uma organização** (empresa ou departamento).
+- **Pode pertencer a mais de uma empresa**.
 - E-mails tipados (Pessoal, Profissional, Customer Success), um principal.
 - Outros contatos (celular, comercial, WhatsApp) com consentimento (opt-in).
 - Endereços, fuso e idioma, assinatura (agentes), observações, anexos.
@@ -147,7 +147,7 @@ Busca instantânea por nome, razão social, nome fantasia, CNPJ/CPF, e-mail e do
 | --- | --- |
 | Número | Inteiro sequencial e único, exibido como `#N`; continua a numeração do Movidesk (D-017) |
 | Solicitante | Pessoa que abriu |
-| Organização | Empresa (ou departamento) do solicitante |
+| Organização | Empresa do solicitante |
 | Solicitantes adicionais | Outras pessoas da empresa que veem, respondem e aprovam ou recusam a solução como o solicitante (D-058, D-060, D-067); substituem os observadores. Na Etapa 4, o CC do e-mail vira solicitante adicional **só se for elegível** (`solicitantes.ts`) |
 | Equipe e responsável | Equipe atual e agente atribuído |
 | Serviço / categoria | Árvore hierárquica do catálogo; **obrigatório** ao salvar |
@@ -373,7 +373,7 @@ Estrutura de pastas do repositório: ver `LEIA-ME.md` na raiz.
 
 ## 16. Migração do Movidesk (Confirmado — só no final)
 
-- **Completa**: empresas, departamentos, pessoas (clientes e agentes), serviços, chamados, ações públicas e
+- **Completa**: empresas, pessoas (clientes e agentes), serviços, chamados, ações públicas e
   internas, anexos, tags, CC.
 - Executada **apenas antes da virada**; até lá só dados fictícios.
 - Via **API pública do Movidesk** (`https://api.movidesk.com/public/v1`) com token gerado por um administrador,
@@ -413,7 +413,7 @@ Respondidas: Q-01 (numeração dos chamados) → D-017 · Q-02 (identidade visua
 | Etapa | Entrega | Pronto quando |
 | --- | --- | --- |
 | **0. Fundação** ✅ 18/11/2026 | Esqueleto Next.js + TypeScript, Docker Compose local (PostgreSQL, Redis, Mailpit), Prisma, testes e lint configurados, tema da identidade visual, `/api/saude`, git | `docker compose up` + app sobe; teste de exemplo verde (verificado) |
-| **1. Cadastros e acesso** ✅ 18/11/2026 | Organizações, departamentos, pessoas, equipes, perfis, regras de associação, busca, **login** (D-021) | CRUD com permissões testadas |
+| **1. Cadastros e acesso** ✅ 18/11/2026 | Empresas (os departamentos saíram na D-075), pessoas, equipes, perfis, regras de associação, busca, **login** (D-021) | CRUD com permissões testadas |
 | **2. Chamados e painel do atendente** ✅ 19/11/2026 | Chamado, catálogo, status, linha do tempo, resposta/nota interna, grade com visões, ações em lote | Fluxo completo com dados fictícios; teste de vazamento de nota |
 | **3. Portal do cliente** | Abertura, acompanhamento, resposta, aprovação, Cliente Gestor | Teste de isolamento entre empresas |
 | **4. Agendamento, anexos, e-mail** | Sem SLA (D-054): agendamento de retorno com notificação e fila Agendamentos, armazenamento S3 compatível (D-021) e anexos com URL assinada, e-mail de entrada e saída | Notificação de retorno agendado; e-mails no Mailpit |

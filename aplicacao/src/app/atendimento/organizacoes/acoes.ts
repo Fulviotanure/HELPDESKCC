@@ -6,8 +6,6 @@ import { executarAcao, texto } from "@/lib/acao";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import {
   adicionarDominio,
-  criarDepartamento,
-  excluirDepartamento,
   excluirOrganizacao,
   removerDominio,
   definirEmpresaDosAgentes,
@@ -38,17 +36,6 @@ export async function acaoAdicionarDominio(organizacaoId: string, _e: EstadoForm
 export async function acaoRemoverDominio(dominioId: string): Promise<void> {
   const autor = await exigirPermissao("organizacoes.cadastrar");
   await removerDominio(autor, dominioId);
-  refresh();
-}
-
-export async function acaoCriarDepartamento(organizacaoId: string, _e: EstadoFormulario, dados: FormData) {
-  const autor = await exigirPermissao("departamentos.cadastrar");
-  return executarAcao("Departamento criado.", () => criarDepartamento(autor, organizacaoId, texto(dados, "nome")));
-}
-
-export async function acaoExcluirDepartamento(departamentoId: string): Promise<void> {
-  const autor = await exigirPermissao("departamentos.excluir");
-  await excluirDepartamento(autor, departamentoId);
   refresh();
 }
 

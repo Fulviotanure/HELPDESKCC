@@ -106,8 +106,15 @@ Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **f
   teste de telas foram commitados em 7 commits por tema (`b0debcf` a `e7638f6`); `next build` ok. **Auditor** nas fases 4, 5 e na foto de
   perfil: sem achado crítico nem alto, 1 médio corrigido (solicitantes adicionais na abertura exigem `chamados.ver_todos`) e baixos
   corrigidos (foto só de agente ativo e apagada ao excluir, limite de 1024 px, CSP, sino com 20 atrasados e 20 próximos, comentários no teste
-  de rotas). Lacunas fechadas: **novo ticket com "Outros solicitantes"** e **contagem de tickets por pessoa** na tela da empresa. Ficam para o
-  usuário: tickets de departamentos na ficha da empresa e quem pode agendar ticket de outro agente.
+  de rotas). Lacunas fechadas: **novo ticket com "Outros solicitantes"** e **contagem de tickets por pessoa** na tela da empresa. Fica para o
+  usuário: quem pode agendar ticket de outro agente.
+- 02/12/2026: **sem departamentos** (D-075): o fluxo é empresa, pessoa, chamado. Saíram o cartão Departamentos da tela da empresa, as
+  ações e serviços de departamento, as permissões `departamentos.*` (catálogo, perfis de fábrica e perfis gravados), os departamentos da
+  semente e da exclusão de fictícios, e a exibição empresa › departamento. Vínculo e abertura de chamado só aceitam empresa. **Nada foi
+  apagado:** o tipo `DEPARTAMENTO` e a coluna `organizacaoPaiId` ficam como legado; a migração `20261202100000_sem_departamentos` (já aplicada
+  no banco local, onde só havia 2 departamentos fictícios já excluídos) exclui logicamente qualquer departamento ativo, faz o banco recusar
+  departamento ativo e apaga as linhas de permissão. Teste novo `sem-departamentos.integracao.test.ts`. Parte visual que sobra para a conversa
+  "layout": o card Empresas do canvas de Design (`Config.dc.html`) ainda cita "departamentos" no texto.
 - 01/12/2026: **fase 5 do layout, feita – tickets nas telas da pessoa e da empresa** (D-073; `modulos/05_implementacao_do_layout.md`):
   as telas de Configurações › Pessoas e Empresas ganharam as abas **Cadastro** e **Tickets** (`?aba=tickets`), com filtro Todos,
   Abertos e Concluídos (cada um com a contagem), tabela e 25 por página; pessoa = solicitante principal ou adicional, empresa = tickets
@@ -165,8 +172,8 @@ Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **f
    `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
 7. **Etapa 4 (fase 7):** anexos, e-mail e o aviso por e-mail do retorno agendado. Antes: responder a **Q-03** (provedor da caixa de
    suporte, domínio do sistema e provedor de envio de e-mail).
-8. **Usuário (auditoria, D-074):** os tickets de **departamentos** entram na ficha da empresa? Qualquer agente com `chamados.editar` e
-   `chamados.ver_todos` pode agendar, trocar ou retirar o retorno de ticket de outro agente (hoje sim) ou só o responsável?
+8. **Usuário (auditoria, D-074):** qualquer agente com `chamados.editar` e `chamados.ver_todos` pode agendar, trocar ou retirar o
+   retorno de ticket de outro agente (hoje sim) ou só o responsável?
 9. **Código, sem decisão fechada:** Filtros, Colunas e Exportar CSV na barra da lista (hoje só Personalizar visão; exportar fica no
    lote); tickets em que o agente é o responsável na ficha dele; revalidar o vínculo do solicitante principal com a empresa (hoje só o
    solicitante adicional é revalidado, D-067).

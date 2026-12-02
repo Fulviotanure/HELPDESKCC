@@ -10,8 +10,6 @@ export const PERFIL_CLIENTES_GESTORES = "Clientes Gestores";
 
 const N1: ChavePermissao[] = [
   "organizacoes.ver",
-  "departamentos.ver",
-  "departamentos.cadastrar",
   "pessoas.ver",
   "pessoas.cadastrar_cliente",
   "pessoas.convidar",
@@ -23,9 +21,6 @@ const N2: ChavePermissao[] = [
   "organizacoes.ver",
   "organizacoes.cadastrar",
   "organizacoes.excluir",
-  "departamentos.ver",
-  "departamentos.cadastrar",
-  "departamentos.excluir",
   "pessoas.ver",
   "pessoas.cadastrar_cliente",
   "pessoas.cadastrar_agente",

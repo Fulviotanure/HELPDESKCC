@@ -9,7 +9,7 @@ import { documentoValido, normalizarDocumento } from "@/modulos/documentos/cnpj-
 import { type AutorDaAcao, garantirPermissao } from "@/modulos/permissoes/regras";
 
 /**
- * Organizações (empresas e departamentos). Especificação 3.1 e 4.3; critérios 6, 10, 11 e 12.
+ * Organizações: só empresas (não há departamento, D-075). Especificação 3.1 e 4.3; critérios 6, 10, 11 e 12.
  */
 
 export const SITUACOES_ORGANIZACAO = ["ATIVO", "EM_IMPLANTACAO", "BLOQUEADO", "INATIVO"] as const;
@@ -98,7 +98,6 @@ export async function obterOrganizacao(autor: AutorDaAcao, id: string) {
       classificacao: true,
       csResponsavel: { select: { id: true, nome: true } },
       dominios: { orderBy: { dominio: "asc" } },
-      departamentos: { where: { excluidoEm: null }, orderBy: { nomeFantasia: "asc" } },
       vinculos: {
         where: { pessoa: { excluidoEm: null } },
         include: { pessoa: { select: { id: true, nome: true, email: true, situacaoAcesso: true } } },
@@ -215,7 +214,7 @@ export async function excluirOrganizacao(autor: AutorDaAcao, id: string): Promis
   if (r.count !== 1) throw new ErroValidacao("Empresa não encontrada.");
 }
 
-// ─── Domínios e departamentos ───────────────────────────────────────────────
+// ─── Domínios ───────────────────────────────────────────────────────────────
 
 export async function adicionarDominio(autor: AutorDaAcao, organizacaoId: string, texto: string): Promise<void> {
   garantirPermissao(autor, "organizacoes.cadastrar");
@@ -234,24 +233,6 @@ export async function adicionarDominio(autor: AutorDaAcao, organizacaoId: string
 export async function removerDominio(autor: AutorDaAcao, dominioId: string): Promise<void> {
   garantirPermissao(autor, "organizacoes.cadastrar");
   await banco.dominioOrganizacao.deleteMany({ where: { id: dominioId } });
-}
-
-export async function criarDepartamento(autor: AutorDaAcao, organizacaoId: string, nomeBruto: string): Promise<void> {
-  garantirPermissao(autor, "departamentos.cadastrar");
-  const nome = nomeBruto.trim();
-  if (nome.length < 2 || nome.length > 200) throw new ErroValidacao("Informe o nome do departamento.");
-  const org = await banco.organizacao.findFirst({ where: { id: organizacaoId, tipo: "EMPRESA", excluidoEm: null } });
-  if (!org) throw new ErroValidacao("Empresa não encontrada.");
-  await banco.organizacao.create({ data: { tipo: "DEPARTAMENTO", organizacaoPaiId: organizacaoId, nomeFantasia: nome } });
-}
-
-export async function excluirDepartamento(autor: AutorDaAcao, departamentoId: string): Promise<void> {
-  garantirPermissao(autor, "departamentos.excluir");
-  const r = await banco.organizacao.updateMany({
-    where: { id: departamentoId, tipo: "DEPARTAMENTO", excluidoEm: null },
-    data: { excluidoEm: new Date() },
-  });
-  if (r.count !== 1) throw new ErroValidacao("Departamento não encontrado.");
 }
 
 /** Opções para os formulários. */

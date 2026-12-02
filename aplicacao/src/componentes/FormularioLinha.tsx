@@ -2,7 +2,7 @@
 import { type ReactNode, useActionState } from "react";
 import { type EstadoFormulario, MensagemEstado } from "@/componentes/formulario";
 
-/** Formulário curto em linha (adicionar domínio, departamento, e-mail...) com mensagem de retorno. */
+/** Formulário curto em linha (adicionar domínio, e-mail...) com mensagem de retorno. */
 export function FormularioLinha({
   acao,
   children,

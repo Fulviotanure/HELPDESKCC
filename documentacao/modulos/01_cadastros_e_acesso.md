@@ -5,7 +5,7 @@ Situação: **construída e revisada em 18/11/2026** (seção 8); duas decisões
 
 ## 1. Objetivo
 
-Permitir que a equipe cadastre organizações, departamentos, pessoas, equipes e perfis de acesso; que pessoas entrem
+Permitir que a equipe cadastre empresas, pessoas, equipes e perfis de acesso (não há departamento, D-075); que pessoas entrem
 com Google ou com convite e senha; que agentes e clientes novos passem pelo primeiro acesso e, quando preciso, por
 aprovação; e que toda permissão seja verificada no servidor. É a base de chamados (Etapa 2) e do portal (Etapa 3).
 
@@ -15,7 +15,7 @@ aprovação; e que toda permissão seja verificada no servidor. É a base de cha
 | --- | --- |
 | Login com Google, login com senha (convite), saída, "esqueci a senha" | Duplo fator (D-025), login Microsoft |
 | Primeiro acesso (agente: cargo; cliente: empresa e CNPJ) e fila de aprovações | Aviso por e-mail à equipe de novas aprovações (Etapa 4) |
-| Organizações (empresa e departamento), domínios, classificações | Endereços múltiplos de pessoa, anexos e assinatura |
+| Empresas, domínios, classificações | Endereços múltiplos de pessoa, anexos e assinatura |
 | Pessoas (agentes e clientes), vínculo com várias organizações, e-mails e telefones | Campos adicionais genéricos (motor configurável — Etapa 2) |
 | Equipes e membros | Disponibilidade e atribuição automática (Etapa 2) |
 | Perfis de acesso configuráveis + catálogo de permissões | Permissões de chamados aplicadas na prática (Etapa 2/3) |
@@ -30,15 +30,15 @@ Nomes em português (D-013); tabelas em `snake_case`. Identificadores `uuid` ger
 
 ### 3.1 Organizações
 
-**`organizacao`** — empresa ou departamento.
+**`organizacao`** — a empresa (o departamento deixou de existir na D-075; a tabela guarda só empresas).
 
 | Campo | Regra |
 | --- | --- |
-| `tipo` | `EMPRESA` ou `DEPARTAMENTO` |
-| `organizacaoPaiId` | Obrigatório para departamento (a empresa dona); vazio para empresa |
+| `tipo` | `EMPRESA`. `DEPARTAMENTO` é legado sem uso (D-075): o banco recusa departamento ativo |
+| `organizacaoPaiId` | Legado (D-075), sempre vazio para empresa; ninguém mais lê nem escreve |
 | `nomeFantasia` | Obrigatório |
 | `razaoSocial` | Obrigatório para empresa |
-| `cnpjCpf` | Sem pontuação, maiúsculas, validado (dígito verificador); CNPJ numérico ou alfanumérico (D-029); único; vazio em departamento |
+| `cnpjCpf` | Sem pontuação, maiúsculas, validado (dígito verificador); CNPJ numérico ou alfanumérico (D-029); único |
 | `ramoAtividade`, `inscricaoEstadual`, `inscricaoMunicipal` | Opcionais |
 | `emailPrincipal`, `telefonePrincipal`, `telefoneSecundario` | Opcionais |
 | Endereço: `cep`, `logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `uf` | Opcionais |
@@ -108,7 +108,6 @@ Catálogo inicial (código `src/modulos/permissoes/catalogo.ts`):
 | --- | --- |
 | Conta | `conta.configurar` |
 | Organizações | `organizacoes.ver`, `organizacoes.cadastrar`, `organizacoes.excluir` |
-| Departamentos | `departamentos.ver`, `departamentos.cadastrar`, `departamentos.excluir` |
 | Pessoas | `pessoas.ver`, `pessoas.cadastrar_cliente`, `pessoas.cadastrar_agente`, `pessoas.excluir`, `pessoas.convidar`, `pessoas.aprovar_cliente`, `pessoas.aprovar_agente` |
 | Acesso | `equipes.gerenciar`, `perfis.gerenciar`, `regras_associacao.gerenciar` |
 | Configuração | `catalogo.gerenciar` (serviços, status, urgências, SLA, campos) |
@@ -121,8 +120,8 @@ Perfis iniciais (configuração de fábrica, editáveis exceto Administradores):
 | --- | --- | --- |
 | **Administradores** (sistema) | Agente | Todas |
 | Supervisor | Agente | Tudo de N2 + `comentarios.editar_de_outros`, `avaliacoes.ver`, `relatorios.ver` |
-| Suporte – N2 / CS / Financeiro-ADM | Agente | Ver/cadastrar/excluir organizações, departamentos e pessoas (cliente e agente), convidar, **aprovar clientes**, regras de associação, macros, base de conhecimento, gatilhos, chamados |
-| Suporte – N1 (padrão de agente) | Agente | Ver organizações; ver/cadastrar departamentos; ver/cadastrar **só clientes**; convidar; chamados. **Nada de excluir** |
+| Suporte – N2 / CS / Financeiro-ADM | Agente | Ver/cadastrar/excluir empresas e pessoas (cliente e agente), convidar, **aprovar clientes**, regras de associação, macros, base de conhecimento, gatilhos, chamados |
+| Suporte – N1 (padrão de agente) | Agente | Ver empresas; ver/cadastrar **só clientes**; convidar; chamados. **Nada de excluir** |
 | Clientes (padrão de cliente) | Cliente | Escopo `PROPRIOS` |
 | Clientes Gestores | Cliente | Escopo `ORGANIZACAO` |
 
@@ -235,7 +234,7 @@ recebe convite com e-mail @conciliadorcontabil.com.br (D-035).
 | `/acesso-em-analise`, `/acesso-nao-aprovado` | Pessoa aguardando ou recusada | Mensagem e botão "Sair" |
 | `/atendimento/pessoas/aprovacoes` | `pessoas.aprovar_cliente` ou `pessoas.aprovar_agente` | Fila: agentes aguardando, clientes com CNPJ novo e novos contatos vinculados (para conferência); aprovar, trocar perfil, recusar com motivo, criar a empresa a partir do CNPJ informado |
 | `/atendimento` | Agentes | Estrutura base: barra lateral índigo com logo, menu, pessoa logada e "Sair" (conteúdo de chamados na Etapa 2) |
-| `/atendimento/organizacoes` (+ `/nova`, `/<id>`) | `organizacoes.ver` | Lista com busca; formulário em abas: Dados, Endereço, Conciliador, Domínios, Departamentos, Pessoas |
+| `/atendimento/organizacoes` (+ `/nova`, `/<id>`) | `organizacoes.ver` | Lista com busca; formulário em abas: Dados, Endereço, Conciliador, Domínios, Pessoas; depois a aba Tickets (D-073) |
 | `/atendimento/pessoas` (+ `/nova`, `/<id>`) | `pessoas.ver` | Lista com busca; formulário: Dados, Contatos, Organizações, Equipes (agente), Acesso (perfil, situação, convite) |
 | `/atendimento/configuracoes/equipes` | `equipes.gerenciar` | Lista e membros |
 | `/atendimento/configuracoes/perfis` | `perfis.gerenciar` | Lista; edição com matriz de permissões por grupo (caixas desabilitadas para o que a pessoa não pode conceder) |
@@ -247,7 +246,7 @@ Botões e menus aparecem só para quem tem a permissão — e o servidor recusa 
 
 ## 6. Dados fictícios (semente)
 
-`npm run banco:semente`: 4 empresas (com domínios `.exemplo`), 2 departamentos, 6 agentes (um por perfil de
+`npm run banco:semente`: 4 empresas (com domínios `.exemplo`), 6 agentes (um por perfil de
 agente), 8 clientes (gestores e comuns, um deles em duas empresas), equipes, perfis e classificações de fábrica.
 Senha dos usuários fictícios vem do `.env` (`SENHA_DEMONSTRACAO`), nunca do código. Só roda fora de produção.
 
@@ -264,8 +263,7 @@ são vinculados à empresa dos agentes. Quem já existe nunca é alterado. Códi
 [--gravar]` importa as N primeiras empresas de cliente com endereço, classificação, situação e campos adicionais. O CS
 responsável é procurado entre os agentes pelo nome. Entram também os clientes ligados a essas empresas pela coluna
 "Organizações": ativo fica `SEM_ACESSO` e inativo fica `BLOQUEADA`; o vínculo de gestor vem do perfil.
-`npm run banco:excluir-ficticios [-- --gravar]` faz exclusão lógica de pessoas e empresas `.exemplo` (e dos
-departamentos delas). Os chamados ficam.
+`npm run banco:excluir-ficticios [-- --gravar]` faz exclusão lógica de pessoas e empresas `.exemplo`. Os chamados ficam.
 
 ## 7. Critérios de aceite e testes
 
@@ -309,7 +307,7 @@ Antes de integrar: revisão do **auditor** (autenticação, permissões, isolame
 5. ✅ Convite (envio pelo Mailpit, tela de criar senha), testado ponta a ponta lendo o e-mail no Mailpit
    (18/11/2026). O botão "Enviar convite" fica na tela da pessoa (passo 6).
 6. ✅ Estrutura da área de atendimento + organizações + pessoas (lista, busca, formulário) (18/11/2026). Regra
-   extra D-033 (gerenciar pessoa exige ter as permissões dela). Na organização, Domínios, Departamentos e Pessoas
+   extra D-033 (gerenciar pessoa exige ter as permissões dela). Na empresa, Domínios e Pessoas
    ficam em cartões abaixo do cadastro (que tem as abas Dados, Endereço, Conciliador). Superior e fuso horário
    da pessoa ainda sem tela.
 7. ✅ Equipes, perfis (matriz), regras de associação, classificações (18/11/2026). Ninguém edita ou exclui

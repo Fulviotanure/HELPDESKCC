@@ -160,8 +160,8 @@ Revisão do **auditor** (somente leitura): sem achado crítico nem alto; 1 médi
   Se já existir uma visão com o nome "Agendamentos", a de fábrica não é criada (`ON CONFLICT DO NOTHING`) e o item de menu some:
   renomear a visão antiga antes de aplicar em outro ambiente. Novo teste compara a visão do banco com `VISOES_DE_FABRICA`.
 - **B7:** na empresa, a lista de pessoas diz "N tickets nesta empresa" (a aba Tickets da pessoa mostra os de todas as empresas dela).
-- **Sem mudança, aguardando o usuário:** **B6** os tickets de **departamentos** da empresa não entram na ficha da empresa (só
-  `organizacaoId` igual ao dela): incluir? **I1** qualquer agente com `chamados.editar` e `chamados.ver_todos` agenda, troca ou retira o
+- **B6 resolvido (D-075):** não existe departamento no sistema; nada a incluir na ficha da empresa.
+- **Sem mudança, aguardando o usuário:** **I1** qualquer agente com `chamados.editar` e `chamados.ver_todos` agenda, troca ou retira o
   retorno de ticket de outro agente (confere com a D-070): restringir ao responsável? Também ficaram: `versao` opcional no servidor (I2) e
   o portal ver o `atualizadoEm` mudar quando o agendamento muda (I3); testes das rotas `avisos` e `foto` por HTTP (B5).
 

@@ -265,15 +265,9 @@ async function Conteudo({
             {pessoa.vinculos.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
-                  {v.organizacao.tipo === "EMPRESA" ? (
-                    <Link href={`/atendimento/organizacoes/${v.organizacao.id}`} className="font-semibold text-link hover:underline">
-                      {v.organizacao.nomeFantasia}
-                    </Link>
-                  ) : (
-                    <span className="font-semibold">
-                      {v.organizacao.organizacaoPai?.nomeFantasia} › {v.organizacao.nomeFantasia}
-                    </span>
-                  )}
+                  <Link href={`/atendimento/organizacoes/${v.organizacao.id}`} className="font-semibold text-link hover:underline">
+                    {v.organizacao.nomeFantasia}
+                  </Link>
                   {v.gestor && <span className="ml-2 rounded-campo bg-selecao px-2 py-0.5 text-xs font-semibold">Gestor</span>}
                 </span>
                 {podeGerenciar && (
@@ -302,7 +296,7 @@ async function Conteudo({
                   {resultadosOrg.map((o) => (
                     <li key={o.id}>
                       <FormularioLinha acao={acaoVincular.bind(null, pessoa.id, o.id)} rotuloBotao="Vincular">
-                        <span className="py-2">{o.pai ? `${o.pai} › ${o.nome}` : o.nome}</span>
+                        <span className="py-2">{o.nome}</span>
                         <label className="flex items-center gap-1 py-2">
                           <input type="checkbox" name="gestor" className="accent-primaria" /> gestor
                         </label>

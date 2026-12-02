@@ -18,14 +18,6 @@ export const GRUPOS_PERMISSAO = [
     ],
   },
   {
-    grupo: "Departamentos",
-    permissoes: [
-      { chave: "departamentos.ver", descricao: "Ver departamentos" },
-      { chave: "departamentos.cadastrar", descricao: "Cadastrar e editar departamentos" },
-      { chave: "departamentos.excluir", descricao: "Excluir departamentos" },
-    ],
-  },
-  {
     grupo: "Pessoas",
     permissoes: [
       { chave: "pessoas.ver", descricao: "Ver pessoas" },

@@ -16,6 +16,8 @@ datasource db {
 
 enum TipoOrganizacao {
   EMPRESA
+  // Legado (D-075): o fluxo é empresa, pessoa, chamado; não existe departamento. Nenhuma tela nem serviço cria ou lê esse tipo,
+  // e o banco recusa departamento ativo (migração 20261202100000_sem_departamentos). Linhas antigas ficam, já excluídas.
   DEPARTAMENTO
 }
 
@@ -82,6 +84,7 @@ enum EventoAcesso {
 model Organizacao {
   id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tipo                TipoOrganizacao
+  // Legado (D-075): era a empresa de um departamento. Sempre nulo para empresa; ninguém mais escreve nem lê.
   organizacaoPaiId    String?             @db.Uuid
   nomeFantasia        String
   razaoSocial         String?

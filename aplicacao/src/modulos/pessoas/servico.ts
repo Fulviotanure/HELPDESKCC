@@ -122,7 +122,7 @@ export async function obterPessoa(autor: AutorDaAcao, id: string) {
       superior: { select: { id: true, nome: true } },
       vinculos: {
         where: { organizacao: { excluidoEm: null } },
-        include: { organizacao: { select: { id: true, nomeFantasia: true, tipo: true, organizacaoPai: { select: { nomeFantasia: true } } } } },
+        include: { organizacao: { select: { id: true, nomeFantasia: true } } },
       },
       emails: { orderBy: { email: "asc" } },
       telefones: true,
@@ -238,7 +238,7 @@ export async function criarPessoa(autor: AutorDaAcao, dados: FormData): Promise<
     return { erros: { email: MENSAGEM_EMAIL_AGENTE } };
   }
 
-  if (organizacaoId && !(await banco.organizacao.findFirst({ where: { id: organizacaoId, excluidoEm: null } }))) {
+  if (organizacaoId && !(await banco.organizacao.findFirst({ where: { id: organizacaoId, tipo: "EMPRESA", excluidoEm: null } }))) {
     return { erros: { organizacaoId: "Empresa inválida." } };
   }
 
@@ -417,7 +417,7 @@ export async function vincularOrganizacao(autor: AutorDaAcao, pessoaId: string, 
   const alvo = await carregarAlvo(pessoaId);
   garantirGerencia(autor, alvo);
   const org = UUID.test(organizacaoId)
-    ? await banco.organizacao.findFirst({ where: { id: organizacaoId, excluidoEm: null } })
+    ? await banco.organizacao.findFirst({ where: { id: organizacaoId, tipo: "EMPRESA", excluidoEm: null } })
     : null;
   if (!org) throw new ErroValidacao("Empresa não encontrada.");
   const anterior = await banco.vinculoOrganizacao.findUnique({ where: { pessoaId_organizacaoId: { pessoaId, organizacaoId } } });
@@ -554,19 +554,18 @@ export async function sugerirPorEmail(autor: AutorDaAcao, email: string) {
   return { organizacaoId: dono.organizacaoId, organizacaoNome: dono.organizacao.nomeFantasia, perfilAcessoId: null, classificacaoId: null };
 }
 
-/** Busca rápida de organizações (empresas e departamentos) para vincular. */
+/** Busca rápida de empresas para vincular. */
 export async function buscarOrganizacoesParaVinculo(autor: AutorDaAcao, texto: string) {
   garantirPermissao(autor, "pessoas.ver");
   if (texto.trim().length < 2) return [];
   const padrao = `%${escaparLike(texto.trim().slice(0, 100))}%`;
-  return banco.$queryRaw<{ id: string; nome: string; pai: string | null }[]>`
-    SELECT o.id, o."nomeFantasia" AS nome, p."nomeFantasia" AS pai
-    FROM organizacao o LEFT JOIN organizacao p ON p.id = o."organizacaoPaiId"
-    WHERE o."excluidoEm" IS NULL AND (
+  return banco.$queryRaw<{ id: string; nome: string }[]>`
+    SELECT o.id, o."nomeFantasia" AS nome
+    FROM organizacao o
+    WHERE o.tipo = 'EMPRESA' AND o."excluidoEm" IS NULL AND (
       sem_acento(o."nomeFantasia") LIKE sem_acento(${padrao})
-      OR sem_acento(coalesce(p."nomeFantasia", '')) LIKE sem_acento(${padrao})
       OR o."cnpjCpf" LIKE ${padrao}
     )
-    ORDER BY coalesce(p."nomeFantasia", o."nomeFantasia"), o."nomeFantasia"
+    ORDER BY o."nomeFantasia"
     LIMIT 20`;
 }

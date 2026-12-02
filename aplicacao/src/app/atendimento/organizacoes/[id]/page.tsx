@@ -17,9 +17,7 @@ import { BotaoComRetorno } from "@/componentes/BotaoComRetorno";
 import {
   acaoAdicionarDominio,
   acaoConsultarCnpj,
-  acaoCriarDepartamento,
   acaoDefinirEmpresaDosAgentes,
-  acaoExcluirDepartamento,
   acaoExcluirOrganizacao,
   acaoRemoverDominio,
   acaoSalvarOrganizacao,
@@ -40,7 +38,7 @@ function Cartao({ titulo, children }: { titulo: string; children: ReactNode }) {
 /** Só os campos escalares editáveis vão para o formulário (cliente). */
 function camposDoFormulario(org: NonNullable<Awaited<ReturnType<typeof obterOrganizacao>>>) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { dominios, departamentos, vinculos, classificacao, csResponsavel, criadoEm, atualizadoEm, excluidoEm, cnpjConsultadoEm, ...campos } = org;
+  const { dominios, vinculos, classificacao, csResponsavel, criadoEm, atualizadoEm, excluidoEm, cnpjConsultadoEm, ...campos } = org;
   return {
     ...campos,
     cnpjCpf: campos.cnpjCpf ? formatarDocumento(campos.cnpjCpf) : null,
@@ -149,27 +147,6 @@ async function Conteudo({
             </FormularioLinha>
           )}
         </Cartao>
-
-        {pode("departamentos.ver") && (
-          <Cartao titulo="Departamentos">
-            <ul className="mb-4 space-y-1 text-sm">
-              {org.departamentos.map((d) => (
-                <li key={d.id} className="flex items-center gap-3">
-                  <span>{d.nomeFantasia}</span>
-                  {pode("departamentos.excluir") && (
-                    <BotaoAcao acao={acaoExcluirDepartamento.bind(null, d.id)} rotulo="excluir" confirmar="Excluir este departamento?" perigo />
-                  )}
-                </li>
-              ))}
-              {org.departamentos.length === 0 && <li className="text-texto-secundario">Nenhum departamento.</li>}
-            </ul>
-            {pode("departamentos.cadastrar") && (
-              <FormularioLinha acao={acaoCriarDepartamento.bind(null, org.id)} rotuloBotao="Criar departamento">
-                <input name="nome" placeholder="Nome do departamento" aria-label="Nome do departamento" required className={campoLinha} />
-              </FormularioLinha>
-            )}
-          </Cartao>
-        )}
 
         <Cartao titulo="Pessoas">
           <ul className="divide-y divide-borda text-sm">

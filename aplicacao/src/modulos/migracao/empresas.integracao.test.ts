@@ -117,7 +117,7 @@ describe("importarEmpresasEClientes", () => {
 });
 
 describe("excluirDadosFicticios", () => {
-  it("simula sem alterar e depois exclui pessoas, empresas e departamentos do sufixo, com histórico", async () => {
+  it("simula sem alterar e depois exclui pessoas e empresas do sufixo, com histórico", async () => {
     const final = `.t${sufixo()}.exemplo`;
     const dominio = `empresa${final}`;
     const perfil = await banco.perfilAcesso.findUniqueOrThrow({ where: { nome: "Administradores" } });
@@ -131,19 +131,18 @@ describe("excluirDadosFicticios", () => {
     const emp = await banco.organizacao.create({
       data: { tipo: "EMPRESA", nomeFantasia: "Fictícia", razaoSocial: "Fictícia Ltda", dominios: { create: { dominio } } },
     });
-    const dep = await banco.organizacao.create({ data: { tipo: "DEPARTAMENTO", nomeFantasia: "Fiscal", organizacaoPaiId: emp.id } });
     const outra = await banco.organizacao.create({ data: { tipo: "EMPRESA", nomeFantasia: "Outra", razaoSocial: "Outra Ltda" } });
 
     const simulado = await excluirDadosFicticios({ gravar: false, sufixo: final });
-    expect(simulado).toEqual({ agentes: 1, clientes: 0, empresas: 1, departamentos: 1, chamadosFicticios: 0 });
+    expect(simulado).toEqual({ agentes: 1, clientes: 0, empresas: 1, chamadosFicticios: 0 });
     expect((await banco.pessoa.findUniqueOrThrow({ where: { id: ficticio.id } })).excluidoEm).toBeNull();
 
     await excluirDadosFicticios({ gravar: true, sufixo: final });
     const p = await banco.pessoa.findUniqueOrThrow({ where: { id: ficticio.id }, include: { historicoComoAlvo: true } });
     expect(p.excluidoEm).not.toBeNull();
     expect(p.historicoComoAlvo.at(-1)).toMatchObject({ evento: "PESSOA_BLOQUEADA" });
-    const orgs = await banco.organizacao.findMany({ where: { id: { in: [emp.id, dep.id, outra.id] } } });
-    expect(Object.fromEntries(orgs.map((o) => [o.id, o.excluidoEm !== null]))).toEqual({ [emp.id]: true, [dep.id]: true, [outra.id]: false });
+    const orgs = await banco.organizacao.findMany({ where: { id: { in: [emp.id, outra.id] } } });
+    expect(Object.fromEntries(orgs.map((o) => [o.id, o.excluidoEm !== null]))).toEqual({ [emp.id]: true, [outra.id]: false });
   });
 
   it("recusa sufixo inválido", async () => {

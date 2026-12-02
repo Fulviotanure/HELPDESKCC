@@ -13,11 +13,10 @@ interface EmpresaFicticia {
   dominio: string;
   cidade: string;
   uf: string;
-  departamentos?: string[];
 }
 
 const EMPRESAS: EmpresaFicticia[] = [
-  { nomeFantasia: "Conciliação Alfa", razaoSocial: "Alfa Conciliação Contábil Ltda", base: "100000010001", dominio: "alfa.exemplo", cidade: "São Paulo", uf: "SP", departamentos: ["Fiscal", "Departamento Pessoal"] },
+  { nomeFantasia: "Conciliação Alfa", razaoSocial: "Alfa Conciliação Contábil Ltda", base: "100000010001", dominio: "alfa.exemplo", cidade: "São Paulo", uf: "SP" },
   { nomeFantasia: "Beta Contadores", razaoSocial: "Beta Serviços Contábeis S.A.", base: "200000020001", dominio: "beta.exemplo", cidade: "Curitiba", uf: "PR" },
   { nomeFantasia: "Gama Assessoria", razaoSocial: "Gama Assessoria Empresarial Ltda", base: "300000030001", dominio: "gama.exemplo", cidade: "Belo Horizonte", uf: "MG" },
   { nomeFantasia: "Delta Escritório", razaoSocial: "Delta Escritório de Contabilidade ME", base: "400000040001", dominio: "delta.exemplo", cidade: "Recife", uf: "PE" },
@@ -72,9 +71,6 @@ async function principal() {
           uf: e.uf,
           classificacaoId: e === EMPRESAS[0] ? prime?.id : undefined,
           dominios: { create: { dominio: e.dominio } },
-          departamentos: {
-            create: (e.departamentos ?? []).map((nome) => ({ tipo: "DEPARTAMENTO" as const, nomeFantasia: nome })),
-          },
         },
       }));
     empresaIds.push(empresa.id);

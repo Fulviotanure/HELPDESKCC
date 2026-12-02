@@ -9,8 +9,6 @@ import { carregarPessoaLogada } from "@/modulos/acesso/sessao";
 import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import {
   adicionarDominio,
-  criarDepartamento,
-  excluirDepartamento,
   listarOrganizacoes,
   obterOrganizacao,
   salvarOrganizacao,
@@ -83,7 +81,7 @@ describe("busca com % e _ digitados (curingas do LIKE)", () => {
 });
 
 describe("N1 (critério 6) em registros que já existem", () => {
-  it("não edita empresa existente, não adiciona domínio e não exclui departamento", async () => {
+  it("não edita empresa existente nem adiciona domínio", async () => {
     const n1 = await agente("Suporte – N1");
     const n2 = await agente("Suporte – N2");
     const marca = randomUUID().slice(0, 8);
@@ -91,11 +89,6 @@ describe("N1 (critério 6) em registros que já existem", () => {
     await expect(salvarOrganizacao(n1, id, form({ nomeFantasia: "Alterada pelo N1", razaoSocial: "Alterada Ltda" }))).rejects.toThrow(ErroPermissao);
     expect((await banco.organizacao.findUniqueOrThrow({ where: { id } })).nomeFantasia).toBe(`Existente ${marca}`);
     await expect(adicionarDominio(n1, id, `${marca}.exemplo`)).rejects.toThrow(ErroPermissao);
-
-    // N1 pode cadastrar departamento, mas não excluir.
-    await criarDepartamento(n1, id, `Depto ${marca}`);
-    const depto = await banco.organizacao.findFirstOrThrow({ where: { organizacaoPaiId: id, tipo: "DEPARTAMENTO" } });
-    await expect(excluirDepartamento(n1, depto.id)).rejects.toThrow(ErroPermissao);
   });
 });
 
