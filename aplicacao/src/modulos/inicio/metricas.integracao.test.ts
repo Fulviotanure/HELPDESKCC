@@ -83,11 +83,19 @@ describe("métricas pessoais (D-080)", () => {
     expect(m.atendidos).toEqual({ dia: 1, semana: 2, mes: 1 });
     // Atendidos no mês: só o de hoje (nota 10) -> 1 avaliado, CSAT 100, NPS 100.
     expect(m.satisfacaoMes).toEqual({ avaliados: 1, csat: 100, nps: 100 });
+    // Por período (desenho Início): o de hoje vale para dia, semana e mês.
+    expect(m.satisfacao.dia).toEqual({ avaliados: 1, csat: 100, nps: 100 });
+    expect(m.satisfacao.mes).toEqual(m.satisfacaoMes);
+    expect(m.satisfacao.semana.avaliados).toBeGreaterThanOrEqual(1);
     expect(m.csatBateuMeta).toBe(true);
     expect(m.npsBateuMeta).toBe(true);
-    expect(m.serie).toHaveLength(10);
-    expect(m.serie.at(-1)).toEqual({ dia: "2026-12-02", atendidos: 1 });
-    expect(m.serie.find((s) => s.dia === "2026-11-30")?.atendidos).toBe(1);
+    // Gráfico do mês inteiro: dezembro tem 31 dias; hoje é 02/12, os seguintes são futuros; 30/11 fica de fora.
+    expect(m.serie).toHaveLength(31);
+    expect(m.serie[0]).toEqual({ dia: "2026-12-01", atendidos: 0, futuro: false });
+    expect(m.serie[1]).toEqual({ dia: "2026-12-02", atendidos: 1, futuro: false });
+    expect(m.serie[2].futuro).toBe(true);
+    expect(m.serie.at(-1)?.dia).toBe("2026-12-31");
+    expect(m.serie.some((s) => s.dia === "2026-11-30")).toBe(false);
   });
 
   it("sem atendimento, tudo zero e sem CSAT nem NPS", async () => {
@@ -116,5 +124,13 @@ describe("painel da fila Suporte – N1 (D-080)", () => {
     expect(painel.hoje.foraDoPrazo).toBeGreaterThanOrEqual(1);
     expect(painel.hoje.respondidas).toBe(painel.hoje.noPrazo + painel.hoje.foraDoPrazo);
     void espera;
+  });
+
+  it("no Início mostra só os que entraram por último, do mais novo ao mais antigo", async () => {
+    const todos = await painelN1(AGORA, 1_000_000, true);
+    const tres = await painelN1(AGORA, 3, true);
+    expect(tres.esperando.length).toBe(Math.min(3, todos.esperando.length));
+    expect(tres.esperando.map((c) => c.numero)).toEqual(todos.esperando.slice(0, 3).map((c) => c.numero));
+    for (let i = 1; i < todos.esperando.length; i++) expect(todos.esperando[i - 1].desde.getTime()).toBeGreaterThanOrEqual(todos.esperando[i].desde.getTime());
   });
 });

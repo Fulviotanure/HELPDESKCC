@@ -3,6 +3,8 @@
 Uma linha por sessão, a mais recente no topo. Preenchido por `automacao/sessao.ps1 fim -Resumo "..."`.
 
 <!-- NOVAS SESSÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
+- **03/12/2026** – Ajustar a tela Início do atendimento para ficar igual ao desenho Início: Início do agente igual ao desenho (D-093): 3 últimos da fila N1, meta de 20 por dia, gráfico do mês inteiro. (11 arquivos alterados)
+- **03/12/2026** – Ajustar a tela de login para ficar igual ao desenho Login do canvas: Tela de login ajustada ao desenho Login do canvas. (7 arquivos alterados)
 - **02/12/2026** – Filtros do Início do portal: Todos, Abertos, Respondidos, A avaliar e Finalizados: Empresa e pessoas do Cliente admin no portal (D-092), filtros e abas do portal (D-091); testes de isolamento passando. (65 arquivos alterados)
 - **02/12/2026** – Visões Cliente e Cliente admin no menu da pessoa do portal: Seletor Visão (Cliente / Cliente admin) no menu da pessoa do portal; conta de teste promovida a gestor (D-090). (3 arquivos alterados)
 - **02/12/2026** – Chamados de teste para o cliente de teste e portal do cliente igual ao desenho (Cliente.dc.html): Portal do cliente igual ao desenho (Início com tabela e filtros, barra Chamados, menu da pessoa) e 6 chamados de teste para o cliente de teste (D-089). (12 arquivos alterados)

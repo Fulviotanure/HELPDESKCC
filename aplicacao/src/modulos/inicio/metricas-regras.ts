@@ -7,8 +7,8 @@
 export const META_PRIMEIRA_RESPOSTA_MIN = 7;
 export const NOME_FILA_N1 = "Suporte – N1";
 
-/** Metas de exemplo da D-080 (editáveis em Configurações numa fase futura). */
-export const METAS = { atendidosPorDia: 15, csat: 95, nps: 85 } as const;
+/** Metas do Início (D-080; 20 atendidos por dia a pedido do usuário em 03/12/2026). Editáveis em Configurações numa fase futura. */
+export const METAS = { atendidosPorDia: 20, csat: 95, nps: 85 } as const;
 
 const MS_MINUTO = 60_000;
 const MS_DIA = 86_400_000;

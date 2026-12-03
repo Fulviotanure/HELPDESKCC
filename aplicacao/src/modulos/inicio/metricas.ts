@@ -24,14 +24,14 @@ export interface MetricasPessoais {
   atendidos: { dia: number; semana: number; mes: number };
   /** Dos atendidos no mês, quantos o cliente avaliou, com CSAT e NPS. */
   satisfacaoMes: Satisfacao;
+  /** Satisfação por período (dia, semana e mês), sobre os chamados atendidos em cada um. */
+  satisfacao: { dia: Satisfacao; semana: Satisfacao; mes: Satisfacao };
   csatBateuMeta: boolean | null;
   npsBateuMeta: boolean | null;
-  /** Atendidos por dia, do mais antigo ao de hoje (últimos 10 dias). */
-  serie: { dia: string; atendidos: number }[];
+  /** Atendidos por dia no mês corrente inteiro, do dia 1 ao último; os dias depois de hoje vêm com `futuro`. */
+  serie: { dia: string; atendidos: number; futuro: boolean }[];
   metas: typeof METAS;
 }
-
-const DIAS_DA_SERIE = 10;
 
 async function atendidosDesde(pessoaId: string, desde: Date): Promise<string[]> {
   const linhas = await banco.interacao.findMany({
@@ -46,36 +46,43 @@ export async function metricasDaPessoa(pessoaId: string, agora = new Date()): Pr
   const hoje = inicioDoDia(agora);
   const semana = inicioDaSemana(agora);
   const mes = inicioDoMes(agora);
-  const inicioSerie = new Date(hoje.getTime() - (DIAS_DA_SERIE - 1) * 86_400_000);
 
   const [doDia, daSemana, doMes, recentes] = await Promise.all([
     atendidosDesde(pessoaId, hoje),
     atendidosDesde(pessoaId, semana),
     atendidosDesde(pessoaId, mes),
     banco.interacao.findMany({
-      where: { autorId: pessoaId, tipo: "MENSAGEM_PUBLICA", criadoEm: { gte: inicioSerie } },
+      where: { autorId: pessoaId, tipo: "MENSAGEM_PUBLICA", criadoEm: { gte: mes } },
       select: { chamadoId: true, criadoEm: true },
     }),
   ]);
 
   const avaliados = doMes.length
-    ? await banco.chamado.findMany({ where: { id: { in: doMes }, avaliacaoNota: { not: null } }, select: { avaliacaoNota: true } })
+    ? await banco.chamado.findMany({ where: { id: { in: doMes }, avaliacaoNota: { not: null } }, select: { id: true, avaliacaoNota: true } })
     : [];
-  const sat = satisfacao(avaliados.map((a) => a.avaliacaoNota as number));
+  const notasDe = (ids: string[]) => {
+    const dentro = new Set(ids);
+    return avaliados.filter((a) => dentro.has(a.id)).map((a) => a.avaliacaoNota as number);
+  };
+  const sat = satisfacao(notasDe(doMes));
 
   const porDia = new Map<string, Set<string>>();
   for (const r of recentes) {
     const chave = diaEmBrasilia(r.criadoEm);
     (porDia.get(chave) ?? porDia.set(chave, new Set()).get(chave)!).add(r.chamadoId);
   }
-  const serie = Array.from({ length: DIAS_DA_SERIE }, (_, i) => {
-    const dia = diaEmBrasilia(new Date(inicioSerie.getTime() + i * 86_400_000 + 3_600_000 * 12));
-    return { dia, atendidos: porDia.get(dia)?.size ?? 0 };
+  const diaDeHoje = diaEmBrasilia(agora);
+  const [ano, mesNum] = diaDeHoje.split("-").map(Number);
+  const diasNoMes = new Date(Date.UTC(ano, mesNum, 0)).getUTCDate();
+  const serie = Array.from({ length: diasNoMes }, (_, i) => {
+    const dia = `${diaDeHoje.slice(0, 8)}${String(i + 1).padStart(2, "0")}`;
+    return { dia, atendidos: porDia.get(dia)?.size ?? 0, futuro: dia > diaDeHoje };
   });
 
   return {
     atendidos: { dia: doDia.length, semana: daSemana.length, mes: doMes.length },
     satisfacaoMes: sat,
+    satisfacao: { dia: satisfacao(notasDe(doDia)), semana: satisfacao(notasDe(daSemana)), mes: sat },
     csatBateuMeta: atingiu(sat.csat, METAS.csat),
     npsBateuMeta: atingiu(sat.nps, METAS.nps),
     serie,
@@ -90,15 +97,18 @@ export interface PainelN1 {
   metaMinutos: number;
 }
 
-/** Painel da fila Suporte – N1: quem espera agora e o resumo das primeiras respostas de hoje. */
-export async function painelN1(agora = new Date(), limite = 20): Promise<PainelN1> {
+/**
+ * Painel da fila Suporte – N1: quem espera agora e o resumo das primeiras respostas de hoje. Por padrão o mais antigo
+ * primeiro; com `recentes`, os que entraram por último na fila, do mais novo ao mais antigo (Início do agente).
+ */
+export async function painelN1(agora = new Date(), limite = 20, recentes = false): Promise<PainelN1> {
   const fila = await banco.equipe.findFirst({ where: { nome: NOME_FILA_N1 }, select: { id: true } });
   if (!fila) return { esperando: [], hoje: { respondidas: 0, noPrazo: 0, foraDoPrazo: 0, percentualNoPrazo: null }, metaMinutos: META_PRIMEIRA_RESPOSTA_MIN };
 
   const [novos, respondidas] = await Promise.all([
     banco.chamado.findMany({
       where: { equipeId: fila.id, novoNaFilaDesde: { not: null }, interno: false, status: "NOVO" },
-      orderBy: { novoNaFilaDesde: "asc" },
+      orderBy: { novoNaFilaDesde: recentes ? "desc" : "asc" },
       take: limite,
       select: { numero: true, assunto: true, novoNaFilaDesde: true, organizacao: { select: { nomeFantasia: true } } },
     }),

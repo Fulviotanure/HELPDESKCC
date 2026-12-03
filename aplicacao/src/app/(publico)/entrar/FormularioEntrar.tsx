@@ -2,8 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Aviso, BotaoPrimario, BotaoSecundario, Campo } from "@/componentes/formulario";
+import { Icone } from "@/componentes/Icones";
 import { clienteAutenticacao } from "@/lib/autenticacao-cliente";
+
+// Peças no tamanho do desenho Login (campos e botões de 48px, texto de 15px).
+const botao = "inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-campo px-4 text-[15px] font-semibold disabled:opacity-60";
+const campo =
+  "h-12 rounded-campo border border-borda-forte bg-superficie px-3.5 text-[15px] font-normal text-texto placeholder:text-texto-secundario focus:outline-2 focus:outline-foco";
 
 export function FormularioEntrar({ googleDisponivel, erroInicial }: { googleDisponivel: boolean; erroInicial?: string }) {
   const roteador = useRouter();
@@ -44,30 +49,46 @@ export function FormularioEntrar({ googleDisponivel, erroInicial }: { googleDisp
   }
 
   return (
-    <div className="space-y-6">
-      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+    <div>
       {googleDisponivel && (
         <>
-          <BotaoSecundario type="button" onClick={entrarComGoogle} disabled={enviando}>
+          <button
+            type="button"
+            onClick={entrarComGoogle}
+            disabled={enviando}
+            className={`${botao} border border-borda-forte bg-superficie text-texto hover:bg-hover-linha`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- logo do Google em SVG estático, cores da marca Google */}
+            <img src="/marca/google.svg" alt="" width={18} height={18} className="size-[18px]" />
             Entrar com Google
-          </BotaoSecundario>
-          <div className="flex items-center gap-3 text-xs text-texto-secundario">
+          </button>
+          <div className="my-[22px] flex items-center gap-3 text-[13px] text-texto-secundario">
             <span className="h-px flex-1 bg-borda" /> ou com e-mail e senha <span className="h-px flex-1 bg-borda" />
           </div>
         </>
       )}
-      <form onSubmit={entrarComSenha} className="space-y-4">
-        <Campo rotulo="E-mail" id="email" name="email" type="email" autoComplete="email" required />
-        <Campo rotulo="Senha" id="senha" name="senha" type="password" autoComplete="current-password" required maxLength={128} />
-        <BotaoPrimario type="submit" disabled={enviando}>
-          Entrar
-        </BotaoPrimario>
-      </form>
-      <p className="text-center text-sm">
-        <Link href="/esqueci-senha" className="text-link hover:underline">
+      <form onSubmit={entrarComSenha} className="flex flex-col gap-4">
+        {erro && (
+          <div role="alert" className="flex items-start gap-2.5 rounded-campo border border-erro bg-urgente-fundo px-3.5 py-3 text-texto">
+            <Icone nome="urgente" className="mt-px h-[18px] w-[18px] shrink-0 text-erro" />
+            <span>{erro}</span>
+          </div>
+        )}
+        <label htmlFor="email" className="flex flex-col gap-1.5 font-semibold">
+          E-mail
+          <input id="email" name="email" type="email" autoComplete="email" placeholder="voce@empresa.com.br" required className={campo} />
+        </label>
+        <label htmlFor="senha" className="flex flex-col gap-1.5 font-semibold">
+          Senha
+          <input id="senha" name="senha" type="password" autoComplete="current-password" required maxLength={128} className={campo} />
+        </label>
+        <button type="submit" disabled={enviando} className={`${botao} bg-primaria text-primaria-texto hover:bg-primaria-hover`}>
+          {enviando ? "Entrando…" : "Entrar"}
+        </button>
+        <Link href="/esqueci-senha" className="self-center font-semibold text-link hover:underline">
           Esqueci a senha
         </Link>
-      </p>
+      </form>
     </div>
   );
 }

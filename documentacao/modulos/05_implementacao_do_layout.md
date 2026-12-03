@@ -299,3 +299,12 @@ foto de perfil).
 - Início filtra por Todos, Abertos, Respondidos, A avaliar e Finalizados (`painelInicioDoCliente`). Abas do portal: `AbasPortal`, `abas-portal.ts` (rotas Início, Meus chamados, Abrir chamado, Meus dados, Empresa, Pessoas).
 - Grupo Minha empresa no menu (`MenuPortal`, prop `gestor`) só quando a pessoa é gestora na visão Cliente admin. Páginas `app/portal/empresa` e `app/portal/pessoas`; ações em `app/portal/empresa/acoes.ts`; formulários em `componentes/portal/FormulariosEmpresa.tsx`.
 - Regras no servidor em `modulos/portal/empresa-gestor.ts`: empresa vem do vínculo de gestor; edita só contato e endereço; funcionário Cliente comum, SEM_ACESSO, ativa pelo Google; não remove a si mesmo nem outro gestor.
+
+## Login igual ao desenho – 03/12/2026
+
+- `app/(publico)/entrar/page.tsx` e `FormularioEntrar.tsx` seguem `Login.dc.html`: logo do Google em `public/marca/google.svg` (cores da marca Google, fora dos tokens por ser logo de terceiro), campos e botões de 48px, erro com ícone `urgente`, quebra do painel em 900px.
+
+## Início do agente igual ao desenho (D-093) – 03/12/2026
+
+- `app/atendimento/page.tsx`: painéis Fila Suporte – N1 (`CartaoCronometroN1` em `componentes/inicio/CronometroN1.tsx`, `painelN1(agora, 3, true)`), Meu atendimento, Satisfação (`?periodo=dia|semana|mes`, padrão semana), Atendidos por dia (mês inteiro); coluna de 360px com Avisos e Links úteis (quebra em 1100px).
+- `metricasDaPessoa` ganhou `satisfacao.{dia,semana,mes}` e a série do mês inteiro com `futuro`; `METAS.atendidosPorDia` = 20. Ícone `relogio` novo.
