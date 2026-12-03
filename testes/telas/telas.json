@@ -1,13 +1,15 @@
 {
   "comentario": "Roteiro do teste de telas (testes/telas/LEIA-ME.md). nome, caminho ({ticket}, {pessoa} e {empresa} viram o ticket de teste, o solicitante e a empresa dele), largura (padrão 1400), deve/naoDeve (seletores que precisam estar visíveis ou ausentes), semTexto (textos que não podem aparecer), js (\"navegar:/caminho\" navega pelo app, sem recarregar; qualquer outro texto roda na página).",
   "telas": [
-    { "nome": "inicio", "caminho": "/atendimento", "deve": ["aside nav"] },
+    { "nome": "inicio", "caminho": "/atendimento", "deve": ["aside nav", "main section"] },
     { "nome": "lista", "caminho": "/atendimento/tickets", "deve": ["aside nav"] },
+    { "nome": "agendamentos", "caminho": "/atendimento/agendamentos", "deve": ["aside nav", "aside a[href='/atendimento/agendamentos'][aria-current]", "h1"] },
     { "nome": "novo-ticket", "caminho": "/atendimento/tickets/novo", "deve": ["aside nav", "form"] },
     { "nome": "ticket", "caminho": "/atendimento/tickets/{ticket}", "naoDeve": ["aside nav"], "semTexto": ["Outros tickets"] },
     { "nome": "inicio-depois-do-ticket", "caminho": "/atendimento/tickets/{ticket}", "js": "navegar:/atendimento", "deve": ["aside nav"] },
     { "nome": "configuracoes", "caminho": "/atendimento/configuracoes", "deve": ["aside nav"] },
     { "nome": "perfil", "caminho": "/atendimento/perfil", "deve": ["aside nav"] },
+    { "nome": "menu-pessoa", "caminho": "/atendimento/tickets", "js": "document.querySelector('details summary[aria-label^=\"Menu da pessoa\"]')?.click()", "deve": ["details[open] #fila-atual-menu", "details[open] a[href='/atendimento/perfil']"] },
     { "nome": "empresas", "caminho": "/atendimento/organizacoes", "deve": ["aside nav"] },
     { "nome": "empresa", "caminho": "/atendimento/organizacoes/{empresa}", "deve": ["aside nav", "a[href$='?aba=tickets']"] },
     { "nome": "empresa-tickets", "caminho": "/atendimento/organizacoes/{empresa}?aba=tickets", "deve": ["aside nav", "table"] },
@@ -16,7 +18,8 @@
     { "nome": "pessoa", "caminho": "/atendimento/pessoas/{pessoa}", "deve": ["aside nav", "a[href$='?aba=tickets']"] },
     { "nome": "pessoa-tickets", "caminho": "/atendimento/pessoas/{pessoa}?aba=tickets", "deve": ["aside nav", "table"] },
     { "nome": "perfis-de-acesso", "caminho": "/atendimento/configuracoes/perfis" },
-    { "nome": "portal", "caminho": "/portal/chamados" },
+    { "nome": "portal-inicio", "caminho": "/portal", "deve": ["aside nav", "header", "main section"] },
+    { "nome": "portal", "caminho": "/portal/chamados", "deve": ["aside nav", "header"] },
     { "nome": "lista-celular", "caminho": "/atendimento/tickets", "largura": 360 },
     { "nome": "ticket-celular", "caminho": "/atendimento/tickets/{ticket}", "largura": 360 },
     { "nome": "pessoa-tickets-celular", "caminho": "/atendimento/pessoas/{pessoa}?aba=tickets", "largura": 360 }

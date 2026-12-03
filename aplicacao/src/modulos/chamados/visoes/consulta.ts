@@ -242,3 +242,13 @@ export async function contarFiltro(autor: AutorComPerfil, filtroBruto: unknown):
   if ("erro" in filtro) throw new ErroValidacao(filtro.erro);
   return banco.chamado.count({ where: await montarWhere(filtro.ok, await contextoDe(autor)) });
 }
+
+/** Total de uma visão de fábrica ativa para quem está vendo (menu lateral, D-079), ou null se ela estiver desativada. */
+export async function contarVisaoDeFabrica(autor: AutorComPerfil, chave: string): Promise<{ id: string; total: number } | null> {
+  if (!autor.permissoes.has("chamados.ver_todos")) return null;
+  const v = await banco.visaoChamados.findFirst({ where: { chaveFabrica: chave, ativa: true } });
+  if (!v) return null;
+  const filtro = validarFiltro(v.filtros);
+  if ("erro" in filtro) return { id: v.id, total: 0 };
+  return { id: v.id, total: await banco.chamado.count({ where: await montarWhere(filtro.ok, await contextoDe(autor)) }) };
+}

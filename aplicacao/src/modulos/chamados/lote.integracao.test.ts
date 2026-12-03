@@ -7,7 +7,7 @@ import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
 import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { celulaCsv, executarEmLote, exportarCsv } from "./lote";
-import { abrirChamado, alterarStatus, registrarNotaInterna } from "./servico";
+import { abrirChamado, alterarStatus, assumir, registrarNotaInterna } from "./servico";
 
 let adm: PessoaLogada;
 let n1: PessoaLogada;
@@ -62,6 +62,7 @@ async function abrir(assunto = "Chamado para o teste de lote") {
 describe("ações em lote (critério 11)", () => {
   it("aplica as regras por chamado e informa as falhas", async () => {
     const [a, b, c] = [await abrir(), await abrir(), await abrir()];
+    await assumir(n1, c.id); // D-079: o status só muda com agente
     await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Duplicado no teste." });
     const r = await executarEmLote(n1, [a.id, b.id, c.id], { tipo: "assumir" });
     expect(r.alterados).toBe(2);

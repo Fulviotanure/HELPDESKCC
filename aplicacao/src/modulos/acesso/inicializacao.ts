@@ -68,6 +68,7 @@ export async function inicializarFabrica(
       ordenarPor: v.ordenarPor,
       ordemDescendente: v.ordemDescendente,
       ordem: v.ordem,
+      ativa: v.ativa ?? true,
     })),
     skipDuplicates: true,
   });

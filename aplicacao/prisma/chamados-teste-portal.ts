@@ -1,4 +1,6 @@
-// npm run banco:teste-portal [-- --gravar] [--mais-um-resolvido]
+// npm run banco:teste-portal [-- --gravar] [--mais-um-resolvido] [--cliente=email@exemplo.com]
+// Com --cliente, os chamados são abertos em nome desse cliente ativo (primeira empresa dele), e não do administrador; entram também
+// um Em atendimento e um Resolvido a mais, para a tela de Início e a lista do portal terem de tudo (D-089).
 // Abre, pelo portal, chamados de teste em nome do administrador inicial, com a empresa dos agentes (D-042, D-048):
 // um Novo, um Aguardando cliente, um Resolvido (para aprovar ou recusar) e um Fechado. Assunto "[Teste] ..." e tag
 // "teste-portal" para achar e cancelar depois. Se o administrador não estiver vinculado à empresa dos agentes, cria
@@ -18,6 +20,11 @@ const TODOS = [
   { assunto: "[Teste] Treinamento de usuário novo", descricao: "Chamado de teste do portal: aprovado e fechado.", fim: "FECHADO" },
 ] as const;
 const MAIS_UM = process.argv.includes("--mais-um-resolvido");
+const EMAIL_CLIENTE = process.argv.find((a) => a.startsWith("--cliente="))?.slice("--cliente=".length).toLowerCase() ?? null;
+const EXTRAS_CLIENTE = [
+  { assunto: "[Teste] Lançamento duplicado na conta 1.1.01", descricao: "Chamado de teste do portal: em atendimento.", fim: "EM_ATENDIMENTO" },
+  { assunto: "[Teste] Ajuste no plano de contas", descricao: "Chamado de teste do portal: resolvido, aguardando aprovação.", fim: "RESOLVIDO" },
+] as const;
 const CHAMADOS = MAIS_UM ? [{ assunto: "[Teste] Conferência de conciliação mensal", descricao: "Chamado de teste do portal: resolvido, para testar a avaliação.", fim: "RESOLVIDO" } as const] : TODOS;
 
 /** Valor de teste para um campo adicional obrigatório visível ao cliente. */
@@ -44,16 +51,24 @@ async function principal() {
     tipo: "AGENTE",
     permissoes: new Set(admin.perfilAcesso?.permissoes.map((p) => p.chave) ?? []),
   };
-  if (!logado.permissoes.has("portal.usar_como_cliente")) throw new Error("O perfil do administrador não tem portal.usar_como_cliente: rode npm run banco:inicializar.");
+  if (!EMAIL_CLIENTE && !logado.permissoes.has("portal.usar_como_cliente")) throw new Error("O perfil do administrador não tem portal.usar_como_cliente: rode npm run banco:inicializar.");
 
-  const empresa = await banco.organizacao.findFirst({ where: { empresaDosAgentes: true, excluidoEm: null }, select: { id: true } });
+  const cliente = EMAIL_CLIENTE
+    ? await banco.pessoa.findFirst({
+        where: { email: EMAIL_CLIENTE, tipo: "CLIENTE", situacaoAcesso: "ATIVA", excluidoEm: null },
+        select: { id: true, vinculos: { select: { organizacaoId: true }, take: 1 } },
+      })
+    : null;
+  if (EMAIL_CLIENTE && !cliente?.vinculos[0]) throw new Error("Cliente ativo com empresa vinculada não encontrado para esse e-mail (cadastre e aprove antes).");
+  const solicitanteId = cliente?.id ?? admin.id;
+  const empresa = cliente ? { id: cliente.vinculos[0].organizacaoId } : await banco.organizacao.findFirst({ where: { empresaDosAgentes: true, excluidoEm: null }, select: { id: true } });
   if (!empresa) throw new Error("Empresa dos agentes não cadastrada (D-042).");
-  const jaExistem = await banco.chamado.count({ where: { tags: { some: { tag: { nome: TAG } } } } });
+  const jaExistem = await banco.chamado.count({ where: { solicitanteId, tags: { some: { tag: { nome: TAG } } } } });
   if (jaExistem && !MAIS_UM) {
     console.log(`Já existem ${jaExistem} chamados com a tag "${TAG}". Nada a fazer.`);
     return;
   }
-  const vinculado = await banco.vinculoOrganizacao.findFirst({ where: { pessoaId: admin.id, organizacaoId: empresa.id } });
+  const vinculado = cliente || await banco.vinculoOrganizacao.findFirst({ where: { pessoaId: admin.id, organizacaoId: empresa.id } });
 
   const catalogo = await catalogoParaFormulario();
   const servico = catalogo.servicos[0];
@@ -64,7 +79,8 @@ async function principal() {
 
   console.log(`Vínculo do administrador com a empresa dos agentes: ${vinculado ? "já existe" : "será criado"}`);
   console.log(`Serviço usado: ${servico.caminho}`);
-  console.log(`Chamados a abrir: ${CHAMADOS.length} (${CHAMADOS.map((c) => c.fim).join(", ")})`);
+  const lista: readonly { assunto: string; descricao: string; fim: string }[] = cliente && !MAIS_UM ? [...CHAMADOS, ...EXTRAS_CLIENTE] : CHAMADOS;
+  console.log(`Chamados a abrir: ${lista.length} (${lista.map((c) => c.fim).join(", ")})`);
   if (!gravar) {
     console.log("\nSimulação: nada foi alterado. Rode com -- --gravar para abrir os chamados.");
     return;
@@ -72,15 +88,16 @@ async function principal() {
 
   if (!vinculado) await banco.vinculoOrganizacao.create({ data: { pessoaId: admin.id, organizacaoId: empresa.id } });
   const tag = await banco.tag.upsert({ where: { nome: TAG }, create: { nome: TAG }, update: {}, select: { id: true } });
-  for (const c of CHAMADOS) {
-    const r = await abrirChamadoPeloCliente(admin.id, { organizacaoId: empresa.id, servicoId: servico.id, assunto: c.assunto, descricao: c.descricao, campos });
+  for (const c of lista) {
+    const r = await abrirChamadoPeloCliente(solicitanteId, { organizacaoId: empresa.id, servicoId: servico.id, assunto: c.assunto, descricao: c.descricao, campos });
     if (!("id" in r)) throw new Error(`Falha ao abrir "${c.assunto}": ${JSON.stringify(r.erros)}`);
     await banco.chamadoTag.create({ data: { chamadoId: r.id, tagId: tag.id } });
     if (c.fim !== "NOVO") {
       await assumir(logado, r.id);
-      if (c.fim === "AGUARDANDO_CLIENTE") await responder(logado, r.id, "Pode enviar o arquivo OFX original, sem edição?", "AGUARDAR_CLIENTE");
+      if ((c.fim as string) === "EM_ATENDIMENTO") await responder(logado, r.id, "Estamos analisando o lançamento. Retornamos em breve.", "RESPONDER");
+      else if (c.fim === "AGUARDANDO_CLIENTE") await responder(logado, r.id, "Pode enviar o arquivo OFX original, sem edição?", "AGUARDAR_CLIENTE");
       else await responder(logado, r.id, "Ajustamos a regra. Confira, por favor.", "RESOLVER");
-      if (c.fim === "FECHADO") await aprovarSolucao(admin.id, r.id, 9, "Teste: atendimento rápido.");
+      if (c.fim === "FECHADO") await aprovarSolucao(solicitanteId, r.id, 9, "Teste: atendimento rápido.");
     }
     console.log(`Chamado #${r.numero}: ${c.fim}`);
   }

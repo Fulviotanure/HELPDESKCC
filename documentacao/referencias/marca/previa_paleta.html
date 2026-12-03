@@ -17,16 +17,6 @@
     --indigo-fundo:#E6E0F7; --indigo-texto:#3B1F9E; --neutro-fundo:#EEEDF3;
     --nota-fundo:#FFF8E1; --nota-borda:#F5C451;
   }
-  .escuro {
-    --fundo:#14171C; --superficie:#1C2027; --superficie-marca:#101317; --borda:#2D333D;
-    --texto:#E6E9EE; --texto-secundario:#9BA3B0; --primaria:#3F6FC0; --primaria-texto:#FFFFFF;
-    --destaque:#28DB89; --destaque-texto:#062A1D; --link:#8AB4F8; --selecao:#26344A;
-    --menu-texto:#9BA3B0; --menu-ativo:#26344A;
-    --sucesso:#4ADE9A; --sucesso-fundo:rgba(74,222,154,.15); --aviso:#FBBF24; --aviso-fundo:rgba(251,191,36,.15);
-    --erro:#F87171; --erro-fundo:rgba(248,113,113,.15); --info:#60A5FA; --info-fundo:rgba(96,165,250,.15);
-    --indigo-fundo:rgba(167,151,227,.18); --indigo-texto:#CBBFEF; --neutro-fundo:rgba(169,163,192,.15);
-    --nota-fundo:#2E2510; --nota-borda:#8A6A1F;
-  }
   * { box-sizing:border-box; }
   body { margin:0; font-family:Inter,system-ui,sans-serif; background:#ECEAF3; color:#1C1830; }
   h1 { font-size:20px; margin:24px 16px 4px; }
@@ -38,7 +28,6 @@
   .lateral img { width:150px; display:block; margin:0 0 20px 4px; }
   .lateral a { display:block; padding:8px 10px; border-radius:8px; color:var(--menu-texto); text-decoration:none; font-size:14px; margin-bottom:2px; }
   .lateral a.ativo { background:var(--menu-ativo); color:#FFFFFF; font-weight:600; }
-  .escuro .lateral a.ativo { color:var(--texto); box-shadow:inset 3px 0 0 #28DB89; }
   .principal { padding:20px; min-width:0; }
   .topo { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
   .topo h2 { margin:0; font-size:20px; }
@@ -72,7 +61,7 @@
 </head>
 <body>
 <h1>Prévia da paleta – Sistema de Chamados</h1>
-<p class="sub">Cores do logo do Conciliador (índigo #2B117C e verde #28DB89) aplicadas à tela de chamados. Dados fictícios.</p>
+<p class="sub">Cores do logo do Conciliador (índigo #2B117C e verde #28DB89) aplicadas à tela de chamados (só tema claro, D-083). Dados fictícios.</p>
 
 <div class="amostras">
   <div class="amostra"><div style="background:#2B117C"></div><div><b>Índigo</b><br>#2B117C</div></div>
@@ -81,8 +70,6 @@
   <div class="amostra"><div style="background:#E6E0F7"></div><div>Índigo 100<br>#E6E0F7</div></div>
   <div class="amostra"><div style="background:#F6F5FA"></div><div>Fundo claro<br>#F6F5FA</div></div>
   <div class="amostra"><div style="background:#1C1830"></div><div>Texto<br>#1C1830</div></div>
-  <div class="amostra"><div style="background:#14171C"></div><div>Fundo escuro<br>#14171C</div></div>
-  <div class="amostra"><div style="background:#1C2027"></div><div>Superfície escura<br>#1C2027</div></div>
 </div>
 
 <div class="temas">
@@ -122,7 +109,6 @@
     </main>
   </template>
   <section class="tela claro" data-logo="logo_horizontal_branco_verde.png"></section>
-  <section class="tela escuro" data-logo="logo_horizontal_branco_verde.png"></section>
 </div>
 <script>
   const modelo = document.getElementById('modelo');

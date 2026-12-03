@@ -5,6 +5,7 @@ import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { banco } from "@/lib/banco";
 import { enviarEmail } from "@/lib/email";
+import { nomeVindoDoGoogle } from "@/modulos/acesso/dados-google";
 import { antesDeCriarSessao, origemDoCaminho } from "@/modulos/acesso/ganchos";
 
 /**
@@ -32,11 +33,13 @@ export const autenticacao = betterAuth({
   database: prismaAdapter(banco, { provider: "postgresql" }),
   telemetry: { enabled: false },
 
-  // Cadastro público, troca de e-mail, exclusão e vínculo manual de contas não existem neste sistema.
+  // Cadastro público, exclusão e vínculo manual de contas não existem neste sistema. Nome, e-mail e senha da própria pessoa
+  // mudam só por Meus dados (modulos/acesso/meus-dados.ts, D-077), que confere as regras e grava o histórico.
   disabledPaths: [
     "/sign-up/email",
     "/update-user",
     "/change-email",
+    "/change-password",
     "/delete-user",
     "/link-social",
     "/unlink-account",
@@ -169,9 +172,10 @@ export const autenticacao = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        // Só o Google cria pessoas pelo Better Auth (cadastro por senha está desligado): começa em PRIMEIRO_ACESSO.
+        // Só o Google cria pessoas pelo Better Auth (cadastro por senha está desligado): começa em PRIMEIRO_ACESSO, com o
+        // nome do Google em iniciais maiúsculas (D-077).
         before: async (pessoa) => ({
-          data: { ...pessoa, situacaoAcesso: "PRIMEIRO_ACESSO", tipo: null, perfilAcessoId: null },
+          data: { ...pessoa, name: nomeVindoDoGoogle(pessoa.name), situacaoAcesso: "PRIMEIRO_ACESSO", tipo: null, perfilAcessoId: null },
         }),
       },
     },

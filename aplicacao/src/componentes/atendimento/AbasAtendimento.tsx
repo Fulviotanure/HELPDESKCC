@@ -5,7 +5,6 @@ import { type ReactNode, useEffect, useMemo } from "react";
 import { Icone, type NomeIcone } from "@/componentes/Icones";
 import { criarArmazenamento } from "@/lib/armazenamento-local";
 import { abrirAba, type EstadoAbas, fecharAba, lerEstado, numeroDaRota, registrarGeral, rotuloGeral } from "./abas";
-import { AlternarTema } from "./AlternarTema";
 import { useEstrutura } from "./EstruturaAtendimento";
 
 /**
@@ -45,7 +44,7 @@ export function AbasAtendimento({ direita }: { direita?: ReactNode }) {
 
   const geral = numeroAtivo ? estado.geral : endereco;
   const rotuloDaGeral = rotuloGeral(geral);
-  const iconeDaGeral: NomeIcone = { Tickets: "caixa", Dashboard: "grafico", Configurações: "ajustes" }[rotuloDaGeral] as NomeIcone | undefined ?? "inicio";
+  const iconeDaGeral: NomeIcone = { Tickets: "caixa", Agendamentos: "agenda", Dashboard: "grafico", Configurações: "ajustes" }[rotuloDaGeral] as NomeIcone | undefined ?? "inicio";
   const aba = "relative flex h-12 shrink-0 items-center border-r border-borda font-medium whitespace-nowrap";
   const ativa = "bg-fundo font-semibold text-texto shadow-[inset_0_3px_0_var(--color-primaria)]";
   const inativa = "text-texto-secundario hover:bg-hover-linha hover:text-texto";
@@ -96,7 +95,6 @@ export function AbasAtendimento({ direita }: { direita?: ReactNode }) {
         </div>
       </nav>
       <div className="flex shrink-0 items-center gap-1 px-3">
-        <AlternarTema />
         {direita}
       </div>
     </div>

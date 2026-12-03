@@ -126,6 +126,7 @@ describe("agendar e retirar", () => {
     expect((await ler(c.id)).agendadoPara).toBeNull();
 
     const cancelado = await ticket();
+    await assumir(n1, cancelado.id); // D-079: o status só muda com agente
     await alterarStatus(n1, cancelado.id, "CANCELADO", { motivo: "Cancelado no teste da agenda." });
     await expect(agendarRetorno(n1, cancelado.id, daqui(5))).rejects.toThrow(/Só ticket aberto/);
   });
@@ -150,6 +151,7 @@ describe("quando o agendamento acaba (D-070)", () => {
 
     const cancelado = await ticket();
     await agendarRetorno(n1, cancelado.id, daqui(8));
+    await assumir(n1, cancelado.id); // D-079: o status só muda com agente
     await alterarStatus(n1, cancelado.id, "CANCELADO", { motivo: "Cancelado a pedido do cliente." });
     expect((await ler(cancelado.id)).agendadoPara).toBeNull();
     expect((await eventos(cancelado.id, "AGENDAMENTO_REMOVIDO"))[0]).toMatchObject({ depois: { motivo: "ticket cancelado" } });
@@ -228,6 +230,11 @@ describe("sino e fila Agendamentos", () => {
     expect(numeros).not.toContain(doOutro.numero);
     expect(numeros).not.toContain(semAgendamento.numero);
     expect(r!.itens[0].agendadoPara).toBeInstanceOf(Date);
+
+    // D-081: agendado continua nas visões de status da lista de Tickets (aqui, no Todos do agente).
+    const todos = await banco.visaoChamados.findFirstOrThrow({ where: { chaveFabrica: "todos" } });
+    const daLista = (await listarChamadosDaVisao(agente, todos.id, {}))!.itens.map((i) => i.numero);
+    for (const t of [atrasado, perto, longe, semAgendamento]) expect(daLista).toContain(t.numero);
   });
 });
 

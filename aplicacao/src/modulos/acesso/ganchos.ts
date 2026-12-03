@@ -1,7 +1,8 @@
 import "server-only";
 import { banco } from "@/lib/banco";
 import { decidirCriacaoSessao, type OrigemSessao } from "./entrada";
-import { classificarContaGoogle, lerDeclaracoesIdToken } from "./google";
+import { aplicarDadosDoGoogle } from "./dados-google";
+import { classificarContaGoogle, lerDeclaracoesIdToken, lerPerfilIdToken } from "./google";
 
 /**
  * Lógica dos ganchos do Better Auth (src/lib/autenticacao.ts), separada para ser testada com o banco.
@@ -33,13 +34,20 @@ export async function antesDeCriarSessao(pessoaId: string, caminho: string | und
   // Agente que entra pelo Google precisa ser, a cada login, conta do Google Workspace do domínio (e-mail verificado +
   // hd). Uma conta Google pessoal com o mesmo endereço não entra como agente. A conta usada é a atualizada agora no
   // retorno do Google (o Better Auth grava o id_token antes de criar a sessão).
-  if (origemDoCaminho(caminho) === "google" && pessoa.tipo === "AGENTE") {
-    const conta = await banco.contaAcesso.findFirst({
-      where: { pessoaId, provedor: "google" },
-      orderBy: { atualizadoEm: "desc" },
-      select: { tokenIdentidade: true },
-    });
+  const peloGoogle = origemDoCaminho(caminho) === "google";
+  const conta = peloGoogle
+    ? await banco.contaAcesso.findFirst({
+        where: { pessoaId, provedor: "google" },
+        orderBy: { atualizadoEm: "desc" },
+        select: { tokenIdentidade: true },
+      })
+    : null;
+  if (peloGoogle && pessoa.tipo === "AGENTE") {
     if (classificarContaGoogle(lerDeclaracoesIdToken(conta?.tokenIdentidade)) !== "AGENTE") return false;
+  }
+  // Nome vazio e foto do Google (D-077): sem esperar, para não atrasar o login; falha só fica no log.
+  if (peloGoogle && conta) {
+    void aplicarDadosDoGoogle(pessoaId, lerPerfilIdToken(conta.tokenIdentidade)).catch((erro) => console.error("Dados do Google", erro));
   }
   if (decisao.ativarPeloGoogle) {
     await banco.$transaction([

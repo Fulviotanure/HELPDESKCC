@@ -235,8 +235,9 @@ describe("encaminhamento (D-038, D-039, critério 9b)", () => {
 describe("status (critério 3)", () => {
   it("resolver exige responsável; cancelar exige motivo; encerrado só aceita nota", async () => {
     const { id } = await abrir();
-    await expect(alterarStatus(n1, id, "RESOLVIDO")).rejects.toThrow(/responsável/);
+    await expect(alterarStatus(n1, id, "RESOLVIDO")).rejects.toThrow(/Assuma o ticket/); // D-079: sem agente, nenhum status muda
     await expect(alterarStatus(n1, id, "CANCELADO")).rejects.toThrow(/motivo/);
+    await assumir(n1, id); // D-079: o status só muda com agente
     await alterarStatus(n1, id, "CANCELADO", { motivo: "Aberto em duplicidade." });
     const c = await ler(id);
     expect(c.status).toBe("CANCELADO");
@@ -289,6 +290,7 @@ describe("vazamento para o cliente (critério 6)", () => {
 
   it("motivo de cancelamento e autor do evento não saem; só o rótulo do portal", async () => {
     const { id } = await abrir();
+    await assumir(n1, id); // D-079: o status só muda com agente
     await alterarStatus(n1, id, "CANCELADO", { motivo: "MOTIVO_INTERNO_SECRETO" });
     const linha = await linhaDoTempoDoCliente(clienteId, id);
     expect(JSON.stringify(linha)).not.toContain("MOTIVO_INTERNO_SECRETO");

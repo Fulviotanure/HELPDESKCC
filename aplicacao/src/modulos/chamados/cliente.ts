@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import type { StatusChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
+import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { lerNumeroChamado } from "./numero";
 import { REGEX_UUID, ROTULO_STATUS_PORTAL } from "./regras";
 
@@ -56,6 +57,10 @@ export interface PessoaDoPortal {
   tipo: "CLIENTE" | "AGENTE";
   empresas: string[];
   empresasGestor: string[];
+  /** Cliente que é gestor de alguma empresa, mesmo vendo o portal como solicitante (D-087): mostra o seletor de visão. */
+  ehGestorDeFato: boolean;
+  /** Escolheu ver o portal como solicitante comum (D-087). */
+  comoSolicitante: boolean;
 }
 
 /**
@@ -68,19 +73,31 @@ export async function pessoaDoPortal(pessoaId: string, db: Pick<typeof banco, "p
     where: { id: pessoaId, situacaoAcesso: "ATIVA", excluidoEm: null, tipo: { in: ["CLIENTE", "AGENTE"] } },
     select: {
       tipo: true,
+      portalComoSolicitante: true,
       perfilAcesso: { select: { escopoChamadosCliente: true, permissoes: { where: { chave: PERMISSAO_PORTAL_AGENTE }, select: { chave: true } } } },
       vinculos: { select: { organizacaoId: true, gestor: true } },
     },
   });
   if (!p) return null;
-  if (p.tipo === "AGENTE") return p.perfilAcesso?.permissoes.length ? { id: pessoaId, tipo: "AGENTE", empresas: [], empresasGestor: [] } : null;
-  const gestor = p.perfilAcesso?.escopoChamadosCliente === "ORGANIZACAO";
+  if (p.tipo === "AGENTE") return p.perfilAcesso?.permissoes.length ? { id: pessoaId, tipo: "AGENTE", empresas: [], empresasGestor: [], ehGestorDeFato: false, comoSolicitante: false } : null;
+  const gestorDeFato = p.perfilAcesso?.escopoChamadosCliente === "ORGANIZACAO" && p.vinculos.some((v) => v.gestor);
+  // D-087: o gestor que escolheu ver como solicitante perde, no servidor, o acesso aos chamados da empresa.
+  const gestor = gestorDeFato && !p.portalComoSolicitante;
   return {
     id: pessoaId,
     tipo: "CLIENTE",
     empresas: p.vinculos.map((v) => v.organizacaoId),
     empresasGestor: gestor ? p.vinculos.filter((v) => v.gestor).map((v) => v.organizacaoId) : [],
+    ehGestorDeFato: gestorDeFato,
+    comoSolicitante: gestorDeFato && p.portalComoSolicitante,
   };
+}
+
+/** Gestor escolhe ver o portal como gestor ou como solicitante comum (D-087). Quem não é gestor não muda nada. */
+export async function escolherVisaoDoPortal(pessoaId: string, comoSolicitante: boolean, db: Pick<typeof banco, "pessoa"> = banco): Promise<void> {
+  const quem = await pessoaDoPortal(pessoaId, db);
+  if (!quem?.ehGestorDeFato) throw new ErroPermissao();
+  await db.pessoa.update({ where: { id: pessoaId }, data: { portalComoSolicitante: comoSolicitante } });
 }
 
 /**
@@ -333,4 +350,69 @@ export async function inicioDoCliente(clienteId: string): Promise<InicioCliente 
     NOT: aguardandoMinhaAprovacao,
   });
   return { aguardando: aguardando.map(paraItem), abertos: abertos.map(paraItem), resolvidosRecentes: resolvidosRecentes.map(paraItem) };
+}
+
+export type FiltroInicioCliente = "todos" | "abertos" | "respondidos" | "a-avaliar" | "finalizados";
+
+/** Abertos: com a equipe. Respondidos: a equipe respondeu e espera o cliente. A avaliar: resolvido, aguardando aprovação. Finalizados: fechado ou cancelado. */
+const STATUS_DO_FILTRO: Record<Exclude<FiltroInicioCliente, "todos">, StatusChamado[]> = {
+  abertos: ["NOVO", "EM_ATENDIMENTO"],
+  respondidos: ["AGUARDANDO_CLIENTE"],
+  "a-avaliar": ["RESOLVIDO"],
+  finalizados: ["FECHADO", "CANCELADO"],
+};
+const ITENS_NO_INICIO = 50;
+
+export interface PainelInicioCliente {
+  /** Gestor vê os chamados da empresa e a coluna Solicitante (D-087); solicitante vê só os próprios. */
+  daEmpresa: boolean;
+  contagens: Record<FiltroInicioCliente, number>;
+  itens: ItemListaCliente[];
+  /** Resolvidos à espera da aprovação desta pessoa (o gestor não aprova, D-060). */
+  aguardandoAprovacao: { total: number; primeiro: { numero: number; assunto: string } | null };
+}
+
+/** Início do portal (desenho Cliente): aviso de solução, filtros Todos, Abertos e Concluídos com contagem e a tabela. */
+export async function painelInicioDoCliente(clienteId: string, filtro: FiltroInicioCliente = "todos"): Promise<PainelInicioCliente | null> {
+  const quem = await pessoaDoPortal(clienteId);
+  if (!quem) return null;
+  const daEmpresa = quem.empresasGestor.length > 0;
+  const visivel = filtroVisivel(quem, daEmpresa ? "empresa" : "meus");
+  const contar = (filtros: Exclude<FiltroInicioCliente, "todos">) => banco.chamado.count({ where: { AND: [visivel, { status: { in: STATUS_DO_FILTRO[filtros] } }] } });
+  const [todos, abertos, respondidos, aAvaliar, finalizados, itens, aguardando] = await Promise.all([
+    banco.chamado.count({ where: visivel }),
+    contar("abertos"),
+    contar("respondidos"),
+    contar("a-avaliar"),
+    contar("finalizados"),
+    banco.chamado.findMany({
+      where: filtro === "todos" ? visivel : { AND: [visivel, { status: { in: STATUS_DO_FILTRO[filtro] } }] },
+      orderBy: [{ atualizadoEm: "desc" }, { numero: "desc" }],
+      take: ITENS_NO_INICIO,
+      select: SELECAO_ITEM,
+    }),
+    banco.chamado.findMany({
+      where: {
+        AND: [
+          visivel,
+          { status: "RESOLVIDO", OR: [{ solicitanteId: clienteId }, { solicitantesAdicionais: { some: { pessoaId: clienteId } } }] },
+        ],
+      },
+      orderBy: [{ atualizadoEm: "desc" }, { numero: "desc" }],
+      select: { numero: true, assunto: true },
+    }),
+  ]);
+  return {
+    daEmpresa,
+    contagens: { todos, abertos, respondidos, "a-avaliar": aAvaliar, finalizados },
+    itens: itens.map(paraItem),
+    aguardandoAprovacao: { total: aguardando.length, primeiro: aguardando[0] ?? null },
+  };
+}
+
+/** Quantos chamados a pessoa vê no portal (a contagem ao lado de Meus chamados na barra). null = não usa o portal. */
+export async function contarChamadosDoCliente(clienteId: string): Promise<number | null> {
+  const quem = await pessoaDoPortal(clienteId);
+  if (!quem) return null;
+  return banco.chamado.count({ where: filtroVisivel(quem, quem.empresasGestor.length > 0 ? "empresa" : "meus") });
 }

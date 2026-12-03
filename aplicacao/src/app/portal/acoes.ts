@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { type EstadoFormulario, valoresDoFormulario } from "@/componentes/formulario";
 import { executarAcao, texto } from "@/lib/acao";
 import { exigirPortal } from "@/modulos/acesso/sessao";
+import { refresh } from "next/cache";
+import { escolherVisaoDoPortal } from "@/modulos/chamados/cliente";
 import { abrirChamadoPeloCliente, aprovarSolucao, recusarSolucao, registrarMensagemDoCliente } from "@/modulos/chamados/servico";
 
 // Ações do portal do cliente (especificação 03, seção 4). A posse e as regras ficam no serviço (D-012, D-047):
@@ -46,4 +48,11 @@ export async function acaoAbrirChamadoCliente(_e: EstadoFormulario, dados: FormD
   });
   if ("erros" in r) return { erro: "Confira os campos destacados.", erros: r.erros, valores: valoresDoFormulario(dados) };
   redirect(`/portal/chamados/${r.numero}?aberto=1`);
+}
+
+/** Seletor Gestor/Solicitante da faixa superior (D-087). O servidor confere que a pessoa é gestora de empresa. */
+export async function acaoEscolherVisaoPortal(comoSolicitante: boolean): Promise<void> {
+  const cliente = await exigirPortal();
+  await escolherVisaoDoPortal(cliente.id, comoSolicitante);
+  refresh();
 }

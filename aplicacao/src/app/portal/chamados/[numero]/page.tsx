@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RegistrarAbaPortal } from "@/componentes/portal/AbasPortal";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
@@ -66,6 +67,7 @@ async function Conteudo({ params, searchParams }: PageProps<"/portal/chamados/[n
       )}
       <header className="mb-6">
         <p className="text-sm text-texto-secundario">Chamado #{chamado.numero}</p>
+        <RegistrarAbaPortal numero={chamado.numero} assunto={chamado.assunto} />
         <h1 className="mt-1 text-2xl font-semibold break-words">{chamado.assunto}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
           <SeloStatus status={chamado.codigoStatus} rotulo={chamado.status} />

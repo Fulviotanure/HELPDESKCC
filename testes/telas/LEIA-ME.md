@@ -1,7 +1,8 @@
 # testes/telas/
 
-Teste de telas (D-072): fotografa as telas do atendimento e do portal nos dois temas com o Chrome headless e confere cada
-uma. Complementa o teste de cores (`aplicacao/src/app/identidade-visual.test.ts`, que roda com `npm test`).
+Teste de telas (D-072): fotografa as telas do atendimento e do portal com o Chrome headless e confere cada uma. Só existe
+o tema claro (D-083), então é uma foto por tela. Complementa o teste de cores (`aplicacao/src/app/identidade-visual.test.ts`,
+que roda com `npm test`).
 
 | Arquivo | Para quê |
 | --- | --- |
@@ -20,7 +21,6 @@ Executar em `aplicacao/`. Opções (depois de `--`):
 
 | Opção | Efeito |
 | --- | --- |
-| `--tema claro` ou `--tema escuro` | Só um tema (padrão: os dois) |
 | `--telas lista,ticket` | Só essas telas do roteiro |
 | `--ticket 54` | Número do ticket das telas `{ticket}` (padrão: o último de teste) |
 | `--saida pasta` | Onde guardar as fotos (padrão: pasta temporária do sistema, `chamados-telas`) |
@@ -29,12 +29,12 @@ Executar em `aplicacao/`. Opções (depois de `--`):
 | `--estrito` | Texto abaixo do contraste também reprova |
 | `--roteiro arquivo.json` | Outro roteiro, por exemplo para um caso isolado |
 
-Saída: uma linha por tela e tema (`ok`, `aviso` ou `FALHA`), as fotos `<tela>-<tema>.png` e `relatorio.json`. Termina com
-código 1 se alguma tela reprovar.
+Saída: uma linha por tela (`ok`, `aviso` ou `FALHA`), as fotos `<tela>.png` e `relatorio.json`. Termina com código 1 se
+alguma tela reprovar.
 
 ## O que confere
 
-Reprova: tema pedido não aplicado; qualquer elemento roxo no tema escuro (D-071); erro do Next, resposta 5xx, exceção ou
+Reprova: fundo que não está claro; erro do Next, resposta 5xx, exceção ou
 `console.error`; rolagem horizontal; seletor `deve` ausente ou `naoDeve` presente (por exemplo, barra lateral visível no
 Início e ausente no ticket, e visível no Início quando se chega a ele pelo ticket sem recarregar, o defeito da D-070).
 Aviso: texto abaixo do contraste WCAG (4,5:1; 3:1 em texto grande).

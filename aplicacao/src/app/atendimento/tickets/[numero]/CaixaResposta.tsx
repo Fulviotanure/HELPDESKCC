@@ -146,9 +146,10 @@ export function CaixaResposta({
   const c = () => editor?.chain().focus();
 
   if (!aberta) {
-    // Na tela larga o balão fica sobre a conversa (o cartão é relative); no celular, fixo no canto da tela.
+    // Na tela larga o balão ocupa uma faixa própria abaixo da conversa (não cobre mensagens nem pede folga na rolagem);
+    // no celular, fica fixo no canto da tela.
     return (
-      <div className="pointer-events-none fixed bottom-5 right-5 z-20 lg:absolute lg:bottom-4 lg:right-5">
+      <div className="pointer-events-none fixed bottom-5 right-5 z-20 lg:pointer-events-auto lg:static lg:flex lg:justify-end lg:border-t lg:border-borda lg:px-5 lg:py-3">
         <button
           type="button"
           aria-expanded="false"

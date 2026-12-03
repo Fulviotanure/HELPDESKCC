@@ -15,7 +15,10 @@ import {
   inicioDoCliente,
   linhaDoTempoDoCliente,
   listarChamadosDoCliente,
+  painelInicioDoCliente,
   papelDoCliente,
+  contarChamadosDoCliente,
+  escolherVisaoDoPortal,
   pessoaDoPortal,
 } from "./cliente";
 import { obterChamadoParaAgente } from "./leitura";
@@ -134,6 +137,37 @@ describe("papel do cliente (critério 2)", () => {
     expect(await papelDoCliente(A.adicional, A.chamado.id)).toBe("SOLICITANTE");
     expect(await papelDoCliente(A.gestor, A.chamado.id)).toBe("GESTOR");
     expect(await papelDoCliente(A.colega, A.chamado.id)).toBeNull();
+  });
+
+  it("gestor que escolhe ver como solicitante perde os chamados da empresa até voltar (D-087)", async () => {
+    const g = await pessoaCliente(A.orgId, { perfil: "Clientes Gestores", gestor: true });
+    expect(await papelDoCliente(g, A.chamado.id)).toBe("GESTOR");
+    await escolherVisaoDoPortal(g, true);
+    expect(await papelDoCliente(g, A.chamado.id)).toBeNull();
+    expect(await pessoaDoPortal(g)).toMatchObject({ empresasGestor: [], ehGestorDeFato: true, comoSolicitante: true });
+    await escolherVisaoDoPortal(g, false);
+    expect(await papelDoCliente(g, A.chamado.id)).toBe("GESTOR");
+    // Quem não é gestor não pode usar o seletor, nem o cliente comum nem o gestor só no perfil.
+    await expect(escolherVisaoDoPortal(A.comum, true)).rejects.toBeInstanceOf(ErroPermissao);
+    expect((await pessoaDoPortal(A.comum))?.comoSolicitante).toBe(false);
+  });
+
+  it("Início do portal: contagens dos filtros, tabela e visão da empresa só para o gestor (D-089)", async () => {
+    const comum = await painelInicioDoCliente(A.comum, "todos");
+    expect(comum?.daEmpresa).toBe(false);
+    expect(comum?.itens.map((i) => i.numero)).toContain(A.chamado.numero);
+    const c = comum!.contagens;
+    expect(c.abertos + c.respondidos + c["a-avaliar"] + c.finalizados).toBe(c.todos);
+    expect(await contarChamadosDoCliente(A.comum)).toBe(comum!.contagens.todos);
+    const abertos = await painelInicioDoCliente(A.comum, "abertos");
+    expect(abertos!.itens.every((i) => ["NOVO", "EM_ATENDIMENTO"].includes(i.codigoStatus))).toBe(true);
+    expect((await painelInicioDoCliente(A.comum, "a-avaliar"))!.itens.every((i) => i.codigoStatus === "RESOLVIDO")).toBe(true);
+    const gestor = await painelInicioDoCliente(A.gestor, "todos");
+    expect(gestor?.daEmpresa).toBe(true);
+    expect(gestor?.itens.map((i) => i.numero)).toContain(A.chamado.numero);
+    // Outra empresa nunca aparece.
+    expect(gestor?.itens.map((i) => i.numero)).not.toContain(B.chamado.numero);
+    expect(await painelInicioDoCliente(randomUUID(), "todos")).toBeNull();
   });
 
   it("perfil de gestor sem vínculo de gestor não vê os chamados de colegas", async () => {
@@ -287,6 +321,7 @@ describe("resposta do cliente (critério 6)", () => {
   it("colega comum não responde; ninguém responde em chamado cancelado", async () => {
     const c = await abrir(A.comum, A.orgId);
     await expect(registrarMensagemDoCliente(A.colega, c.id, "Oi")).rejects.toThrow(/não encontrado/);
+    await assumir(n1, c.id); // D-079: o status só muda com agente
     await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
     for (const quem of [A.comum, A.gestor]) {
       await expect(registrarMensagemDoCliente(quem, c.id, "Oi")).rejects.toThrow(/encerrado/);
@@ -575,6 +610,7 @@ describe("lista e Início (critério 10)", () => {
     expect(numeros((await listarChamadosDoCliente(E.comum, { busca: "assunto BUSCÁVEL" }))?.itens)).toEqual([c.numero]);
     // número de outra empresa não aparece
     expect((await listarChamadosDoCliente(E.comum, { busca: String(A.chamado.numero) }))?.itens).toEqual([]);
+    await assumir(n1, c.id); // D-079: o status só muda com agente
     await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
     const cancelados = await listarChamadosDoCliente(E.comum, { status: "cancelados" });
     expect(numeros(cancelados?.itens)).toEqual([c.numero]);
@@ -660,7 +696,7 @@ describe("agente com portal.usar_como_cliente (D-048)", () => {
   const dados = { servicoId: "", assunto: "Teste da visão de cliente", descricao: "Chamado de teste aberto por agente." };
 
   it("Administradores tem a permissão; N1 não", async () => {
-    expect(await pessoaDoPortal(adminId)).toEqual({ id: adminId, tipo: "AGENTE", empresas: [], empresasGestor: [] });
+    expect(await pessoaDoPortal(adminId)).toEqual({ id: adminId, tipo: "AGENTE", empresas: [], empresasGestor: [], ehGestorDeFato: false, comoSolicitante: false });
     expect(await pessoaDoPortal(n1.id)).toBeNull();
   });
 
@@ -947,6 +983,7 @@ describe("correções da revisão", () => {
 
   it("mensagens do portal dizem 'chamado' (D-013, D-017)", async () => {
     const c = await abrir(A.comum, A.orgId);
+    await assumir(n1, c.id); // D-079: o status só muda com agente
     await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
     await expect(registrarMensagemDoCliente(A.comum, c.id, "x")).rejects.toThrow("Este chamado já foi encerrado. Abra um novo chamado.");
     await expect(registrarMensagemDoCliente(B.comum, A.chamado.id, "x")).rejects.toThrow("Chamado não encontrado.");
@@ -1043,6 +1080,8 @@ describe("solicitantes adicionais (D-058, D-060)", () => {
     await expect(removerSolicitante(n1, c.id, novo)).rejects.toThrow(/não é solicitante adicional/);
     await expect(removerSolicitante(n1, c.id, A.comum)).rejects.toThrow(/não é solicitante adicional/); // o principal não sai
     expect(await banco.chamadoSolicitante.count({ where: { chamadoId: c.id } })).toBe(0);
+
+    await assumir(n1, c.id); // D-079: o status só muda com agente
 
     await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
     await expect(adicionarSolicitante(n1, c.id, novo)).rejects.toThrow(/fechado ou cancelado/);

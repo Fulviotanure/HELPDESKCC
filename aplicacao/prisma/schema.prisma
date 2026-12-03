@@ -77,6 +77,12 @@ enum EventoAcesso {
   PESSOA_RECUSADA
   EMAIL_LOGIN_ALTERADO
   GESTOR_ALTERADO
+  // D-077: a própria pessoa trocou a senha em Meus dados (a redefinição pelo e-mail continua SENHA_REDEFINIDA).
+  SENHA_ALTERADA
+  // D-092: o gestor da empresa (Cliente admin) mexe no portal.
+  PESSOA_CADASTRADA_PELO_GESTOR
+  PESSOA_DESVINCULADA_PELO_GESTOR
+  EMPRESA_ALTERADA_PELO_GESTOR
 }
 
 // ─── Organizações ────────────────────────────────────────────────────────────
@@ -216,6 +222,12 @@ model Pessoa {
   // Fila atual escolhida no menu (D-038). filaAtualTodas = "Todas as filas" (perfis que veem todas).
   filaAtualId    String? @db.Uuid
   filaAtualTodas Boolean @default(false)
+
+  // D-077: a pessoa removeu a foto; a do Google não volta a entrar sozinha no próximo login.
+  fotoGoogleRecusada Boolean @default(false)
+
+  // D-087: gestor de empresa que escolheu ver o portal como solicitante (só os próprios chamados). Vale no servidor.
+  portalComoSolicitante Boolean @default(false)
 
   fusoHorario  String    @default("America/Sao_Paulo")
   observacoes  String?
@@ -609,6 +621,8 @@ model FotoPessoa {
   pessoaId     String   @id @db.Uuid
   tipo         String
   dados        Bytes
+  // D-077: ENVIADA (pela pessoa) ou GOOGLE (copiada no login com o Google enquanto não há foto enviada).
+  origem       String   @default("ENVIADA")
   atualizadaEm DateTime @default(now())
 
   pessoa Pessoa @relation(fields: [pessoaId], references: [id], onDelete: Cascade)

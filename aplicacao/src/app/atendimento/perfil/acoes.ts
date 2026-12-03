@@ -4,6 +4,7 @@ import type { EstadoFormulario } from "@/componentes/formulario";
 import { ErroValidacao } from "@/lib/erros";
 import { exigirArea } from "@/modulos/acesso/sessao";
 import { removerFoto, salvarFoto } from "@/modulos/acesso/foto";
+import { executarMeusDados } from "@/modulos/acesso/meus-dados-acoes";
 
 // Página Perfil (D-069): cada pessoa só mexe na própria foto (o id vem da sessão, nunca do formulário).
 
@@ -26,4 +27,15 @@ export async function acaoRemoverFoto(): Promise<EstadoFormulario> {
   await removerFoto(pessoa.id);
   refresh();
   return { ok: "Foto removida." };
+}
+
+// Meus dados (D-077): nome, e-mail e senha da própria pessoa.
+export async function acaoAlterarNome(_e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  return executarMeusDados(await exigirArea("atendimento"), "nome", dados);
+}
+export async function acaoAlterarEmail(_e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  return executarMeusDados(await exigirArea("atendimento"), "email", dados);
+}
+export async function acaoAlterarSenha(_e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  return executarMeusDados(await exigirArea("atendimento"), "senha", dados);
 }

@@ -1,13 +1,13 @@
-// Teste de telas (D-072): fotografa as telas do atendimento nos dois temas com o Chrome headless e confere cada uma.
+// Teste de telas (D-072, D-083): fotografa as telas do atendimento com o Chrome headless e confere cada uma.
+// Só existe o tema claro (D-083): uma foto por tela.
 //
 // Uso, a partir de aplicacao/ (servidor local no ar em http://localhost:3000):
-//   npm run telas                       tudo, nos dois temas
-//   npm run telas -- --tema escuro      só o escuro
+//   npm run telas                       todas as telas
 //   npm run telas -- --telas lista,ticket --ticket 54 --saida C:\temp\fotos --estrito
 //
-// O que confere em cada tela e tema (falha = exit 1):
-//   - o tema pedido foi mesmo aplicado (cor do fundo);
-//   - tema escuro sem nenhum elemento roxo (D-071); sem erro do Next, 5xx, exceção ou erro no console;
+// O que confere em cada tela (falha = exit 1):
+//   - o fundo é claro (o tema claro foi aplicado);
+//   - sem erro do Next, 5xx, exceção ou erro no console;
 //   - sem rolagem horizontal; seletores "deve" visíveis e "naoDeve" ausentes (ex.: barra lateral).
 // Aviso (só falha com --estrito): texto abaixo do contraste WCAG (4,5:1; 3:1 em texto grande).
 //
@@ -49,7 +49,6 @@ const BASE = process.env.TELAS_URL ?? "http://localhost:3000";
 const CONTA = typeof args.conta === "string" ? args.conta : "admin@conciliadorcontabil.exemplo";
 const CHROME = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const ESPERA = Number(args.espera ?? 3500);
-const TEMAS = args.tema === "claro" ? ["claro"] : args.tema === "escuro" ? ["escuro"] : ["claro", "escuro"];
 const SAIDA = typeof args.saida === "string" ? resolve(args.saida) : join(tmpdir(), "chamados-telas");
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -109,7 +108,7 @@ async function fichaDoTicket(numero) {
 }
 
 // Roda dentro da página (serializada com toString). Devolve achados; nada aqui toca o servidor.
-function auditar({ tema, deve, naoDeve, semTexto }) {
+function auditar({ deve, naoDeve, semTexto }) {
   const tela = document.createElement("canvas");
   tela.width = tela.height = 1;
   const g = tela.getContext("2d", { willReadFrequently: true });
@@ -126,23 +125,7 @@ function auditar({ tema, deve, naoDeve, semTexto }) {
     memo.set(v, c);
     return c;
   };
-  const hsl = ([r, gg, b]) => {
-    const [R, G, B] = [r / 255, gg / 255, b / 255];
-    const max = Math.max(R, G, B);
-    const min = Math.min(R, G, B);
-    const l = (max + min) / 2;
-    const d = max - min;
-    if (d === 0) return { h: 0, s: 0, l };
-    const s = d / (1 - Math.abs(2 * l - 1));
-    const h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
-    return { h: (h * 60 + 360) % 360, s, l };
-  };
-  const ehRoxo = (c) => {
-    if (!c || c[3] < 0.05) return false;
-    const { h, s, l } = hsl(c);
-    return h >= 250 && h <= 320 && s >= 0.12 && l >= 0.06 && l <= 0.94;
-  };
-  const lum = ([r, gg, b]) => {
+  const lum =([r, gg, b]) => {
     const f = (v) => {
       const x = v / 255;
       return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
@@ -159,7 +142,6 @@ function auditar({ tema, deve, naoDeve, semTexto }) {
 
   const corpo = getComputedStyle(document.body);
   const fundo = lerCor(corpo.backgroundColor) ?? [255, 255, 255, 1];
-  const roxos = new Map();
   const baixos = new Map();
   let analisados = 0;
   for (const el of [document.body, ...document.querySelectorAll("body *")]) {
@@ -167,20 +149,6 @@ function auditar({ tema, deve, naoDeve, semTexto }) {
     analisados++;
     const cs = getComputedStyle(el);
     const textoProprio = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-
-    if (tema === "escuro") {
-      const olhar = (propriedade, valor) => {
-        if (!ehRoxo(lerCor(valor))) return;
-        const chave = `${propriedade} ${valor}`;
-        const x = roxos.get(chave) ?? { propriedade, valor, quantos: 0, exemplo: nome(el) };
-        x.quantos++;
-        roxos.set(chave, x);
-      };
-      olhar("fundo", cs.backgroundColor);
-      if (textoProprio || el.tagName.toLowerCase() === "svg") olhar("texto", cs.color);
-      for (const lado of ["Top", "Right", "Bottom", "Left"]) if (parseFloat(cs[`border${lado}Width`]) > 0 && cs[`border${lado}Style`] !== "none") olhar("borda", cs[`border${lado}Color`]);
-      if (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) olhar("contorno", cs.outlineColor);
-    }
 
     if (textoProprio && !el.closest(":disabled,[aria-disabled='true'],[aria-hidden='true']") && cs.backgroundImage === "none") {
       const fg = lerCor(cs.color);
@@ -221,7 +189,6 @@ function auditar({ tema, deve, naoDeve, semTexto }) {
     luminanciaFundo: Math.round(lum(fundo) * 1000) / 1000,
     esquema: getComputedStyle(document.documentElement).colorScheme,
     analisados,
-    roxos: { total: [...roxos.values()].reduce((s, x) => s + x.quantos, 0), itens: lista(roxos) },
     contraste: { total: [...baixos.values()].reduce((s, x) => s + x.quantos, 0), itens: lista(baixos) },
     rolagemHorizontal: document.documentElement.scrollWidth > window.innerWidth + 1 ? `${document.documentElement.scrollWidth}px em ${window.innerWidth}px` : null,
     // <nextjs-portal> existe sempre no dev (indicador "N"); erro de verdade abre um diálogo dentro dele.
@@ -300,52 +267,47 @@ try {
   await cdp("Page.enable");
   for (const [name, ...v] of cookies) await cdp("Network.setCookie", { name, value: v.join("="), domain: new URL(BASE).hostname, path: "/" });
 
-  for (const tema of TEMAS) {
-    await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: tema === "escuro" ? "dark" : "light" }] });
-    for (const t of telas) {
-      const largura = t.largura ?? 1400;
-      const celular = largura < 800;
-      await cdp("Emulation.setDeviceMetricsOverride", { width: largura, height: celular ? 844 : 900, deviceScaleFactor: 1, mobile: celular });
-      problemas = [];
-      for (const [marca, valor] of [["{pessoa}", ficha.pessoa], ["{empresa}", ficha.empresa]]) {
-        if (t.caminho.includes(marca) && !valor) throw new Error(`A tela "${t.nome}" pede ${marca}, mas o ticket ${ticket} não tem. Use --ticket com um ticket de empresa.`);
-      }
-      const caminho = t.caminho.replace("{ticket}", ticket).replace("{pessoa}", ficha.pessoa).replace("{empresa}", ficha.empresa);
-      const nav = await cdp("Page.navigate", { url: `${BASE}${caminho}` });
-      if (nav.error) throw new Error(JSON.stringify(nav.error));
-      for (let i = 0; i < 120; i++) {
-        if ((await avaliar("document.readyState")) === "complete") break;
-        await esperar(250);
-      }
-      await esperar(ESPERA);
-      if (t.js?.startsWith("navegar:")) {
-        // Navegação feita pelo próprio app (sem recarregar), como o clique do usuário: pega o bug da página anterior escondida.
-        const destino = t.js.slice("navegar:".length);
-        await avaliar(`(() => { const a = document.querySelector('a[href="${destino}"]'); if (a) a.click(); else if (window.next?.router) window.next.router.push("${destino}"); })()`);
-        await esperar(ESPERA);
-      } else if (t.js) {
-        await avaliar(t.js);
-        await esperar(1500);
-      }
-      const achados = await avaliar(`(${auditar.toString()})(${JSON.stringify({ tema, deve: t.deve, naoDeve: t.naoDeve, semTexto: t.semTexto })})`);
-      const foto = await cdp("Page.captureScreenshot", { format: "png" });
-      const arquivo = join(SAIDA, `${t.nome}-${tema}.png`);
-      writeFileSync(arquivo, Buffer.from(foto.result.data, "base64"));
-
-      const falhas = [];
-      const esperadoEscuro = tema === "escuro";
-      if (esperadoEscuro ? achados.luminanciaFundo > 0.2 : achados.luminanciaFundo < 0.6) falhas.push(`tema ${tema} não aplicado (fundo ${achados.corpo})`);
-      if (achados.roxos.total) falhas.push(`${achados.roxos.total} uso(s) de roxo no escuro`);
-      if (achados.erroDoNext) falhas.push("página com erro do Next");
-      if (achados.vazia) falhas.push("página vazia");
-      if (achados.rolagemHorizontal) falhas.push(`rolagem horizontal (${achados.rolagemHorizontal})`);
-      falhas.push(...achados.seletores);
-      falhas.push(...[...new Set(problemas)].slice(0, 5));
-      const avisos = achados.contraste.total ? [`${achados.contraste.total} texto(s) abaixo do contraste WCAG`] : [];
-      resultados.push({ tela: t.nome, tema, caminho, arquivo, falhas, avisos, achados });
-      const marca = falhas.length ? "FALHA" : avisos.length ? "aviso" : "ok   ";
-      console.log(`${marca}  ${t.nome} · ${tema}${falhas.length ? "  → " + falhas.join("; ") : ""}${avisos.length ? "  (" + avisos.join("; ") + ")" : ""}`);
+  for (const t of telas) {
+    const largura = t.largura ?? 1400;
+    const celular = largura < 800;
+    await cdp("Emulation.setDeviceMetricsOverride", { width: largura, height: celular ? 844 : 900, deviceScaleFactor: 1, mobile: celular });
+    problemas = [];
+    for (const [marca, valor] of [["{pessoa}", ficha.pessoa], ["{empresa}", ficha.empresa]]) {
+      if (t.caminho.includes(marca) && !valor) throw new Error(`A tela "${t.nome}" pede ${marca}, mas o ticket ${ticket} não tem. Use --ticket com um ticket de empresa.`);
     }
+    const caminho = t.caminho.replace("{ticket}", ticket).replace("{pessoa}", ficha.pessoa).replace("{empresa}", ficha.empresa);
+    const nav = await cdp("Page.navigate", { url: `${BASE}${caminho}` });
+    if (nav.error) throw new Error(JSON.stringify(nav.error));
+    for (let i = 0; i < 120; i++) {
+      if ((await avaliar("document.readyState")) === "complete") break;
+      await esperar(250);
+    }
+    await esperar(ESPERA);
+    if (t.js?.startsWith("navegar:")) {
+      // Navegação feita pelo próprio app (sem recarregar), como o clique do usuário: pega o bug da página anterior escondida.
+      const destino = t.js.slice("navegar:".length);
+      await avaliar(`(() => { const a = document.querySelector('a[href="${destino}"]'); if (a) a.click(); else if (window.next?.router) window.next.router.push("${destino}"); })()`);
+      await esperar(ESPERA);
+    } else if (t.js) {
+      await avaliar(t.js);
+      await esperar(1500);
+    }
+    const achados = await avaliar(`(${auditar.toString()})(${JSON.stringify({ deve: t.deve, naoDeve: t.naoDeve, semTexto: t.semTexto })})`);
+    const foto = await cdp("Page.captureScreenshot", { format: "png" });
+    const arquivo = join(SAIDA, `${t.nome}.png`);
+    writeFileSync(arquivo, Buffer.from(foto.result.data, "base64"));
+
+    const falhas = [];
+    if (achados.luminanciaFundo < 0.6) falhas.push(`fundo não está claro (${achados.corpo})`);
+    if (achados.erroDoNext) falhas.push("página com erro do Next");
+    if (achados.vazia) falhas.push("página vazia");
+    if (achados.rolagemHorizontal) falhas.push(`rolagem horizontal (${achados.rolagemHorizontal})`);
+    falhas.push(...achados.seletores);
+    falhas.push(...[...new Set(problemas)].slice(0, 5));
+    const avisos = achados.contraste.total ? [`${achados.contraste.total} texto(s) abaixo do contraste WCAG`] : [];
+    resultados.push({ tela: t.nome, caminho, arquivo, falhas, avisos, achados });
+    const marca = falhas.length ? "FALHA" : avisos.length ? "aviso" : "ok   ";
+    console.log(`${marca}  ${t.nome}${falhas.length ? "  → " + falhas.join("; ") : ""}${avisos.length ? "  (" + avisos.join("; ") + ")" : ""}`);
   }
 } finally {
   try {
@@ -366,9 +328,8 @@ try {
 writeFileSync(join(SAIDA, "relatorio.json"), JSON.stringify(resultados, null, 2));
 const falharam = resultados.filter((r) => r.falhas.length || (args.estrito && r.avisos.length));
 console.log(`\n${resultados.length} foto(s) em ${SAIDA}\nRelatório: ${join(SAIDA, "relatorio.json")}`);
-for (const r of resultados.filter((x) => x.achados.roxos.itens.length || x.achados.contraste.itens.length)) {
-  for (const i of r.achados.roxos.itens) console.log(`  roxo · ${r.tela} (${r.tema}): ${i.quantos}× ${i.propriedade} ${i.valor} em ${i.exemplo}`);
-  if (args.detalhes) for (const i of r.achados.contraste.itens) console.log(`  contraste · ${r.tela} (${r.tema}): ${i.razao}:1 (mín. ${i.minimo}) ${i.quantos}× ${i.cor} em ${i.exemplo}`);
+if (args.detalhes) {
+  for (const r of resultados) for (const i of r.achados.contraste.itens) console.log(`  contraste · ${r.tela}: ${i.razao}:1 (mín. ${i.minimo}) ${i.quantos}× ${i.cor} em ${i.exemplo}`);
 }
 console.log(falharam.length ? `\n${falharam.length} tela(s) com problema.` : "\nTodas as telas passaram.");
 process.exit(falharam.length ? 1 : 0);

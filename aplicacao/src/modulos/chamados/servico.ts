@@ -41,6 +41,7 @@ type DadosChamado = Prisma.ChamadoUncheckedUpdateInput;
 const UUID = REGEX_UUID;
 export const MENSAGEM_VERSAO = "Alguém alterou este ticket enquanto você editava. Recarregue a página e tente de novo.";
 const MENSAGEM_ENCERRADO = "Ticket fechado ou cancelado só aceita nota interna.";
+const MENSAGEM_SEM_AGENTE = "Assuma o ticket (ou defina o agente) antes de mudar o status.";
 
 export type CodigoEvento =
   | "CHAMADO_ABERTO"
@@ -479,12 +480,19 @@ export async function responder(
     if (para !== c.status && !transicaoPermitida(c.status, para)) {
       throw new ErroValidacao(`Não é possível passar de "${ROTULO_STATUS[c.status]}" para "${ROTULO_STATUS[para]}".`);
     }
-    if (para === "RESOLVIDO") exigirPodeResolver(c);
+    // D-079: quem responde ticket sem agente assume o ticket (sem agente ele seria sempre Novo).
+    const assumeAgora = !c.responsavelId;
+    if (para === "RESOLVIDO") exigirPodeResolver(assumeAgora ? { ...c, responsavelId: autor.id } : c);
     const agora = new Date();
     await tx.interacao.create({ data: { chamadoId: c.id, tipo: "MENSAGEM_PUBLICA", autorId: autor.id, ...mensagem, origem: "INTERNO", criadoEm: agora } });
+    if (assumeAgora) {
+      const eu = await tx.pessoa.findUniqueOrThrow({ where: { id: autor.id }, select: { nome: true } });
+      await registrarEvento(tx, c.id, autor.id, "RESPONSAVEL_ALTERADO", { responsavel: null }, { responsavel: eu.nome });
+    }
     const dados: DadosChamado = {
       primeiraRespostaEm: c.primeiraRespostaEm ?? agora,
       novoNaFilaDesde: null,
+      ...(assumeAgora ? { responsavelId: autor.id } : {}),
       ...(!c.responsavelId || c.responsavelId === autor.id ? { aguardandoAgenteDesde: null } : {}),
       ...efeitosDoStatus(c.status, para, agora),
     };
@@ -595,7 +603,11 @@ export async function encaminhar(autor: AutorDaAcao, chamadoId: string, destino:
       if (c.responsavelId) await registrarEvento(tx, c.id, autor.id, "RESPONSAVEL_ALTERADO", { responsavel: c.responsavel?.nome }, { responsavel: null });
       // Sem agente não há quem avisar: o retorno agendado sai junto (D-070).
       if (c.agendadoPara) await registrarEvento(tx, c.id, autor.id, "AGENDAMENTO_REMOVIDO", { agendadoPara: c.agendadoPara.toISOString() }, { motivo: "ticket sem agente" });
-      return { versao: await salvar(tx, c.id, { equipeId: equipe.id, responsavelId: null, novoNaFilaDesde: agora, agendadoPara: null }) };
+      // D-079: sem agente, o ticket volta a Novo (o cliente que esperava resposta continua na fila como novo).
+      if (c.status !== "NOVO") await registrarEvento(tx, c.id, autor.id, "STATUS_ALTERADO", { status: c.status }, { status: "NOVO", motivo: "ticket sem agente" });
+      return {
+        versao: await salvar(tx, c.id, { equipeId: equipe.id, responsavelId: null, novoNaFilaDesde: agora, agendadoPara: null, status: "NOVO", aguardandoAgenteDesde: null }),
+      };
     }
     return { versao: await atribuir(tx, c, equipe.id, equipe.nome, responsavelId, autor.id) };
   });
@@ -636,6 +648,8 @@ export async function alterarStatus(
   return banco.$transaction(async (tx) => {
     const c = await carregarParaAlterar(tx, chamadoId, opcoes.versao);
     if (c.status === para) return { versao: c.versao };
+    // D-079: ticket sem agente é sempre Novo; o status só muda depois que alguém assume.
+    if (!c.responsavelId) throw new ErroValidacao(MENSAGEM_SEM_AGENTE);
     if (!transicaoPermitida(c.status, para)) {
       throw new ErroValidacao(`Não é possível passar de "${ROTULO_STATUS[c.status]}" para "${ROTULO_STATUS[para]}".`);
     }

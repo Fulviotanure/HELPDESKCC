@@ -59,5 +59,6 @@ describe("abas do atendimento (D-051)", () => {
     expect(rotuloGeral("/atendimento/tickets?visao=1")).toBe("Tickets");
     expect(rotuloGeral("/atendimento/pessoas?tipo=AGENTE")).toBe("Configurações");
     expect(rotuloGeral("/atendimento/dashboard")).toBe("Dashboard");
+    expect(rotuloGeral("/atendimento/agendamentos")).toBe("Agendamentos");
   });
 });

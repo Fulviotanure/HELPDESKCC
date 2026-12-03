@@ -143,6 +143,7 @@ async function emStatus(status: StatusChamado) {
   const c = await abrir();
   if (status === "NOVO") return c;
   if (status === "CANCELADO") {
+    await assumir(n1, c.id); // D-079: o status só muda com agente
     await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
     return c;
   }
@@ -223,7 +224,8 @@ describe("abertura: limites (critério 2)", () => {
 
 type Esperado = StatusChamado | RegExp;
 const MATRIZ: Record<StatusChamado, Record<AcaoResposta, Esperado>> = {
-  NOVO: { RESPONDER: "EM_ATENDIMENTO", AGUARDAR_CLIENTE: "AGUARDANDO_CLIENTE", RESOLVER: /responsável/ },
+  // D-079: quem responde ticket sem agente o assume; com serviço definido, já pode resolver.
+  NOVO: { RESPONDER: "EM_ATENDIMENTO", AGUARDAR_CLIENTE: "AGUARDANDO_CLIENTE", RESOLVER: "RESOLVIDO" },
   EM_ATENDIMENTO: { RESPONDER: "EM_ATENDIMENTO", AGUARDAR_CLIENTE: "AGUARDANDO_CLIENTE", RESOLVER: "RESOLVIDO" },
   AGUARDANDO_CLIENTE: { RESPONDER: "EM_ATENDIMENTO", AGUARDAR_CLIENTE: "AGUARDANDO_CLIENTE", RESOLVER: "RESOLVIDO" },
   // Resolvido: "Responder" reabre (D-041); "aguardar cliente" não é transição do diagrama (seção 4).
@@ -272,11 +274,18 @@ describe("responder: cada ação a partir de cada status (critérios 3 e 4)", ()
     expect((await ler(c.id)).primeiraRespostaEm).toEqual(primeira);
   });
 
-  it("resolver pela resposta sem responsável é recusado mesmo em atendimento", async () => {
+  it("D-079: sem agente o status não muda; quem responde assume o ticket", async () => {
     const c = await abrir();
-    await responder(n1, c.id, "Respondi sem assumir."); // Em atendimento, sem responsável
-    await expect(responder(n1, c.id, "Resolvendo.", "RESOLVER")).rejects.toThrow(/responsável/);
-    await expect(alterarStatus(n1, c.id, "RESOLVIDO")).rejects.toThrow(/responsável/);
+    for (const para of ["EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO"] as StatusChamado[]) {
+      await expect(alterarStatus(n1, c.id, para)).rejects.toThrow(/Assuma o ticket/);
+    }
+    await expect(alterarStatus(n1, c.id, "CANCELADO", { motivo: "Motivo qualquer." })).rejects.toThrow(/Assuma o ticket/);
+    expect((await ler(c.id)).status).toBe("NOVO");
+    await responder(n1, c.id, "Respondi sem assumir antes.");
+    const d = await ler(c.id);
+    expect(d.responsavelId).toBe(n1.id);
+    expect(d.status).toBe("EM_ATENDIMENTO");
+    expect(await contar(c.id, { evento: "RESPONSAVEL_ALTERADO" })).toBe(1);
   });
 
   it("ação desconhecida (inclusive nome de propriedade de objeto) e texto vazio são recusados", async () => {
@@ -315,11 +324,12 @@ describe("alterarStatus: transições (critério 3)", () => {
   it("cancelar: motivo curto recusado; motivo vai no evento; limpa os marcadores", async () => {
     const c = await abrir();
     await expect(alterarStatus(n1, c.id, "CANCELADO", { motivo: "  ab  " })).rejects.toThrow(/motivo/);
+    await assumir(n1, c.id); // D-079: o status só muda com agente
     await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cliente desistiu do pedido." });
     const d = await ler(c.id);
     expect(d.novoNaFilaDesde).toBeNull();
     expect(d.aguardandoAgenteDesde).toBeNull();
-    const ev = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, evento: "STATUS_ALTERADO" } });
+    const ev = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, evento: "STATUS_ALTERADO" }, orderBy: { criadoEm: "desc" } });
     expect(ev.depois).toMatchObject({ status: "CANCELADO", motivo: "Cliente desistiu do pedido." });
   });
 
@@ -432,31 +442,35 @@ describe("assumir", () => {
   it("versão desatualizada é recusada (critério 14)", async () => {
     const c = await abrir();
     const { versao } = await ler(c.id);
-    await responder(n1, c.id, "Muda a versão.");
+    await responder(n1, c.id, "Muda a versão."); // D-079: responder também assume (fica com o N1)
     await expect(assumir(agA, c.id, versao)).rejects.toThrow(MENSAGEM_VERSAO);
-    expect((await ler(c.id)).responsavelId).toBeNull();
+    expect((await ler(c.id)).responsavelId).toBe(n1.id);
   });
 });
 
 describe("encaminhar: bordas (critério 9b)", () => {
-  it("para a mesma fila, sem responsável e sem dono: sem evento de fila; volta a 'Novos' mesmo depois de respondido", async () => {
+  it("para a mesma fila, sem responsável: sem evento de fila; volta a 'Novos' (e ao status Novo) mesmo depois de respondido", async () => {
     const c = await abrir();
-    await responder(n1, c.id, "Já respondido.");
+    await responder(n1, c.id, "Já respondido."); // D-079: quem responde assume
     expect((await ler(c.id)).novoNaFilaDesde).toBeNull();
     await encaminhar(n1, c.id, { equipeId: filas.get("Suporte – N1")! });
     const d = await ler(c.id);
     expect(d.novoNaFilaDesde).not.toBeNull();
+    expect(d.responsavelId).toBeNull();
+    expect(d.status).toBe("NOVO");
     expect(await contar(c.id, { evento: "EQUIPE_ALTERADA" })).toBe(0);
-    expect(await contar(c.id, { evento: "RESPONSAVEL_ALTERADO" })).toBe(0);
+    expect(await contar(c.id, { evento: "RESPONSAVEL_ALTERADO", depois: { equals: { responsavel: null } } })).toBe(1);
   });
 
-  it("só a fila tira o responsável (evento) e mantém o status", async () => {
-    const c = await emStatus("EM_ATENDIMENTO");
+  it("só a fila tira o responsável (evento) e o status volta a Novo (D-079)", async () => {
+    const c = await emStatus("AGUARDANDO_CLIENTE");
     await encaminhar(n1, c.id, { equipeId: filaTeste });
     const d = await ler(c.id);
     expect(d.responsavelId).toBeNull();
     expect(d.equipeId).toBe(filaTeste);
-    expect(d.status).toBe("EM_ATENDIMENTO");
+    expect(d.status).toBe("NOVO");
+    expect(d.aguardandoAgenteDesde).toBeNull();
+    expect(await contar(c.id, { evento: "STATUS_ALTERADO", depois: { equals: { status: "NOVO", motivo: "ticket sem agente" } } })).toBe(1);
     expect(await contar(c.id, { evento: "RESPONSAVEL_ALTERADO", depois: { equals: { responsavel: null } } })).toBe(1);
     expect(await contar(c.id, { evento: "EQUIPE_ALTERADA" })).toBe(1);
   });
@@ -754,6 +768,7 @@ describe("vazamento para o cliente (critério 6)", () => {
     await encaminhar(n1, c.id, { equipeId: filaTeste, responsavelId: agA.id });
     await alterarDados(n1, c.id, { urgencia: "URGENTE" });
     await responder(agA, c.id, "Resposta visível.");
+    await assumir(agA, c.id); // D-079: o status só muda com agente
     await alterarStatus(agA, c.id, "CANCELADO", { motivo: "MOTIVO_INTERNO_SECRETO" });
 
     const linha = await linhaDoTempoDoCliente(clienteId, c.id);

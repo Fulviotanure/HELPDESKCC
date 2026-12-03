@@ -288,7 +288,9 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
               {chamado.resolvidoEm && <Item rotulo="Resolvido em">{formatarDataHora(chamado.resolvidoEm)}</Item>}
               {chamado.fechadoEm && <Item rotulo="Fechado em">{formatarDataHora(chamado.fechadoEm)}</Item>}
             </dl>
-            {podeCancelar && <FormCancelar key={chamado.versao} acao={acaoAlterarStatus.bind(null, chamado.id)} versao={chamado.versao} />}
+            {/* D-079: sem agente o status não muda (o servidor também recusa); cancelar é mudança de status. */}
+            {podeCancelar && chamado.responsavelId && <FormCancelar key={chamado.versao} acao={acaoAlterarStatus.bind(null, chamado.id)} versao={chamado.versao} />}
+            {podeCancelar && !chamado.responsavelId && <p className="mt-3 text-xs text-texto-secundario">Assuma o ticket para mudar o status ou cancelar.</p>}
           </Bloco>
           {chamado.avaliacaoNota !== null && (
             <Bloco titulo="Avaliação do cliente">

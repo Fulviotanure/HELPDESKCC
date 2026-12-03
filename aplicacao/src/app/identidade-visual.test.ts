@@ -2,35 +2,20 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * Tokens de cor (D-019, D-071): lê `globals.css` e confere, nos dois temas, o contraste dos pares usados na interface
- * (WCAG 2.1), a ausência de roxo no tema escuro (cansava a vista) e se a tabela de `04_identidade_visual.md` bate com o CSS.
+ * Tokens de cor (D-019, D-083): lê `globals.css` e confere o contraste dos pares usados na interface (WCAG 2.1) e se a tabela de
+ * `04_identidade_visual.md` bate com o CSS. Só existe o tema claro: um valor por token.
  */
 type Cor = { r: number; g: number; b: number; a: number };
-type Tema = "claro" | "escuro";
 
 const CSS = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
 const DOC = readFileSync(new URL("../../../documentacao/04_identidade_visual.md", import.meta.url), "utf8");
 
-/** Divide `light-dark(a, b)` na vírgula de fora; valor sem `light-dark` vale para os dois temas. */
-function dividir(valor: string): [string, string] {
-  const v = valor.trim();
-  if (!v.startsWith("light-dark(")) return [v, v];
-  const interno = v.slice("light-dark(".length, v.lastIndexOf(")"));
-  let nivel = 0;
-  for (let i = 0; i < interno.length; i++) {
-    if (interno[i] === "(") nivel++;
-    else if (interno[i] === ")") nivel--;
-    else if (interno[i] === "," && nivel === 0) return [interno.slice(0, i).trim(), interno.slice(i + 1).trim()];
-  }
-  throw new Error(`light-dark inválido: ${valor}`);
-}
-
-function lerTokens(): Map<string, [string, string]> {
+function lerTokens(): Map<string, string> {
   const inicio = CSS.indexOf(":root {");
   const fim = CSS.indexOf("\n}\n", inicio);
   const bloco = CSS.slice(inicio, fim);
-  const tokens = new Map<string, [string, string]>();
-  for (const m of bloco.matchAll(/^\s*--([a-z0-9-]+):\s*([^;]+);/gm)) tokens.set(m[1], dividir(m[2]));
+  const tokens = new Map<string, string>();
+  for (const m of bloco.matchAll(/^\s*--([a-z0-9-]+):\s*([^;]+);/gm)) tokens.set(m[1], m[2].trim());
   return tokens;
 }
 const TOKENS = lerTokens();
@@ -48,13 +33,13 @@ function cor(valor: string): Cor {
   throw new Error(`cor não reconhecida: ${valor}`);
 }
 
-function token(nome: string, tema: Tema): Cor {
-  const par = TOKENS.get(nome);
-  if (!par) throw new Error(`token --${nome} não existe em globals.css`);
-  return cor(par[tema === "claro" ? 0 : 1]);
+function token(nome: string): Cor {
+  const valor = TOKENS.get(nome);
+  if (valor === undefined) throw new Error(`token --${nome} não existe em globals.css`);
+  return cor(valor);
 }
 
-/** Cor translúcida vira opaca sobre o fundo (como o navegador pinta o selo). */
+/** Cor translúcida vira opaca sobre o fundo (como o navegador pinta). */
 function sobre(frente: Cor, fundo: Cor): Cor {
   const a = frente.a;
   return { r: frente.r * a + fundo.r * (1 - a), g: frente.g * a + fundo.g * (1 - a), b: frente.b * a + fundo.b * (1 - a), a: 1 };
@@ -71,18 +56,6 @@ function luminancia({ r, g, b }: Cor): number {
 function razao(a: Cor, b: Cor): number {
   const [claro, escuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
   return (claro + 0.05) / (escuro + 0.05);
-}
-
-function matiz({ r, g, b }: Cor): { h: number; s: number; l: number } {
-  const [R, G, B] = [r / 255, g / 255, b / 255];
-  const max = Math.max(R, G, B);
-  const min = Math.min(R, G, B);
-  const l = (max + min) / 2;
-  const d = max - min;
-  if (d === 0) return { h: 0, s: 0, l };
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
-  return { h: (h * 60 + 360) % 360, s, l };
 }
 
 /** [rótulo, texto, fundo, mínimo]. Texto normal pede 4,5:1; borda e ícone de interface pedem 3:1. Translúcido: sobre `superficie`. */
@@ -130,62 +103,38 @@ const PARES: Array<[string, string, string, number]> = [
   ["primaria-texto / superficie-marca", "primaria-texto", "superficie-marca", 4.5],
 ];
 
-describe.each<Tema>(["claro", "escuro"])("identidade visual – contraste no tema %s", (tema) => {
+describe("identidade visual – contraste (só tema claro, D-083)", () => {
   it.each(PARES)("%s", (_rotulo, texto, fundo, minimo) => {
-    const base = token("superficie", tema);
-    const f = sobre(token(fundo, tema), base);
-    const t = sobre(token(texto, tema), f);
-    expect(razao(t, f), `${texto} sobre ${fundo} (${tema})`).toBeGreaterThanOrEqual(minimo);
+    const base = token("superficie");
+    const f = sobre(token(fundo), base);
+    const t = sobre(token(texto), f);
+    expect(razao(t, f), `${texto} sobre ${fundo}`).toBeGreaterThanOrEqual(minimo);
   });
 });
 
-describe("identidade visual – tema escuro (D-071)", () => {
-  it("não usa roxo em nenhum token: o roxo cansava a vista no uso prolongado", () => {
-    const roxos: string[] = [];
-    for (const nome of TOKENS.keys()) {
-      if (nome.startsWith("sombra")) continue; // sombra não é cor
-      const c = token(nome, "escuro");
-      if (c.a < 0.05) continue;
-      const { h, s, l } = matiz(c);
-      if (h >= 250 && h <= 320 && s >= 0.12 && l >= 0.06 && l <= 0.94) roxos.push(`--${nome} (${h.toFixed(0)}°, saturação ${(s * 100).toFixed(0)}%)`);
-    }
-    expect(roxos).toEqual([]);
+describe("identidade visual – tema único e documentação", () => {
+  it("não sobrou modo escuro no CSS: nada de light-dark, color-scheme escuro nem data-tema", () => {
+    expect(CSS).not.toMatch(/light-dark\(/);
+    expect(CSS).not.toMatch(/color-scheme:\s*(light dark|dark)/);
+    expect(CSS).not.toMatch(/data-tema/);
+    expect(CSS).not.toMatch(/prefers-color-scheme/);
+    expect(CSS).toMatch(/color-scheme:\s*light;/);
   });
 
-  it("texto principal sem brilho excessivo: entre 7:1 e 16:1 sobre o fundo (nem branco puro sobre preto)", () => {
-    const r = razao(token("texto", "escuro"), token("fundo", "escuro"));
-    expect(r).toBeGreaterThanOrEqual(7);
-    expect(r).toBeLessThanOrEqual(16);
+  it("a marca é índigo e verde", () => {
+    expect(token("primaria")).toMatchObject({ r: 0x2b, g: 0x11, b: 0x7c });
+    expect(token("superficie-marca")).toMatchObject({ r: 0x2b, g: 0x11, b: 0x7c });
+    expect(token("destaque")).toMatchObject({ r: 0x28, g: 0xdb, b: 0x89 });
   });
 
-  it("fundo e superfícies em degraus crescentes de claridade, sem preto puro", () => {
-    const ordem = ["superficie-marca", "fundo", "superficie", "superficie-elevada"].map((n) => luminancia(token(n, "escuro")));
-    expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
-    expect(luminancia(token("superficie-marca", "escuro"))).toBeGreaterThan(0.004);
-  });
-});
-
-describe("identidade visual – marca e documentação", () => {
-  it("a marca continua igual no tema claro: índigo e verde", () => {
-    expect(token("primaria", "claro")).toMatchObject({ r: 0x2b, g: 0x11, b: 0x7c });
-    expect(token("superficie-marca", "claro")).toMatchObject({ r: 0x2b, g: 0x11, b: 0x7c });
-    expect(token("destaque", "claro")).toMatchObject({ r: 0x28, g: 0xdb, b: 0x89 });
-    expect(token("destaque", "escuro")).toMatchObject({ r: 0x28, g: 0xdb, b: 0x89 });
-  });
-
-  it("a tabela de tokens da documentação bate com o globals.css (linhas de um token e duas cores)", () => {
+  it("a tabela de tokens da documentação bate com o globals.css (linhas de um token e uma cor)", () => {
     const divergentes: string[] = [];
     let conferidas = 0;
-    for (const m of DOC.matchAll(/^\| `--([a-z0-9-]+)` \| `(#[0-9A-Fa-f]{6})` \| `(#[0-9A-Fa-f]{6})` \|/gm)) {
+    for (const m of DOC.matchAll(/^\| `--([a-z0-9-]+)` \| `(#[0-9A-Fa-f]{6})` \|/gm)) {
       conferidas++;
-      const par = TOKENS.get(m[1]);
-      if (!par) {
-        divergentes.push(`--${m[1]} não existe no CSS`);
-        continue;
-      }
-      const [claro, escuro] = par;
-      if (claro.toLowerCase() !== m[2].toLowerCase()) divergentes.push(`--${m[1]} claro: doc ${m[2]}, css ${claro}`);
-      if (escuro.toLowerCase() !== m[3].toLowerCase()) divergentes.push(`--${m[1]} escuro: doc ${m[3]}, css ${escuro}`);
+      const valor = TOKENS.get(m[1]);
+      if (valor === undefined) divergentes.push(`--${m[1]} não existe no CSS`);
+      else if (valor.toLowerCase() !== m[2].toLowerCase()) divergentes.push(`--${m[1]}: doc ${m[2]}, css ${valor}`);
     }
     expect(conferidas).toBeGreaterThan(15);
     expect(divergentes).toEqual([]);

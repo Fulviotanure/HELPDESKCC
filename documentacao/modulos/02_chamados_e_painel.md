@@ -191,6 +191,14 @@ Sair
 
 ### 5.2 Visões de fábrica e filtros
 
+> **Atualizado pela D-079 (02/12/2026):** na lista ficam **Novos** (sem agente, na fila atual), **Cliente aguardando resposta**
+> (antes "Aguardando agente"), **Concluídos**, **Finalizados** e **Todos** (todos os tickets do agente). Atribuídos a mim,
+> Urgentes e Não assumidos ficam desativadas; Agendamentos fica só no menu lateral. As visões mostram só os tickets do agente,
+> mas qualquer agente abre e edita qualquer ticket pelo número. Filas visíveis = equipes de que a pessoa é membro
+> (Administradores veem todas); a configuração de filas do perfil não vale mais para isso. Ticket sem agente é sempre Novo: o
+> status só muda com agente, quem responde ticket sem agente o assume e encaminhar só para a fila volta o status a Novo. O
+> menu lateral mostra o total do Todos em Tickets e o total em Agendamentos. O texto abaixo é o desenho original.
+
 Visões criadas pela inicialização (editáveis pelo administrador; "restaurar padrão" volta à versão de fábrica):
 
 | Visão | Filtro de fábrica | Colunas de fábrica |

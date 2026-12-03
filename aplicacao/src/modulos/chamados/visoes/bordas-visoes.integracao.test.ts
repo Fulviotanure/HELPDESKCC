@@ -11,7 +11,7 @@ import { criarEquipe } from "@/modulos/configuracoes/servico";
 import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { escolherFila, TODAS_AS_FILAS } from "../filas";
-import { abrirChamado, alterarDados, alterarStatus, encaminhar, registrarMensagemDoCliente, responder } from "../servico";
+import { abrirChamado, alterarDados, alterarStatus, assumir, encaminhar, registrarMensagemDoCliente, responder } from "../servico";
 import { contarFiltro, contarVisoes, contextoDe, listarChamadosDaVisao, montarWhere } from "./consulta";
 import { EU, FILA_ATUAL, MINHAS_EQUIPES, SEM_RESPONSAVEL, VISOES_DE_FABRICA } from "./definicoes";
 import {
@@ -144,7 +144,7 @@ beforeAll(async () => {
   // t2: O2, neto, URGENTE, WhatsApp; só a fila G
   t.t2 = await abrir({ solicitanteId: cli2, servicoId: sg, urgencia: "URGENTE", origem: "WHATSAPP" });
   await encaminhar(n1, t.t2.id, { equipeId: filaG });
-  // t3: O1, interno, e-mail; F sem responsável, já respondido (sai de Novos)
+  // t3: O1, interno, e-mail; F, já respondido pelo N1, que assumiu ao responder (D-079; sai de Novos)
   t.t3 = await abrir({ interno: true, origem: "EMAIL" });
   await encaminhar(n1, t.t3.id, { equipeId: filaF });
   await responder(n1, t.t3.id, "Resposta que tira dos Novos.");
@@ -196,17 +196,19 @@ describe("filtros: cada campo (critério 9)", () => {
   it("responsável: eu, sem responsável, id e combinação (OU)", async () => {
     expect(await trazidos(agA, [{ campo: "responsavel", valores: [EU] }])).toEqual(["t1"]);
     expect(await trazidos(agB, [{ campo: "responsavel", valores: [EU] }])).toEqual(["t4"]);
-    expect(await trazidos(agA, [{ campo: "responsavel", valores: [SEM_RESPONSAVEL] }])).toEqual(["t2", "t3"]);
-    expect(await trazidos(agA, [{ campo: "responsavel", valores: [EU, SEM_RESPONSAVEL] }])).toEqual(["t1", "t2", "t3"]);
+    expect(await trazidos(agA, [{ campo: "responsavel", valores: [SEM_RESPONSAVEL] }])).toEqual(["t2"]);
+    expect(await trazidos(agA, [{ campo: "responsavel", valores: [EU, SEM_RESPONSAVEL] }])).toEqual(["t1", "t2"]);
+    expect(await trazidos(adm, [{ campo: "responsavel", valores: [n1.id] }])).toEqual(["t3"]);
     expect(await trazidos(adm, [{ campo: "responsavel", valores: [agB.id] }])).toEqual(["t4"]);
   });
 
-  it("equipe: fila atual, minhas equipes, perfil sem fila, 'Todas as filas'", async () => {
+  // D-079: a fila vem das equipes da pessoa, não do perfil: "semFila" (perfil sem fila, membro de F) vê F.
+  it("equipe: fila atual, minhas equipes, perfil sem fila mas membro, 'Todas as filas'", async () => {
     expect(await trazidos(agA, [{ campo: "equipe", valores: [FILA_ATUAL] }])).toEqual(["t1", "t3", "t4"]);
     expect(await trazidos(agA, [{ campo: "equipe", valores: [MINHAS_EQUIPES] }])).toEqual(["t1", "t2", "t3", "t4"]);
     expect(await trazidos(agB, [{ campo: "equipe", valores: [MINHAS_EQUIPES] }])).toEqual(["t1", "t3", "t4"]);
-    expect(await trazidos(semFila, [{ campo: "equipe", valores: [FILA_ATUAL] }])).toEqual([]);
-    expect(await trazidos(semFila, [{ campo: "equipe", valores: [FILA_ATUAL, filaG] }])).toEqual(["t2"]);
+    expect(await trazidos(semFila, [{ campo: "equipe", valores: [FILA_ATUAL] }])).toEqual(["t1", "t3", "t4"]);
+    expect(await trazidos(semFila, [{ campo: "equipe", valores: [FILA_ATUAL, filaG] }])).toEqual(["t1", "t2", "t3", "t4"]);
     await escolherFila(adm, filaG);
     expect(await trazidos(adm, [{ campo: "equipe", valores: [FILA_ATUAL] }])).toEqual(["t2"]);
     await escolherFila(adm, TODAS_AS_FILAS);
@@ -229,16 +231,22 @@ describe("filtros: cada campo (critério 9)", () => {
   });
 });
 
+// Urgentes e Não assumidos ficaram desativadas pela D-079, mas a definição continua (o administrador pode reativar).
 describe("visões de fábrica Urgentes e Não assumidos (D-050, D-051; testador)", () => {
   const condicoesDe = (chave: string) => VISOES_DE_FABRICA.find((v) => v.chave === chave)!.filtros.condicoes;
 
   it("Urgentes: só os urgentes abertos da fila atual (t2 é urgente, mas de outra fila)", async () => {
     expect(await trazidos(agA, condicoesDe("urgentes"))).toEqual(["t1"]);
-    expect(await trazidos(semFila, condicoesDe("urgentes"))).toEqual([]);
+    expect(await trazidos(semFila, condicoesDe("urgentes"))).toEqual(["t1"]); // membro de F (D-079)
   });
 
-  it("Não assumidos: abertos da fila atual sem agente (t1 e t4 têm agente; t2 é de outra fila)", async () => {
-    expect(await trazidos(agA, condicoesDe("nao-assumidos"))).toEqual(["t3"]);
+  it("Não assumidos: abertos da fila atual sem agente (t1, t3 e t4 têm agente; t2 é de outra fila)", async () => {
+    expect(await trazidos(agA, condicoesDe("nao-assumidos"))).toEqual([]);
+    const solto = await abrir({});
+    await encaminhar(n1, solto.id, { equipeId: filaF });
+    const f = validarFiltro({ condicoes: condicoesDe("nao-assumidos") });
+    if ("erro" in f) throw new Error(f.erro);
+    expect(await banco.chamado.count({ where: { AND: [await montarWhere(f.ok, await contextoDe(agA)), { id: solto.id }] } })).toBe(1);
   });
 
   it("chamado urgente encerrado sai de Urgentes; desmarcar urgente também tira", async () => {
@@ -254,6 +262,7 @@ describe("visões de fábrica Urgentes e Não assumidos (D-050, D-051; testador)
     expect(await urgentes()).toBe(0);
     await alterarDados(n1, c.id, { urgencia: "URGENTE" });
     expect(await urgentes()).toBe(1);
+    await assumir(n1, c.id); // D-079: o status só muda com agente
     await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Encerrado no teste." });
     expect(await urgentes()).toBe(0);
   });
@@ -288,6 +297,8 @@ describe("visões de fábrica e contadores (critério 9)", () => {
   });
 
   it("urgentes vêm primeiro, qualquer que seja a ordenação escolhida (D-050)", async () => {
+    const normal = await abrir({}); // Todos traz só os do agente (D-079): um normal de agA ao lado do t1 urgente
+    await encaminhar(n1, normal.id, { equipeId: filaF, responsavelId: agA.id });
     for (const [ordenarPor, desc] of [["numero", false], ["numero", true], ["atualizadoEm", true]] as const) {
       const lista = await listarChamadosDaVisao(agA, visao.get("todos")!, { ordenarPor, desc });
       const niveis = lista!.itens.map((c) => c.urgencia);
@@ -297,11 +308,13 @@ describe("visões de fábrica e contadores (critério 9)", () => {
     }
   });
 
-  it("Novos de F: t1 (com responsável, ainda sem resposta) e não t3 (já respondido)", async () => {
+  it("Novos de F (D-079): só os sem agente da fila atual; t1, t3 e t4 têm agente", async () => {
+    const solto = await abrir({});
+    await encaminhar(n1, solto.id, { equipeId: filaF });
     const novos = await listarChamadosDaVisao(agB, visao.get("novos")!);
     const nums = novos!.itens.map((c) => c.numero);
-    expect(nums).toContain(t.t1.numero);
-    expect(nums).not.toContain(t.t3.numero);
+    expect(nums).toContain(solto.numero);
+    for (const c of [t.t1, t.t3, t.t4]) expect(nums).not.toContain(c.numero);
     expect(nums).not.toContain(t.t2.numero); // fila G não é visível ao perfil F
   });
 
@@ -334,9 +347,10 @@ describe("visões de fábrica e contadores (critério 9)", () => {
   it("busca com % e _ é literal (não vira curinga)", async () => {
     const c = await abrir({ assunto: `Desconto de 100% no plano ${sufixo()}` });
     await encaminhar(n1, c.id, { equipeId: filaF });
-    const r = await listarChamadosDaVisao(agA, visao.get("todos")!, { busca: "100%" });
+    // Sem agente, o ticket está em Novos da fila F (D-079).
+    const r = await listarChamadosDaVisao(agA, visao.get("novos")!, { busca: "100%" });
     expect(r!.itens.map((x) => x.numero)).toEqual([c.numero]);
-    const sublinhado = await listarChamadosDaVisao(agA, visao.get("todos")!, { busca: "_" });
+    const sublinhado = await listarChamadosDaVisao(agA, visao.get("novos")!, { busca: "_" });
     expect(sublinhado!.itens.map((x) => x.numero)).not.toContain(c.numero);
   });
 });

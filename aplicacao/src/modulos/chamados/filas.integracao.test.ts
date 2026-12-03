@@ -1,4 +1,5 @@
-// Etapa 2, passo 3: filas visíveis por perfil e fila atual (D-038, critério 9a).
+// Etapa 2, passo 3: fila atual (D-038, critério 9a). Desde a D-079 as filas visíveis são as equipes de que a pessoa é membro
+// (o "cargo"); Administradores veem todas.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { banco } from "@/lib/banco";
@@ -45,33 +46,34 @@ describe("fila atual (critério 9a)", () => {
     await expect(escolherFila(n1, TODAS_AS_FILAS)).rejects.toThrow(ErroPermissao);
   });
 
-  it("N2 troca para o CS e para 'Todas as filas'; padrão é a fila de que é membro", async () => {
-    const n2 = await agente("Suporte – N2", ["Suporte – N2"]);
-    expect((await situacaoFila(n2)).atual?.nome).toBe("Suporte – N2");
-    await escolherFila(n2, filas.get("CS")!);
-    expect((await situacaoFila(n2)).atual?.nome).toBe("CS");
-    await escolherFila(n2, TODAS_AS_FILAS);
+  it("D-079: quem é do N1 e do N2 vê e troca entre as duas; não vê o CS nem 'Todas as filas'", async () => {
+    const pessoa = await agente("Suporte – N2", ["Suporte – N1", "Suporte – N2"]);
+    const s = await situacaoFila(pessoa);
+    expect(s.visiveis.map((f) => f.nome).sort()).toEqual(["Suporte – N1", "Suporte – N2"]);
+    await escolherFila(pessoa, filas.get("Suporte – N2")!);
+    expect((await situacaoFila(pessoa)).atual?.nome).toBe("Suporte – N2");
+    await expect(escolherFila(pessoa, filas.get("CS")!)).rejects.toThrow(ErroValidacao);
+    await expect(escolherFila(pessoa, TODAS_AS_FILAS)).rejects.toThrow(ErroPermissao);
+  });
+
+  it("D-079: a configuração de filas do perfil não dá fila a quem não é membro", async () => {
+    const n2 = await agente("Suporte – N2"); // o perfil N2 acompanha todas, mas a pessoa não está em equipe nenhuma
     const s = await situacaoFila(n2);
-    expect(s.todas).toBe(true);
+    expect(s.visiveis).toEqual([]);
     expect(s.atual).toBeNull();
   });
 
-  it("fila salva que deixou de ser visível volta ao padrão", async () => {
-    const adm = await agente("Administradores");
-    const nomePerfil = `Perfil filas ${randomUUID().slice(0, 6)}`;
-    const perfilId = await criarPerfil(adm, {
-      nome: nomePerfil,
-      descricao: null,
-      tipo: "AGENTE",
-      escopoChamadosCliente: null,
-      padrao: false,
-      chaves: ["chamados.ver_todos"],
-      filas: [filas.get("CS")!, filas.get("Suporte – N1")!],
-    });
-    perfis.set(nomePerfil, perfilId);
-    const pessoa = await agente(nomePerfil);
+  it("D-079: membro de todas as equipes ativas pode escolher 'Todas as filas'", async () => {
+    const todas = (await banco.equipe.findMany({ where: { ativa: true }, select: { nome: true } })).map((e) => e.nome);
+    const pessoa = await agente("Suporte – N1", todas);
+    await escolherFila(pessoa, TODAS_AS_FILAS);
+    expect((await situacaoFila(pessoa)).todas).toBe(true);
+  });
+
+  it("fila salva que deixou de ser visível (saiu da equipe) volta ao padrão", async () => {
+    const pessoa = await agente("Suporte – N1", ["CS", "Suporte – N1"]);
     await escolherFila(pessoa, filas.get("CS")!);
-    await atualizarPerfil(adm, perfilId, { nome: nomePerfil, descricao: null, escopoChamadosCliente: null, padrao: false, chaves: ["chamados.ver_todos"], filas: [filas.get("Suporte – N1")!] });
+    await banco.membroEquipe.deleteMany({ where: { pessoaId: pessoa.id, equipeId: filas.get("CS")! } });
     expect((await situacaoFila(pessoa)).atual?.nome).toBe("Suporte – N1");
   });
 
@@ -81,8 +83,6 @@ describe("fila atual (critério 9a)", () => {
     const filasDe = async (perfil: string) => (await banco.perfilFila.findMany({ where: { perfilAcessoId: perfis.get(perfil)! } })).map((f) => f.equipeId);
     expect(await filasDe("Suporte – N2")).toContain(nova);
     expect(await filasDe("Suporte – N1")).not.toContain(nova);
-    const n2 = await agente("Suporte – N2", ["Suporte – N2"]);
-    await expect(escolherFila(n2, TODAS_AS_FILAS)).resolves.toBeUndefined();
   });
 
   it("Administradores acompanham todas as filas sem configuração", async () => {

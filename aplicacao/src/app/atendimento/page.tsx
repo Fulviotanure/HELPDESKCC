@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
-import { CONFIGURACOES, type ItemMenu } from "@/componentes/atendimento/BarraLateral";
 import { Icone, type NomeIcone } from "@/componentes/Icones";
-import { banco } from "@/lib/banco";
+import { CronometroN1 } from "@/componentes/inicio/CronometroN1";
 import { formatarData } from "@/lib/datas";
 import { exigirArea } from "@/modulos/acesso/sessao";
-import { situacaoFila } from "@/modulos/chamados/filas";
-import { contarVisoes } from "@/modulos/chamados/visoes/consulta";
+import { metricasDaPessoa, painelN1 } from "@/modulos/inicio/metricas";
 import { avisosEmVigor, listarLinks } from "@/modulos/inicio/servico";
 
 export const metadata: Metadata = { title: "Início" };
@@ -29,70 +27,112 @@ function Cartao({ titulo, icone, acao, children, className = "" }: { titulo: str
 
 const linkGerenciar = "text-sm font-semibold text-link hover:underline";
 
+function Numero({ rotulo, valor }: { rotulo: string; valor: number }) {
+  return (
+    <div className="rounded-campo border border-borda px-3 py-2.5">
+      <p className="text-2xl font-semibold tabular-nums">{valor}</p>
+      <p className="text-xs text-texto-secundario">{rotulo}</p>
+    </div>
+  );
+}
+
+function Indicador({ nome, valor, meta, bateu, sufixo }: { nome: string; valor: number | null; meta: number; bateu: boolean | null; sufixo: string }) {
+  return (
+    <div className="rounded-campo border border-borda px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-texto-secundario">{nome}</p>
+        {bateu !== null && (
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${bateu ? "border border-sucesso text-sucesso" : "bg-erro text-erro-texto"}`}>
+            {bateu ? "Meta atingida" : "Abaixo da meta"}
+          </span>
+        )}
+      </div>
+      <p className="text-2xl font-semibold tabular-nums">{valor === null ? "—" : `${valor}${sufixo}`}</p>
+      <p className="text-xs text-texto-secundario">
+        Meta: {meta}
+        {sufixo}
+      </p>
+    </div>
+  );
+}
+
+function GraficoSerie({ serie, meta }: { serie: { dia: string; atendidos: number }[]; meta: number }) {
+  const maximo = Math.max(meta, ...serie.map((s) => s.atendidos), 1);
+  return (
+    <div className="mt-4">
+      <p className="mb-2 text-xs font-semibold text-texto-secundario">Atendidos por dia (últimos 10 dias; linha tracejada = meta de {meta})</p>
+      <div className="relative flex h-24 items-end gap-1.5" role="img" aria-label="Atendidos por dia nos últimos 10 dias">
+        <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-borda-forte" style={{ bottom: `${(meta / maximo) * 100}%` }} />
+        {serie.map((s) => (
+          <div key={s.dia} className="flex h-full flex-1 flex-col justify-end" title={`${s.dia.split("-").reverse().slice(0, 2).join("/")}: ${s.atendidos}`}>
+            <div className="w-full rounded-t-sm bg-primaria" style={{ height: `${(s.atendidos / maximo) * 100}%`, minHeight: s.atendidos > 0 ? 2 : 0 }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 flex gap-1.5 text-[10px] text-texto-secundario">
+        {serie.map((s) => (
+          <span key={s.dia} className="flex-1 text-center tabular-nums">
+            {s.dia.slice(8)}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
- * Página inicial do atendimento (D-051, especificação 04, seção 4.3; substitui o redirecionamento ao Dashboard da
- * D-037): cartões Tickets (contadores das visões), Avisos, Links úteis, Dashboard e Configurações (só o atalho para a tela de
- * Configurações: as opções ficam dentro dela, D-069).
+ * Início do agente (D-051, D-080): saudação, números da própria pessoa (atendidos, CSAT, NPS, gráfico), painel da fila
+ * Suporte – N1 com o cronômetro da primeira resposta, Avisos e Links úteis. Os atalhos Tickets, Configurações e Dashboard
+ * saíram: já estão na barra lateral. Base de conhecimento fica de fora até a Q-08.
  */
 async function Conteudo() {
   const pessoa = await exigirArea("atendimento");
-  const verTickets = pessoa.permissoes.has("chamados.ver_todos");
-  const [visoes, contagens, fila, avisos, links] = await Promise.all([
-    verTickets
-      ? banco.visaoChamados.findMany({ where: { ativa: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { id: true, nome: true, chaveFabrica: true } })
-      : Promise.resolve([]),
-    verTickets ? contarVisoes(pessoa) : Promise.resolve(new Map<string, number>()),
-    situacaoFila(pessoa),
-    avisosEmVigor(pessoa),
-    listarLinks(pessoa),
-  ]);
-  const pode = (i: ItemMenu) => i.permissoes.length === 0 || i.permissoes.some((p) => pessoa.permissoes.has(p));
-  const configuracoes = CONFIGURACOES.flatMap((e) => ("itens" in e ? e.itens : [e])).filter(pode);
+  const agora = new Date();
+  const [m, painel, avisos, links] = await Promise.all([metricasDaPessoa(pessoa.id, agora), painelN1(agora, 8), avisosEmVigor(pessoa), listarLinks(pessoa)]);
   const podeAvisos = pessoa.permissoes.has("avisos.gerenciar");
-  const filaAtual = fila.todas ? "todas as filas" : (fila.atual?.nome ?? null);
 
   return (
     <>
       <header className="mb-5">
         <h1 className="text-2xl font-semibold">Olá, {pessoa.nome.split(" ")[0]}.</h1>
-        {filaAtual && <p className="text-sm text-texto-secundario">Fila acompanhada: {filaAtual} (troque no cabeçalho da lista de tickets).</p>}
       </header>
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-        {verTickets && (
-          <Cartao
-            titulo="Tickets"
-            icone="tickets"
-            className="md:row-span-2"
-            acao={
-              pessoa.permissoes.has("chamados.editar") && (
-                <Link href="/atendimento/tickets/novo" className="rounded-campo bg-primaria px-3 py-1.5 text-sm font-semibold text-primaria-texto hover:bg-primaria-hover">
-                  Novo ticket
-                </Link>
-              )
-            }
-          >
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {visoes.map((v) => {
-                const n = contagens.get(v.id) ?? 0;
-                const urgente = v.chaveFabrica === "urgentes" && n > 0;
-                return (
-                  <li key={v.id}>
-                    <Link
-                      href={`/atendimento/tickets?visao=${v.id}`}
-                      className={`flex items-center justify-between rounded-campo border px-3 py-2.5 text-sm font-medium hover:bg-selecao ${urgente ? "border-erro text-erro" : "border-borda"}`}
-                    >
-                      <span className="flex items-center gap-2">
-                        {urgente && <Icone nome="urgente" className="h-4 w-4" />}
-                        {v.nome}
-                      </span>
-                      <span className={`rounded-full px-2 text-xs font-semibold tabular-nums ${urgente ? "bg-erro text-erro-texto" : "bg-selecao"}`}>{n}</span>
-                    </Link>
-                  </li>
-                );
-              })}
+        <Cartao titulo="Meu atendimento" icone="pessoa">
+          <div className="grid grid-cols-3 gap-2">
+            <Numero rotulo="Hoje" valor={m.atendidos.dia} />
+            <Numero rotulo="Semana" valor={m.atendidos.semana} />
+            <Numero rotulo="Mês" valor={m.atendidos.mes} />
+          </div>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <Indicador nome={`CSAT (${m.satisfacaoMes.avaliados} avaliados no mês)`} valor={m.satisfacaoMes.csat} meta={m.metas.csat} bateu={m.csatBateuMeta} sufixo="%" />
+            <Indicador nome="NPS do mês" valor={m.satisfacaoMes.nps} meta={m.metas.nps} bateu={m.npsBateuMeta} sufixo="" />
+          </div>
+          <GraficoSerie serie={m.serie} meta={m.metas.atendidosPorDia} />
+        </Cartao>
+
+        <Cartao titulo="Fila Suporte – N1" icone="tickets">
+          <p className="mb-3 text-sm text-texto-secundario">
+            Primeira resposta em até {painel.metaMinutos} min. Hoje: {painel.hoje.respondidas} respondidas
+            {painel.hoje.percentualNoPrazo !== null && ` · ${painel.hoje.percentualNoPrazo}% no prazo (${painel.hoje.noPrazo} no prazo, ${painel.hoje.foraDoPrazo} fora)`}.
+          </p>
+          {painel.esperando.length === 0 ? (
+            <p className="text-sm text-texto-secundario">Nenhum chamado novo esperando resposta.</p>
+          ) : (
+            <ul className="space-y-2">
+              {painel.esperando.map((c) => (
+                <li key={c.numero} className="flex items-center justify-between gap-3 rounded-campo border border-borda px-3 py-2">
+                  <Link href={`/atendimento/tickets/${c.numero}`} className="min-w-0 flex-1 text-sm hover:underline">
+                    <span className="block truncate">
+                      <span className="font-semibold">#{c.numero}</span> {c.assunto}
+                    </span>
+                    {c.empresa && <span className="block truncate text-xs text-texto-secundario">{c.empresa}</span>}
+                  </Link>
+                  <CronometroN1 desde={c.desde.toISOString()} inicial={c.minutos} />
+                </li>
+              ))}
             </ul>
-          </Cartao>
-        )}
+          )}
+        </Cartao>
 
         <Cartao
           titulo="Avisos"
@@ -148,22 +188,6 @@ async function Conteudo() {
             </ul>
           )}
         </Cartao>
-
-        <Cartao titulo="Dashboard" icone="painel">
-          <p className="mb-3 text-sm text-texto-secundario">Indicadores do atendimento (em definição).</p>
-          <Link href="/atendimento/dashboard" className="mt-auto text-sm font-semibold text-link hover:underline">
-            Abrir o Dashboard
-          </Link>
-        </Cartao>
-
-        {configuracoes.length > 0 && (
-          <Cartao titulo="Configurações" icone="configuracoes">
-            <p className="text-sm text-texto-secundario">Cadastros, acesso, serviços, visões e o que vem a seguir (macros, gatilhos e automações).</p>
-            <Link href="/atendimento/configuracoes" className={`mt-auto pt-4 ${linkGerenciar}`}>
-              Abrir Configurações
-            </Link>
-          </Cartao>
-        )}
       </div>
     </>
   );

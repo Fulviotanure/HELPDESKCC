@@ -1,6 +1,7 @@
 # Módulo 05 – Implementação do layout aprovado (30/11/2026)
 
-Leva ao código o layout claro/escuro e os campos decididos no artefato de Design (D-054 a D-064). Feito em fases
+Leva ao código o layout e os campos decididos no artefato de Design (D-054 a D-064). **Só existe o tema claro (D-083,
+02/12/2026): onde este módulo fala em claro e escuro, em botão de tema ou em aparência, valem só o claro e o histórico.** Feito em fases
 pequenas, uma por vez, cada uma com testes e documentação. Desenho de referência:
 <https://claude.ai/artifact/G5QRbq8C7YpiAUUxzmtGnY>.
 
@@ -79,13 +80,20 @@ barra lateral também no Início e as opções de Configurações só dentro da 
   rolagem fina só na lista e botão Recolher menu no rodapé. **Presente em todas as páginas, menos na tela do ticket**
   (a página põe `MarcaSemBarra`; o CSS esconde a barra, sem ler o endereço no navegador). Sem opções de configuração
   nem pessoa no menu; o cartão Configurações do Início virou atalho.
-- **Faixa de abas** (`AbasAtendimento.tsx`): branca, aba ativa com linha superior, botão claro/escuro (`AlternarTema`,
-  preferência no navegador, automático por padrão), Início e a pessoa no canto direito.
+- **Faixa de abas** (`AbasAtendimento.tsx`): branca, aba ativa com linha superior, Início e a pessoa no canto direito. (O botão
+  claro/escuro, `AlternarTema`, saiu com a D-083.)
 - **Perfil** (`app/atendimento/perfil/`): o círculo (foto ou iniciais) e o primeiro nome no canto superior direito
-  abrem a aba Perfil: foto (trocar e remover; o navegador corta em 256 px antes de enviar), aparência (automático, claro,
-  escuro), dados do cadastro em leitura, perfil de acesso, equipes e Sair. Foto na tabela `foto_pessoa` (migração
+  abrem a aba Perfil: foto (trocar e remover; o navegador corta em 256 px antes de enviar), dados do cadastro em leitura
+  (o cartão Aparência, com automático/claro/escuro, saiu com a D-083), perfil de acesso, equipes e Sair. Foto na tabela `foto_pessoa` (migração
   `20261201160000_foto_da_pessoa`: até 300 KB, JPEG, PNG ou WebP; banco e servidor conferem; rota
   `/atendimento/perfil/foto/[id]` só para agentes, com `nosniff`; cada pessoa só mexe na própria).
+  **Menu da pessoa (D-076, 02/12/2026):** o círculo agora abre um menu suspenso (`MenuPessoa.tsx`, `MenuSuspensoPessoa.tsx`)
+  com nome, perfil de acesso e e-mail, o seletor de **fila atual** (o mesmo `SeletorFilaLista`, que continua também na
+  lista), **Meu perfil** (a aba acima) e **Sair** (o item de alternar tema saiu com a D-083): o que ficava no rodapé da barra lateral antes da D-069.
+  Fecha ao clicar fora, com Esc e ao escolher um link. Tela `menu-pessoa` no teste de telas (`testes/telas/telas.json`).
+  **Meus dados (D-077, 02/12/2026):** a aba Perfil ganhou o cartão Meus dados (`componentes/MeusDados.tsx`, regras em
+  `modulos/acesso/meus-dados.ts` e `dados-google.ts`): nome, e-mail de login e senha; o mesmo formulário está no portal em
+  `/portal/meus-dados`. O cartão de leitura virou "Cadastro" (cargo, telefone, data).
 - **Lista de tickets** (`tickets/page.tsx`, `TabelaTickets.tsx`, `SeletorFilaLista.tsx`): título e subtítulo, busca com
   ícone, seletor de fila no cabeçalho, botão verde Novo ticket, visões em pílulas com contador, cartão com tabela no
   formato do desenho (status com ponto, agente com iniciais, empresa e solicitante embaixo do assunto, larguras fixas,
@@ -165,7 +173,53 @@ Revisão do **auditor** (somente leitura): sem achado crítico nem alto; 1 médi
   retorno de ticket de outro agente (confere com a D-070): restringir ao responsável? Também ficaram: `versao` opcional no servidor (I2) e
   o portal ver o `atualizadoEm` mudar quando o agendamento muda (I3); testes das rotas `avisos` e `foto` por HTTP (B5).
 
-## Tema escuro em grafite, canvas de Design e teste de telas (D-071, D-072) – 01/12/2026
+## Início com métricas e cronômetro da fila N1 (D-080) – 02/12/2026
+
+Pedido do usuário (conversa de layout): o seletor de Cargo no formato do menu do app (caixa com seta); Início sem os cartões Tickets e Configurações,
+com Avisos, Links úteis e Base de conhecimento; métricas próprias no modelo do relatório de performance de exemplo, sem SLA; e a única indicação de
+SLA no chamado novo da fila N1, com 7 minutos.
+
+- **No canvas de Design:** o **Início** do agente ficou em duas colunas. À esquerda: **Fila Suporte – N1: primeira resposta** (cartões dos chamados
+  esperando, cada um com cronômetro mm:ss, barra até 7:00, indicador **No prazo** ou **Fora do prazo** embaixo e o resumo das primeiras respostas de
+  hoje), **Meu atendimento** (atendidos hoje, na semana e no mês, com quantos foram avaliados), **Satisfação dos clientes** (CSAT e NPS com meta,
+  por dia, semana ou mês) e **Atendidos por dia** (10 dias úteis, linha da meta de 15). À direita: Avisos, Links úteis e Base de conhecimento.
+  O botão "Simular resposta do agente" mostra o cronômetro parando. Os tempos do desenho são parados; no sistema o tempo corre.
+- **Lista de tickets, visão Novos:** a última coluna vira "Na fila · meta de 7 min" com o mesmo cronômetro e indicador.
+- **Para a conversa de código** (a confirmar antes, ver D-080): contagem em minutos corridos ou só em horário de atendimento; definição de atendido,
+  avaliado, CSAT e NPS; metas editáveis; o painel da Base de conhecimento depende da Q-08. Campos existentes que servem de base:
+  `novoNaFilaDesde`, `primeiraRespostaEm`, `avaliacaoNota`.
+
+## Cargo, telas Login, Início e Cliente, barra sem Portal e logo maior (D-078) – 02/12/2026
+
+Pedido do usuário (conversa de layout): tirar Portal do cliente da barra lateral, aumentar a logo, trocar Fila atual por **Cargo** no menu da pessoa
+(com **Cliente** e **Cliente admin**) e criar as telas Login, Início e Cliente.
+
+- **Já no código (só visual):** item Portal do cliente fora de `BarraLateral.tsx`; logo da barra de 30 para 48 px (símbolo de 44 px com a barra
+  recolhida) em `LogoBarra.tsx`. Enquanto o seletor Cargo não existe, o administrador só chega ao portal pelo endereço `/portal`.
+- **No canvas de Design** (mesmo link, ao fim da tela): **Login** (painel da marca com a logo grande, Entrar com Google, e-mail e senha, erro),
+  **Início do agente** (como no código, com o menu da pessoa aberto mostrando o seletor **Cargo**: equipes e, em Ver como cliente, Cliente e
+  Cliente admin) e **Cliente** e **Cliente admin** (portal na mesma casca do atendimento, sem Configurações: Início, lista com filtro Todos,
+  Abertos e Concluídos, Abrir chamado, aviso de chamado resolvido e situações do portal; o admin vê a coluna Solicitante e só acompanha e
+  responde). Todas em claro e escuro. Os outros artboards perderam o item Portal do cliente e ganharam a logo maior.
+- **Para a conversa de código:** o seletor Cargo no menu da pessoa (hoje `MenuPessoa.tsx` com `SeletorFilaLista`), guardar o cargo escolhido no
+  servidor, só mostrar as duas opções de cliente a quem tem `portal.usar_como_cliente`, a casca nova do portal (barra lateral e faixa
+  superior no lugar do cabeçalho de hoje, `portal/layout.tsx`) e o Login no formato novo (`app/(publico)/entrar`).
+
+## Só tema claro (D-083) – 02/12/2026
+
+Pedido do usuário: retirar todo o modo escuro e toda a sua configuração, para o sistema ficar mais fácil e leve de mexer.
+
+- **Saíram do código:** `AlternarTema.tsx`, `EscolherTema.tsx` (cartão Aparência do Perfil), o script de tema no `<head>` do
+  `layout.tsx` (e o `suppressHydrationWarning`), a escolha guardada no navegador (`tema-escolhido`) e o atributo `data-tema`, os ícones
+  `lua` e `sol` e o logo para fundo escuro (`Logo.tsx` só tem o índigo e verde). `globals.css` tem um valor por token, sem `light-dark()`
+  nem `prefers-color-scheme`, e `color-scheme: light`.
+- **Teste de cores** reescrito para o claro (ver "Testes"). **Teste de telas** (`npm run telas`): uma foto por tela, sem `--tema`, sem a
+  checagem de roxo; reprova se o fundo não estiver claro.
+- **Documentação:** tabela de tokens de `04_identidade_visual.md` com uma coluna de valor; a prévia `referencias/marca/previa_paleta.html` sem
+  o painel escuro. O canvas de Design perde as telas escuras e os controles de tema (ver `02_estado_atual.md`).
+- O histórico abaixo (D-071) fica como registro do que existiu.
+
+## Tema escuro em grafite, canvas de Design e teste de telas (D-071, D-072) – 01/12/2026 (histórico, tema escuro retirado pela D-083)
 
 Pedido do usuário: reformular o Design para o que está no código, ajustar o sistema de teste de telas e trocar o roxo do tema
 escuro, que cansava a vista no uso prolongado.
@@ -189,8 +243,8 @@ escuro, que cansava a vista no uso prolongado.
   lista por filtro, contagem por pessoa da empresa, solicitante adicional, isolamento entre empresas e pessoas, vazio, paginação e página fora do limite, agente
   sem `chamados.ver_todos`, cliente e agente bloqueado recusados). Teste de telas: `pessoa`, `pessoa-tickets`, `empresa`,
   `empresa-tickets` e o ticket sem o texto "Outros tickets".
-- `identidade-visual.test.ts`: contraste dos pares de tokens nos dois temas, nenhum roxo no escuro, texto principal sem brilho
-  excessivo, degraus de claridade do fundo, marca igual no claro e tabela da documentação igual ao CSS.
+- `identidade-visual.test.ts` (D-083, só o tema claro: 44 casos): contraste dos pares de tokens, nada de `light-dark`, `data-tema` ou
+  `prefers-color-scheme` no CSS, marca índigo e verde e tabela da documentação igual ao CSS.
 - `regras.test.ts`: `rotuloDoCanal`. `servico.integracao.test.ts`: canal gravado na resposta e na nota.
 - `portal.integracao.test.ts` (fase 2): o agente lê DB e DB 2 da empresa; a leitura do agente não traz tags nem
   observadores (os dados seguem gravados); o cliente (solicitante, observador, gestor) não recebe DB nem tags; empresa
@@ -210,3 +264,38 @@ escuro, que cansava a vista no uso prolongado.
 
 `npm run banco:aplicar` (migrações da origem da interação, dos solicitantes adicionais, das colunas das visões de fábrica e da
 foto de perfil).
+
+## Início e Cargo no código (D-085) – 02/12/2026
+
+- **Início:** `app/atendimento/page.tsx` com Meu atendimento, Fila Suporte – N1, Avisos e Links úteis. Regras puras em `modulos/inicio/metricas-regras.ts` (minutos corridos, períodos em Brasília, CSAT = % de notas 7 a 10, NPS = % de 9 e 10 menos % de 0 a 6, metas 15/95/85 e 7 min fixas em código); consultas em `metricas.ts`. Atendido = chamado distinto com resposta pública da pessoa no período.
+- **Cargo:** o seletor do menu da pessoa usa `acaoEscolherFila`; o valor `CARGO_CLIENTE` leva a `/portal` e o servidor exige `portal.usar_como_cliente`. A lista de tickets mantém o seletor Fila atual.
+- **Pendente:** Cliente admin, cronômetro na visão Novos, Base de conhecimento (Q-08), metas editáveis em Configurações.
+
+## Casca nova do portal (D-086) – 02/12/2026
+
+- `app/portal/layout.tsx` usa `EstruturaAtendimento` e `LogoBarra href="/portal"`; `componentes/portal/MenuPortal.tsx` virou o menu da barra (grupo Portal) e `BotaoMenuPortal.tsx` abre a gaveta no celular. O cabeçalho com abas horizontais saiu.
+- Segue pendente o Cliente admin (D-078).
+
+## Cliente admin sai do Cargo; gestor alterna a visão (D-087) – 02/12/2026
+
+- O cargo Cliente admin existia só no desenho e no teste do usuário; saiu do Cargo (que fica com as filas e Cliente). No canvas a tela virou **Cliente gestor**.
+- Gestor de empresa (perfil com escopo ORGANIZACAO e vínculo de gestor) escolhe na faixa do portal **Ver como gestor** ou **Ver como solicitante** (`SeletorVisaoPortal.tsx`, `acaoEscolherVisaoPortal`, `escolherVisaoDoPortal` em `cliente.ts`). Como solicitante, `pessoaDoPortal` devolve `empresasGestor` vazio: lista, Início e posse passam a mostrar só os chamados próprios.
+
+## Cargo sem Ver como cliente (D-088) – 02/12/2026
+
+- `MenuPessoa.tsx` e `SeletorFilaLista.tsx` perderam `opcoesCliente`; `acaoEscolherFila` só escolhe fila. Substitui a opção Cliente da D-085.
+
+## Portal igual ao desenho e chamados de teste (D-089) – 02/12/2026
+
+- Início do portal, barra e faixa superior conforme `Cliente.dc.html`. Meus chamados (`/portal/chamados`) continua com busca e paginação.
+- Chamados de teste para um cliente: `npm run banco:teste-portal -- --gravar --cliente=<e-mail>` (cliente ativo com empresa; tag `teste-portal`; não repete para a mesma pessoa).
+
+## Visões Cliente e Cliente admin no menu do portal (D-090) – 02/12/2026
+
+- `SeletorVisaoPortal` fica no menu da pessoa (`app/portal/layout.tsx`), com Cliente e Cliente admin; mesma regra da D-087.
+
+## Filtros, abas e Minha empresa no portal (D-091, D-092) – 02/12/2026
+
+- Início filtra por Todos, Abertos, Respondidos, A avaliar e Finalizados (`painelInicioDoCliente`). Abas do portal: `AbasPortal`, `abas-portal.ts` (rotas Início, Meus chamados, Abrir chamado, Meus dados, Empresa, Pessoas).
+- Grupo Minha empresa no menu (`MenuPortal`, prop `gestor`) só quando a pessoa é gestora na visão Cliente admin. Páginas `app/portal/empresa` e `app/portal/pessoas`; ações em `app/portal/empresa/acoes.ts`; formulários em `componentes/portal/FormulariosEmpresa.tsx`.
+- Regras no servidor em `modulos/portal/empresa-gestor.ts`: empresa vem do vínculo de gestor; edita só contato e endereço; funcionário Cliente comum, SEM_ACESSO, ativa pelo Google; não remove a si mesmo nem outro gestor.

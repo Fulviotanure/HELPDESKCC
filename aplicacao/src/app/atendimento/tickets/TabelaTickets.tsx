@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type MouseEvent, type ReactNode, useState } from "react";
 import { BarraLote, type OpcoesLote } from "./BarraLote";
 
 /** Larguras do desenho: só o assunto estica; as demais colunas têm tamanho fixo (D-068). */
@@ -31,7 +32,15 @@ export interface LinhaTabela {
   versao: number;
   /** D-050: linha marcada em vermelho (faixa à esquerda e fundo leve). */
   urgente: boolean;
+  /** Tela do ticket: clicar em qualquer ponto da linha abre (o link do assunto continua para teclado e leitor de tela). */
+  href: string;
   celulas: ReactNode[];
+}
+
+/** Clique que pertence a um controle da linha (caixa de seleção, link, botão) ou que só seleciona texto: não abre o ticket. */
+function cliqueDeControle(e: MouseEvent<HTMLElement>): boolean {
+  if ((e.target as HTMLElement).closest("a, button, input, select, textarea, label")) return true;
+  return Boolean(window.getSelection()?.toString());
 }
 
 /**
@@ -45,14 +54,23 @@ export function TabelaTickets({
   lote,
   barra,
   rodape,
+  vazio = "Nenhum ticket nesta visão.",
 }: {
   colunas: ColunaTabela[];
   linhas: LinhaTabela[];
   lote: OpcoesLote | null;
   barra?: ReactNode;
   rodape?: ReactNode;
+  vazio?: string;
 }) {
+  const router = useRouter();
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  const abrir = (e: MouseEvent<HTMLElement>, href: string) => {
+    if (cliqueDeControle(e)) return;
+    // Ctrl/⌘ ou botão do meio: nova aba, como num link comum.
+    if (e.ctrlKey || e.metaKey || e.button === 1) window.open(href, "_blank", "noopener");
+    else router.push(href);
+  };
   const todos = linhas.length > 0 && linhas.every((l) => selecionados.has(l.id));
   const alternar = (id: string) => {
     const novo = new Set(selecionados);
@@ -103,17 +121,26 @@ export function TabelaTickets({
             {linhas.length === 0 && (
               <tr>
                 <td colSpan={colunas.length + (lote ? 1 : 0)} className="px-4 py-10 text-center text-texto-secundario">
-                  Nenhum ticket nesta visão.
+                  {vazio}
                 </td>
               </tr>
             )}
             {linhas.map((l) => (
               <tr
                 key={l.id}
-                className={`h-[68px] ${selecionados.has(l.id) ? "bg-selecao" : l.urgente ? "bg-urgente-fundo hover:bg-urgente-hover" : "hover:bg-hover-linha"} ${l.urgente ? "shadow-[inset_4px_0_0_var(--color-erro)]" : ""}`}
+                onClick={(e) => abrir(e, l.href)}
+                onAuxClick={(e) => e.button === 1 && abrir(e, l.href)}
+                className={`h-[68px] cursor-pointer ${selecionados.has(l.id) ? "bg-selecao" : l.urgente ? "bg-urgente-fundo hover:bg-urgente-hover" : "hover:bg-hover-linha"} ${l.urgente ? "shadow-[inset_4px_0_0_var(--color-erro)]" : ""}`}
               >
                 {lote && (
-                  <td className="px-3">
+                  // A célula da caixa de seleção seleciona (não abre o ticket), mesmo clicando ao redor da caixa.
+                  <td
+                    className="px-3"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (e.target === e.currentTarget) alternar(l.id);
+                    }}
+                  >
                     <input
                       type="checkbox"
                       aria-label={`Selecionar ticket #${l.numero}`}

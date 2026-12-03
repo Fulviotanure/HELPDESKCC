@@ -54,7 +54,7 @@ export function FiltroConversa({ marcador, children }: { marcador: number; child
           </label>
         ))}
       </fieldset>
-      <div ref={rolagem} className={`min-h-0 flex-1 overflow-y-auto bg-fundo px-6 pb-24 pt-5 ${classes.join(" ")}`}>
+      <div ref={rolagem} className={`min-h-0 flex-1 overflow-y-auto bg-fundo px-6 pb-5 pt-5 max-lg:pb-24${classes.join(" ")}`}>
         {children}
       </div>
     </div>

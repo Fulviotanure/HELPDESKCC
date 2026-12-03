@@ -72,10 +72,18 @@ export interface VisaoDeFabrica {
   ordenarPor: ChaveColuna;
   ordemDescendente: boolean;
   ordem: number;
+  /** D-079: criada desativada (o administrador pode ativar). Sem o campo, ativa. */
+  ativa?: boolean;
 }
+
+/** D-079: visões de fábrica que não aparecem como pílula na lista de tickets (Agendamentos fica só no menu lateral). */
+export const VISOES_FORA_DA_LISTA: readonly string[] = ["agendamentos"];
 
 const DO_AGENTE = { campo: "responsavel", valores: [EU] } as const satisfies Condicao;
 
+// D-079: na lista ficam Novos, Cliente aguardando resposta, Concluídos, Finalizados e Todos. Cada agente vê nas visões só os
+// tickets dele (Todos = todos os meus); os sem agente aparecem em Novos, pela fila atual. Atribuídos a mim, Urgentes e Não
+// assumidos ficam desativadas (Todos e Novos já cobrem); Agendamentos fica ativa, mas só no menu lateral.
 // D-068: colunas no formato do desenho (Nº, Assunto com empresa e solicitante embaixo, Status, Agente e a data da visão).
 export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
   {
@@ -84,7 +92,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     filtros: {
       condicoes: [
         { campo: "equipe", valores: [FILA_ATUAL] },
-        { campo: "novoNaFila", valor: true },
+        { campo: "responsavel", valores: [SEM_RESPONSAVEL] },
         { campo: "status", valores: [...STATUS_ABERTOS] },
       ],
     },
@@ -100,16 +108,17 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     colunas: ["numero", "assunto", "status", "responsavel", "atualizadoEm"],
     ordenarPor: "atualizadoEm",
     ordemDescendente: true,
-    ordem: 2,
+    ordem: 6,
+    ativa: false,
   },
   {
     chave: "aguardando-agente",
-    nome: "Aguardando agente",
+    nome: "Cliente aguardando resposta",
     filtros: { condicoes: [DO_AGENTE, { campo: "aguardandoAgente", valor: true }] },
     colunas: ["numero", "assunto", "status", "responsavel", "aguardandoAgenteDesde"],
     ordenarPor: "aguardandoAgenteDesde",
     ordemDescendente: false,
-    ordem: 3,
+    ordem: 2,
   },
   {
     chave: "concluidos",
@@ -118,7 +127,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     colunas: ["numero", "assunto", "status", "responsavel", "resolvidoEm"],
     ordenarPor: "resolvidoEm",
     ordemDescendente: true,
-    ordem: 4,
+    ordem: 3,
   },
   {
     chave: "finalizados",
@@ -127,16 +136,16 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     colunas: ["numero", "assunto", "status", "responsavel", "fechadoEm"],
     ordenarPor: "fechadoEm",
     ordemDescendente: true,
-    ordem: 5,
+    ordem: 4,
   },
   {
     chave: "todos",
     nome: "Todos",
-    filtros: { condicoes: [{ campo: "equipe", valores: [FILA_ATUAL] }] },
+    filtros: { condicoes: [DO_AGENTE] },
     colunas: ["numero", "assunto", "status", "responsavel", "atualizadoEm"],
     ordenarPor: "atualizadoEm",
     ordemDescendente: true,
-    ordem: 6,
+    ordem: 5,
   },
   // D-050/D-051: atalhos da página inicial (contadores do cartão Tickets).
   {
@@ -147,6 +156,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     ordenarPor: "atualizadoEm",
     ordemDescendente: true,
     ordem: 7,
+    ativa: false,
   },
   {
     chave: "nao-assumidos",
@@ -156,6 +166,7 @@ export const VISOES_DE_FABRICA: readonly VisaoDeFabrica[] = [
     ordenarPor: "criadoEm",
     ordemDescendente: false,
     ordem: 8,
+    ativa: false,
   },
   // D-054, D-070: os meus tickets abertos com retorno marcado; o mais próximo (ou atrasado) primeiro.
   {

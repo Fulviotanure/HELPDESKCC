@@ -1,6 +1,7 @@
 import { banco } from "@/lib/banco";
 import { obterPessoaLogada } from "@/modulos/acesso/sessao";
 import { contarAgendamentos } from "@/modulos/chamados/agendamento-leitura";
+import { contarVisaoDeFabrica } from "@/modulos/chamados/visoes/consulta";
 import type { ChavePermissao } from "@/modulos/permissoes/catalogo";
 import { DonoDoArmazenamento } from "./DonoDoArmazenamento";
 import { LogoBarra } from "./LogoBarra";
@@ -49,7 +50,7 @@ export const CONFIGURACOES: (ItemMenu | SubgrupoMenu)[] = [
 ];
 
 /**
- * Menu da área de atendimento (D-037, D-068, D-069): só navegação — Início, Tickets, Dashboard, o portal (para quem pode) e
+ * Menu da área de atendimento (D-037, D-068, D-069): só navegação — Início, Tickets, Agendamentos, Dashboard e
  * Configurações, que leva à tela com todas as opções (as opções ficam dentro dela, não aqui). As visões da lista de tickets e a
  * fila acompanhada ficam na própria lista; a pessoa e o perfil ficam no canto superior direito. Só esconde o que a pessoa
  * não pode usar: cada página confere de novo.
@@ -61,22 +62,26 @@ export async function MenuAtendimento() {
   const verTickets = pessoa.permissoes.has("chamados.ver_todos");
   const temConfiguracao = CONFIGURACOES.flatMap((e) => ("itens" in e ? e.itens : [e])).some(pode);
   // Fila Agendamentos (D-070): a visão de fábrica, com quantos retornos marcados a pessoa tem.
-  const [visaoAgendamentos, quantosAgendamentos] = verTickets
-    ? await Promise.all([banco.visaoChamados.findFirst({ where: { chaveFabrica: "agendamentos", ativa: true }, select: { id: true } }), contarAgendamentos(pessoa.id)])
-    : [null, 0];
+  // Tickets (D-079): o total da visão Todos (todos os tickets da pessoa), o mesmo número da pílula Todos.
+  const [visaoAgendamentos, quantosAgendamentos, todos] = verTickets
+    ? await Promise.all([
+        banco.visaoChamados.findFirst({ where: { chaveFabrica: "agendamentos", ativa: true }, select: { id: true } }),
+        contarAgendamentos(pessoa.id),
+        contarVisaoDeFabrica(pessoa, "todos"),
+      ])
+    : [null, 0, null];
 
   const grupos: GrupoNavegacao[] = [
     {
       titulo: "Atendimento",
       itens: [
         { rotulo: "Início", href: "/atendimento", icone: "inicio", exato: true },
-        ...(verTickets ? [{ rotulo: "Tickets", href: "/atendimento/tickets", icone: "caixa" as const }] : []),
+        ...(verTickets ? [{ rotulo: "Tickets", href: "/atendimento/tickets", icone: "caixa" as const, contador: todos?.total }] : []),
         ...(visaoAgendamentos
-          ? [{ rotulo: "Agendamentos", href: `/atendimento/tickets?visao=${visaoAgendamentos.id}`, icone: "agenda" as const, contador: quantosAgendamentos || undefined }]
+          ? [{ rotulo: "Agendamentos", href: "/atendimento/agendamentos", icone: "agenda" as const, contador: quantosAgendamentos }]
           : []),
         { rotulo: "Dashboard", href: "/atendimento/dashboard", icone: "grafico" as const },
-        // Visão de cliente (D-048): o agente usa o portal como solicitante, com a empresa dos agentes.
-        ...(pessoa.permissoes.has("portal.usar_como_cliente") ? [{ rotulo: "Portal do cliente", href: "/portal", icone: "portal" as const }] : []),
+        // O portal do cliente saiu do menu (D-078): a visão de cliente (D-048) é escolhida em Cargo, no menu da pessoa.
       ],
     },
     {

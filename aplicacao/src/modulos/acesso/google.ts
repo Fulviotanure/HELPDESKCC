@@ -32,6 +32,18 @@ export function lerDeclaracoesIdToken(idToken: string | null | undefined): Decla
   }
 }
 
+/** Nome e endereço da foto do id_token do Google (D-077). Sem token ou ilegível: os dois vazios. */
+export function lerPerfilIdToken(idToken: string | null | undefined): { nome: string | null; foto: string | null } {
+  const partes = idToken?.split(".") ?? [];
+  if (partes.length !== 3) return { nome: null, foto: null };
+  try {
+    const carga = JSON.parse(Buffer.from(partes[1], "base64url").toString("utf8")) as Record<string, unknown>;
+    return { nome: typeof carga.name === "string" ? carga.name : null, foto: typeof carga.picture === "string" ? carga.picture : null };
+  } catch {
+    return { nome: null, foto: null };
+  }
+}
+
 export function classificarContaGoogle(d: DeclaracoesGoogle | null): "AGENTE" | "CLIENTE" {
   if (!d || !d.email || !d.emailVerificado) return "CLIENTE";
   const dominioEmail = d.email.slice(d.email.lastIndexOf("@") + 1);

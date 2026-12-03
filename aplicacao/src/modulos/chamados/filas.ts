@@ -4,8 +4,9 @@ import { ErroValidacao } from "@/lib/erros";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 
 /**
- * Filas (D-038): fila = equipe. O perfil define as filas visíveis; a pessoa escolhe a fila atual no menu.
- * A fila só muda o que aparece em "Novos" e "Todos"; não restringe o acesso a um ticket.
+ * Filas (D-038, D-079): fila = equipe. A pessoa vê as filas das equipes de que é membro (o "cargo": N1, N2, CS...); o perfil
+ * de sistema (Administradores) vê todas. A pessoa escolhe a fila atual no menu. A fila só muda o que aparece em "Novos";
+ * não restringe o acesso a um ticket (qualquer agente abre qualquer ticket pelo número).
  */
 
 export interface PessoaComPerfil {
@@ -38,10 +39,10 @@ export async function filasVisiveis(pessoa: PessoaComPerfil): Promise<{ visiveis
   if (!agenteAtivo(pessoa)) return { visiveis: [], podeVerTodas: false };
   const ativas = await banco.equipe.findMany({ where: { ativa: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } });
   if (pessoa.perfilSistema) return { visiveis: ativas, podeVerTodas: true };
-  const doPerfil = new Set(
-    (await banco.perfilFila.findMany({ where: { perfilAcessoId: pessoa.perfilAcessoId! }, select: { equipeId: true } })).map((f) => f.equipeId),
+  const minhas = new Set(
+    (await banco.membroEquipe.findMany({ where: { pessoaId: pessoa.id }, select: { equipeId: true } })).map((m) => m.equipeId),
   );
-  const visiveis = ativas.filter((e) => doPerfil.has(e.id));
+  const visiveis = ativas.filter((e) => minhas.has(e.id));
   return { visiveis, podeVerTodas: ativas.length > 0 && visiveis.length === ativas.length };
 }
 
@@ -64,15 +65,15 @@ export async function situacaoFila(pessoa: PessoaComPerfil): Promise<SituacaoFil
 
 export const TODAS_AS_FILAS = "todas";
 
-/** Troca a fila atual. Só entre as visíveis do perfil; "todas" só para quem acompanha todas (critério 9a). */
+/** Troca a fila atual. Só entre as visíveis (equipes da pessoa, D-079); "todas" só para quem acompanha todas (critério 9a). */
 export async function escolherFila(pessoa: PessoaComPerfil, valor: string): Promise<void> {
   if (!agenteAtivo(pessoa)) throw new ErroPermissao();
   const { visiveis, podeVerTodas } = await filasVisiveis(pessoa);
   if (valor === TODAS_AS_FILAS) {
-    if (!podeVerTodas) throw new ErroPermissao("Seu perfil não acompanha todas as filas.");
+    if (!podeVerTodas) throw new ErroPermissao("Você não acompanha todas as filas.");
     await banco.pessoa.update({ where: { id: pessoa.id }, data: { filaAtualTodas: true } });
     return;
   }
-  if (!visiveis.some((f) => f.id === valor)) throw new ErroValidacao("Seu perfil não acompanha esta fila.");
+  if (!visiveis.some((f) => f.id === valor)) throw new ErroValidacao("Você não é membro desta fila (equipe).");
   await banco.pessoa.update({ where: { id: pessoa.id }, data: { filaAtualId: valor, filaAtualTodas: false } });
 }

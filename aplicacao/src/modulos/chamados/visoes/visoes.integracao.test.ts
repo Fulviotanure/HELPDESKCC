@@ -7,8 +7,8 @@ import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
 import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
 import { criarEquipe } from "@/modulos/configuracoes/servico";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
-import { abrirChamado, alterarStatus, encaminhar, responder } from "../servico";
-import { contarVisoes, listarChamadosDaVisao } from "./consulta";
+import { abrirChamado, alterarStatus, assumir, encaminhar, responder } from "../servico";
+import { contarVisaoDeFabrica, contarVisoes, listarChamadosDaVisao } from "./consulta";
 import { criarVisao, excluirVisao, restaurarPadrao } from "./servico";
 
 let adm: PessoaLogada;
@@ -95,10 +95,11 @@ describe("configuração das visões (critério 8)", () => {
 });
 
 describe("visões de fábrica trazem exatamente o esperado (critério 9)", () => {
-  it("Novos por fila, Atribuídos/Aguardando/Concluídos do agente, Todos da fila", async () => {
+  // D-079: Novos = sem agente na fila atual; as demais (Cliente aguardando resposta, Concluídos, Todos) só com os do agente.
+  it("Novos por fila; Cliente aguardando resposta, Concluídos e Todos só do agente", async () => {
     const soFila = await abrir(); // → fila de teste, sem responsável
     await encaminhar(n1, soFila.id, { equipeId: filaTeste });
-    const paraAgente = await abrir(); // → agente da fila: Novos + Atribuídos + Aguardando
+    const paraAgente = await abrir(); // → agente da fila: cliente aguardando resposta
     await responder(n1, paraAgente.id, "Encaminhando.");
     await encaminhar(n1, paraAgente.id, { equipeId: filaTeste, responsavelId: agenteFila.id });
     const respondido = await abrir(); // agente já respondeu: sai de Novos e de Aguardando
@@ -111,31 +112,36 @@ describe("visões de fábrica trazem exatamente o esperado (critério 9)", () =>
     await encaminhar(n1, doColega.id, { equipeId: filaTeste, responsavelId: colega.id });
     await responder(colega, doColega.id, "Comigo.");
 
-    expect(await numeros(agenteFila, "novos")).toEqual([soFila.numero, paraAgente.numero].sort((a, b) => a - b));
+    expect(await numeros(agenteFila, "novos")).toEqual([soFila.numero]);
     expect(await numeros(colega, "novos")).toEqual(await numeros(agenteFila, "novos")); // a fila vê os mesmos novos
-    expect(await numeros(agenteFila, "atribuidos")).toEqual([paraAgente.numero, respondido.numero]);
     expect(await numeros(agenteFila, "aguardando-agente")).toEqual([paraAgente.numero]);
     expect(await numeros(agenteFila, "concluidos")).toEqual([resolvido.numero]);
-    expect(await numeros(agenteFila, "todos")).toEqual([soFila.numero, paraAgente.numero, respondido.numero, resolvido.numero, doColega.numero]);
-    expect(await numeros(colega, "atribuidos")).toEqual([doColega.numero]);
+    expect(await numeros(agenteFila, "todos")).toEqual([paraAgente.numero, respondido.numero, resolvido.numero]);
+    expect(await numeros(colega, "todos")).toEqual([doColega.numero]); // não vê os do colega
 
-    // O N1 não acompanha a fila de teste: "Novos" e "Todos" dele não trazem estes chamados.
-    const doN1 = await numeros(n1, "todos");
-    expect(doN1).not.toContain(soFila.numero);
+    // O N1 não é da fila de teste: os Novos dela não aparecem para ele, e o Todos dele só tem os dele.
+    expect(await numeros(n1, "novos")).not.toContain(soFila.numero);
+    expect(await numeros(n1, "todos")).not.toContain(soFila.numero);
 
     // Contadores do menu batem com a lista.
     const contagens = await contarVisoes(agenteFila);
-    expect(contagens.get(visao.get("novos")!)).toBe(2);
-    expect(contagens.get(visao.get("todos")!)).toBe(5);
+    expect(contagens.get(visao.get("novos")!)).toBe(1);
+    expect(contagens.get(visao.get("todos")!)).toBe(3);
+    // Menu lateral (D-079): Tickets mostra o total do Todos; visão desativada não conta.
+    expect(await contarVisaoDeFabrica(agenteFila, "todos")).toEqual({ id: visao.get("todos"), total: 3 });
+    expect(await contarVisaoDeFabrica(agenteFila, "atribuidos")).toBeNull();
   });
 
   it("cancelado sai de Novos; busca por número e sem acento; ordenação pedida vale só na consulta", async () => {
     const a = await abrir("Conciliação de saldo com ÁCENTO");
     await encaminhar(n1, a.id, { equipeId: filaTeste });
+    await assumir(n1, a.id); // D-079: o status só muda com agente
     await alterarStatus(n1, a.id, "CANCELADO", { motivo: "Duplicado do outro." });
     expect(await numeros(agenteFila, "novos")).not.toContain(a.numero);
-    expect(await numeros(agenteFila, "todos", `#${a.numero}`)).toEqual([a.numero]);
-    expect(await numeros(agenteFila, "todos", "conciliacao de saldo com acento")).toEqual([a.numero]);
+    // Quem assumiu (o N1) acha no Todos dele, pelo número e sem acento.
+    expect(await numeros(n1, "todos", `#${a.numero}`)).toEqual([a.numero]);
+    expect(await numeros(n1, "todos", "conciliacao de saldo com acento")).toEqual([a.numero]);
+    expect(await numeros(agenteFila, "todos", `#${a.numero}`)).toEqual([]); // de outro agente: só abrindo pelo número
 
     const crescente = await listarChamadosDaVisao(agenteFila, visao.get("todos")!, { ordenarPor: "numero", desc: false });
     const lista = crescente!.itens.map((c) => c.numero);

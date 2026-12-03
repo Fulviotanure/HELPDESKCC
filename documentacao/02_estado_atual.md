@@ -1,6 +1,6 @@
 # Estado Atual
 
-Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **fim** (`automacao/sessao.ps1`).
+Atualizado em 02/12/2026. Lido no **início** de toda sessão e reescrito no **fim** (`automacao/sessao.ps1`).
 
 ## Onde estamos
 
@@ -98,7 +98,7 @@ Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **f
 - 01/12/2026: **visual do app igual ao desenho, menu só de navegação e perfil** (D-068, D-069;
   `modulos/05_implementacao_do_layout.md`): lista de tickets, barra lateral, faixa de abas e conversa do ticket no formato do
   desenho (14 px, claro e escuro, botão lua/sol); barra lateral em todas as páginas menos na tela do ticket, sem opções de
-  Configurações nem a pessoa (as opções ficam só na tela Configurações); a pessoa no canto superior direito abre a aba **Perfil**
+  Configurações nem a pessoa (as opções ficam só na tela Configurações); a pessoa no canto superior direito abre um menu suspenso (D-076) com nome, perfil de acesso, fila atual, tema, Sair e o link para a aba **Perfil**
   (foto, aparência, dados, acesso e Sair); foto de perfil em `foto_pessoa`. Visões de fábrica com novas colunas. Fotografado
   logado, claro e escuro. Faltam, por não haver a função ainda: Agendamentos, sino, Filtros/Colunas/Exportar na barra de
   ferramentas. (O canvas de Design foi atualizado depois, ver o item de tema escuro abaixo.)
@@ -108,6 +108,25 @@ Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **f
   corrigidos (foto só de agente ativo e apagada ao excluir, limite de 1024 px, CSP, sino com 20 atrasados e 20 próximos, comentários no teste
   de rotas). Lacunas fechadas: **novo ticket com "Outros solicitantes"** e **contagem de tickets por pessoa** na tela da empresa. Fica para o
   usuário: quem pode agendar ticket de outro agente.
+- 02/12/2026: **empresa e pessoas do Cliente admin** (D-092): grupo Minha empresa (só na visão Cliente admin) com `/portal/empresa` (contato e endereço editáveis; razão social e CNPJ só leitura) e `/portal/pessoas` (lista, cadastrar funcionário, remover vínculo). Serviço `modulos/portal/empresa-gestor.ts`; funcionário nasce Cliente comum SEM_ACESSO e ativa no 1º login com o Google do e-mail. 11 testes de isolamento e permissão; suíte unitária 204 e de integração 415 passando. Telas logadas como gestor não fotografadas (login só pelo Google).
+- 02/12/2026: **filtros do Início e abas do portal** (D-091): Todos, Abertos, Respondidos, A avaliar, Finalizados com contagem; faixa de abas (`componentes/portal/AbasPortal.tsx`) com a última página geral e um chamado por aba.
+- 02/12/2026: **visões Cliente e Cliente admin no menu da pessoa** (D-090): o seletor do gestor saiu da faixa e foi para o menu da pessoa, com o rótulo Visão e as opções Cliente (só os próprios chamados) e Cliente admin (chamados da empresa); só aparece para gestor de empresa. A conta de teste fulviotanure@gmail.com foi promovida a gestor (perfil Clientes Gestores e vínculo de gestor, pelos serviços, com histórico). Tipos conferidos; foto do menu não tirada.
+- 02/12/2026: **portal igual ao desenho e chamados de teste** (D-089): o Início do portal (`app/portal/page.tsx`) agora segue o desenho Cliente: Olá com a empresa, botão verde Abrir chamado, aviso de solução à espera de aprovação com Revisar solução, e a tabela de chamados com os filtros Todos, Abertos e Concluídos (contagens) e a coluna Solicitante para o gestor. A barra lateral tem o grupo Chamados com Início e Meus chamados (com a quantidade); Abrir chamado saiu da barra. A faixa superior tem a pessoa em menu (Meus dados, Sair; Voltar ao atendimento e o selo Visão de cliente para agente). Código novo: `painelInicioDoCliente` e `contarChamadosDoCliente` (cliente.ts), `TabelaChamadosPortal.tsx`. `npm run banco:teste-portal -- --gravar --cliente=<e-mail>` abre chamados de teste em nome de um cliente ativo; rodado para o cliente de teste do usuário (6 chamados: Novo, Aguardando, Resolvido x2, Fechado, Em atendimento). Teste de integração novo; tipos, lint, 82 de portal e fotos passaram; a foto do Início com dados reais do cliente não foi tirada (só a do agente, vazia).
+- 02/12/2026: **Cargo sem Ver como cliente** (D-088): o grupo Ver como cliente (opção Cliente) saiu do seletor do menu da pessoa, no código e no canvas (v45); o Cargo tem só as filas. `modulos/chamados/cargo.ts` foi apagado. O agente só chega ao portal pelo endereço `/portal`. Typecheck e lint passaram; telas não refotografadas.
+- 02/12/2026: **Cliente admin sai do Cargo; gestor alterna a visão** (D-087): o seletor Cargo do agente só tem as filas e Cliente. O cliente que é gestor de empresa ganha na faixa do portal o seletor **Ver como gestor / Ver como solicitante** (coluna nova `pessoa.portalComoSolicitante`, migração `20261202180000_portal_como_solicitante`; a escolha vale no servidor em toda leitura). Teste novo em `portal.integracao.test.ts`; typecheck, lint, 199 unitários, 81 de portal e `npm run telas` passaram. Canvas v44 sem Cliente admin (a tela virou Cliente gestor). **Para o usuário testar:** cadastrar pelo Google fulviotanuri@gmail.com com a empresa fictícia Alfa Horizonte Contábil Ltda, CNPJ 45.123.987/0001-70 (não cadastrada, cai na fila de Aprovações); depois de aprovar, em Configurações › Pessoas trocar o perfil para Clientes Gestores e marcar gestor no vínculo. Ainda não conferido com a conta real.
+- 02/12/2026: **casca nova do portal** (D-086): o portal do cliente usa a mesma estrutura do atendimento (`EstruturaAtendimento`): barra lateral recolhível com Início, Meus chamados e Abrir chamado, faixa superior com nome, empresa, selo de visão de cliente e Voltar ao atendimento (agente) ou Sair (cliente), conteúdo com rolagem própria. Typecheck, lint e `npm run telas` passaram; o menu no celular (gaveta) não foi testado à mão.
+- 02/12/2026: **Início do agente e seletor Cargo no código** (D-085; `modulos/05_implementacao_do_layout.md`): o Início agora mostra Meu atendimento (atendidos no dia, semana e mês, CSAT, NPS com Meta atingida/Abaixo da meta, gráfico de 10 dias), o painel Fila Suporte – N1 (oito mais antigos esperando, cronômetro que corre no navegador, No prazo até 7 min) e Avisos e Links úteis; saíram os cartões Tickets, Configurações e Dashboard. O menu da pessoa tem o seletor **Cargo** (filas e, para quem tem `portal.usar_como_cliente`, o grupo Ver como cliente, que leva a `/portal`). Código em `modulos/inicio/metricas*.ts`, `componentes/inicio/CronometroN1.tsx`, `modulos/chamados/cargo.ts`. Testes: 10 unitários e 3 de integração das métricas; typecheck, lint, 199 unitários e `npm run telas` passaram. **Não feito:** Cliente admin, casca nova do portal, cronômetro na visão Novos da lista, Base de conhecimento (Q-08), teste automatizado da ação de troca de cargo.
+- 02/12/2026: **Início com métricas e cronômetro da fila N1** (D-080; `modulos/05_implementacao_do_layout.md`): no Design, o Início do agente perdeu
+  os cartões Tickets, Configurações e Dashboard e ganhou o painel da fila Suporte – N1 (cronômetro de 7 minutos que para na resposta, com No prazo e Fora
+  do prazo), métricas próprias (atendidos no dia, semana e mês, avaliados, CSAT, NPS, gráfico) e a Base de conhecimento; o seletor de Cargo ficou como
+  a caixa com seta do menu. A lista, na visão Novos, mostra o mesmo cronômetro. **Só desenho:** falta tudo no código (a confirmar: horário corrido ou de
+  atendimento, definições de atendido, CSAT e NPS, metas). Exceção à D-054 (sem SLA). Typecheck, lint, testes e `npm audit` passaram (sem código
+  novo); o canvas não foi conferido visualmente na página.
+- 02/12/2026: **cargo, telas novas e logo** (D-078; `modulos/05_implementacao_do_layout.md`): Portal do cliente saiu da barra lateral e a logo
+  da barra ficou maior (já no código). No canvas de Design entraram **Login**, **Início do agente com o seletor Cargo** (Fila atual vira Cargo,
+  com Cliente e Cliente admin) e **Cliente** e **Cliente admin** (portal simples, sem Configurações), em claro e escuro. **Falta no código** (conversa
+  de código): o seletor Cargo, a casca nova do portal e o Login no formato novo; até lá o portal só abre pelo endereço `/portal`. Não conferido
+  visualmente na página do canvas.
 - 02/12/2026: **sem departamentos** (D-075): o fluxo é empresa, pessoa, chamado. Saíram o cartão Departamentos da tela da empresa, as
   ações e serviços de departamento, as permissões `departamentos.*` (catálogo, perfis de fábrica e perfis gravados), os departamentos da
   semente e da exclusão de fictícios, e a exibição empresa › departamento. Vínculo e abertura de chamado só aceitam empresa. **Nada foi
@@ -153,17 +172,57 @@ Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **f
   **Macros** (tela própria) e **Gatilhos e automações**. No código só o que a fase 1 lista acima; o restante vem
   nas fases 2 a 7.
 
+- 02/12/2026: **menu da pessoa e Meus dados** (D-076, D-077): o círculo do canto superior direito abre um menu com nome, perfil
+  de acesso, fila atual, Meu perfil, tema e Sair. Na aba Perfil (agente) e em `/portal/meus-dados` (cliente, link no nome do
+  cabeçalho), a pessoa troca o **nome**, o **e-mail** e a **senha** (e-mail e senha pedem a senha atual; quem só entra com o
+  Google não troca os dois). Pessoa criada pelo Google recebe o nome em iniciais maiúsculas; agente sem foto enviada recebe a
+  foto do Google no login (removeu, não volta). Migração `20261202120000_meus_dados` (já aplicada no banco local; em outro
+  ambiente, `npm run banco:aplicar`). `/change-password` do Better Auth desligada. Testes novos: 8 unitários e 15 de integração.
+  Fotografado logado (Perfil e menu, claro e escuro). **Não testado com o Google real** (nome e foto no login).
+
+- 02/12/2026: **tickets por agente** (D-079): visões Novos, Cliente aguardando resposta, Concluídos, Finalizados e Todos (os do
+  agente); Atribuídos a mim, Urgentes e Não assumidos desativadas; Agendamentos só no menu. Filas pelas equipes da pessoa
+  (Administradores, todas). Status só muda com agente; responder ticket sem agente assume; encaminhar só para a fila volta a
+  Novo. Menu lateral com os totais de Tickets e Agendamentos. Migração de dados `20261202140000_visoes_por_agente` (aplicada no
+  banco local). Testes ajustados à regra nova; unitários 225 e integração 398 passando; telas fotografadas (claro e escuro).
+  **Pendente:** tickets antigos sem agente com status diferente de Novo (ex.: #1, #2, #4 no banco local) não foram corrigidos;
+  a tela Perfis de acesso ainda mostra a escolha de filas, que não vale mais.
+
+- 02/12/2026: **linha clicável e Agendamentos em página própria** (D-081): clicar em qualquer ponto da linha da lista abre o ticket
+  (Ctrl/botão do meio, nova aba; caixa de seleção não abre). `/atendimento/agendamentos` é página própria (aba, menu e sino
+  apontam para ela; o link antigo `?visao=` redireciona); agendado continua nas visões de status. Teste novo de integração;
+  telas conferidas. **Fica para a conversa "layout":** espaço de rolagem no fim da tela do ticket.
+
+- 02/12/2026: **DB das empresas no padrão `cont_`** (D-082): `npm run banco:padronizar-db` (prévia) e `-- --gravar` reescrevem o
+  DB de todas as empresas como `cont_` + primeira palavra do nome fantasia (empate: mais palavras). Aplicado no banco local
+  (10 empresas, 4 com empate); valores antigos em `dados-movidesk/padronizar-db-2026-12-02.csv` (fora do projeto). Os
+  tickets mostram o DB da empresa, então já refletem o padrão. Em outro ambiente: rodar a prévia, conferir e gravar.
+
+- 02/12/2026: **só tema claro** (D-083; substitui a D-071; `modulos/05_implementacao_do_layout.md`, `04_identidade_visual.md`): o modo escuro e toda a
+  sua configuração saíram do sistema, dos testes e do Design, para ficar mais simples de mexer. Saíram `AlternarTema`, `EscolherTema` (cartão
+  Aparência do Perfil), o script de tema do `layout.tsx`, `data-tema`, `tema-escolhido`, os ícones lua e sol e o logo para fundo escuro;
+  `globals.css` tem um valor por token e `color-scheme: light`. `identidade-visual.test.ts` reescrito (44 casos, só claro, e confere que
+  não sobrou `light-dark`/`data-tema`); `npm run telas` tira uma foto por tela (sem `--tema`, sem checagem de roxo). Canvas de Design
+  (versão 38): 14 telas escuras e os botões de tema saíram, a folha de cores tem só o claro e a grade ficou em duas colunas. Verificado:
+  typecheck, lint, 189 testes unitários, 399 de integração e as 21 telas no modo estrito (fotos do Perfil e do menu da pessoa conferidas, sem botão de
+  tema). Sem migração de banco. Quem tinha o tema escuro guardado no navegador volta ao claro sozinho (a chave `tema-escolhido` fica
+  órfã e inofensiva).
+
+- 02/12/2026: **Login novo e ticket sem folga** (decisão desta data, `modulos/05_implementacao_do_layout.md`): `/entrar` no formato do desenho (painel da
+  marca + formulário) e, no ticket, o botão Responder em faixa própria abaixo da conversa, sem a folga de 96 px na rolagem. Typecheck e lint ok; Login
+  conferido no navegador. **Ainda no desenho e não no código:** Início do agente (métricas, cronômetro N1, Avisos, Links, Base de conhecimento, D-080),
+  seletor Cargo no menu da pessoa e casca nova do portal do cliente (D-078).
+
 ## Próximo passo
 
-0. **Usuário:** dar uma passada no navegador (`npm run dev` ou o painel de preview) pelas fases 1 a 5 e pelo tema grafite: lista de tickets
+0. **Usuário:** dar uma passada no navegador (`npm run dev` ou o painel de preview) pelas fases 1 a 5 (só tema claro, D-083): lista de tickets
    com barra lateral, ticket (DB/Nº, solicitantes, Atendimento com agendamento, balão de resposta), Perfil, sino, Pessoa e Empresa com
    a aba Tickets, novo ticket com outros solicitantes. O canvas de Design (link acima) está igual ao código, mas não foi conferido
    visualmente.
 1. **Usuário:** decidir a **fase 6** (macros, gatilhos e automações com funcionalidade, D-056): o que cada um faz e quais regras de
    negócio da Etapa 5 entram primeiro (cobranças aos 2, 4, 6 e 30 dias, fechamento automático dos resolvidos, pesquisa 0–10).
 2. **Usuário:** dizer o que entra no **Dashboard** (hoje vazio).
-3. **Usuário:** DB 2 deve aparecer no ticket (hoje só quando preenchido)? Os valores de DB importados do Movidesk precisam virar o
-   padrão `cont_`?
+3. **Usuário:** DB 2 deve aparecer no ticket (hoje só quando preenchido)? (O padrão `cont_` do DB foi decidido na D-082.)
 4. **Usuário:** decidir o que fazer com os 54 chamados de teste ligados aos fictícios excluídos: deixar como estão ou recriar o banco
    local do zero (migrações + inicialização + importações; apaga tudo, inclusive o cadastro do Conciliador, que teria de ser refeito).
 5. **Usuário:** em Resolvido, a resposta do solicitante adicional/gestor (ou do solicitante sem aprovar) reabre o chamado, como hoje,
@@ -177,6 +236,11 @@ Atualizado em 30/11/2026. Lido no **início** de toda sessão e reescrito no **f
 9. **Código, sem decisão fechada:** Filtros, Colunas e Exportar CSV na barra da lista (hoje só Personalizar visão; exportar fica no
    lote); tickets em que o agente é o responsável na ficha dele; revalidar o vínculo do solicitante principal com a empresa (hoje só o
    solicitante adicional é revalidado, D-067).
+10. **Código (D-078; Cliente admin retirado na D-087):** o seletor Cargo e a casca do portal estão feitos; falta só o Login conferido no teste de telas (só para quem tem `portal.usar_como_cliente`),
+    casca nova do portal e Login no formato novo. Os desenhos estão no canvas de Design (Login, Início, Cliente e Cliente admin).
+11. **Usuário (D-080), antes do código do Início:** o cronômetro de 7 minutos conta em minutos corridos ou só no horário de atendimento? Atendido =
+    chamado em que a pessoa deu ao menos uma resposta pública no período? CSAT = notas de 7 a 10 e NPS = notas 9 e 10 menos notas 0 a 6? Metas (15 por
+    dia, CSAT 95%, NPS 85) valem como estão? A Base de conhecimento entra na primeira versão (Q-08)?
 
 ## Pendências conhecidas
 

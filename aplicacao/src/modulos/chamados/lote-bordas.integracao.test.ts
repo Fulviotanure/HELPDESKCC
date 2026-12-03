@@ -129,7 +129,7 @@ describe("ações em lote: bordas (critério 11)", () => {
     await assumir(n1, com.id);
     const r = await executarEmLote(n1, [com.id, sem.id], { tipo: "status", status: "RESOLVIDO" });
     expect(r.alterados).toBe(1);
-    expect(r.falhas).toEqual([{ numero: sem.numero, motivo: expect.stringMatching(/responsável/) }]);
+    expect(r.falhas).toEqual([{ numero: sem.numero, motivo: expect.stringMatching(/Assuma o ticket/) }]); // D-079
     expect((await ler(com.id)).status).toBe("RESOLVIDO");
   });
 

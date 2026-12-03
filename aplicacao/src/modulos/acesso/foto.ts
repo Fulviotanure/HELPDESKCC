@@ -15,13 +15,17 @@ export async function salvarFoto(pessoaId: string, bytes: Uint8Array): Promise<v
   const dados = Buffer.from(bytes);
   await banco.fotoPessoa.upsert({
     where: { pessoaId },
-    create: { pessoaId, tipo, dados },
-    update: { tipo, dados, atualizadaEm: new Date() },
+    create: { pessoaId, tipo, dados, origem: "ENVIADA" },
+    update: { tipo, dados, origem: "ENVIADA", atualizadaEm: new Date() },
   });
 }
 
+/** Remover vale também para a foto do Google: ela não volta sozinha no próximo login (D-077). */
 export async function removerFoto(pessoaId: string): Promise<void> {
-  await banco.fotoPessoa.deleteMany({ where: { pessoaId } });
+  await banco.$transaction([
+    banco.fotoPessoa.deleteMany({ where: { pessoaId } }),
+    banco.pessoa.update({ where: { id: pessoaId }, data: { fotoGoogleRecusada: true } }),
+  ]);
 }
 
 /**

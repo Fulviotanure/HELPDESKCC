@@ -11,5 +11,5 @@ export async function AvisosDeAgendamento() {
     avisosDeAgendamento(pessoa.id),
     banco.visaoChamados.findFirst({ where: { chaveFabrica: "agendamentos", ativa: true }, select: { id: true } }),
   ]);
-  return <SinoAgendamentos inicial={itens} hrefFila={fila ? `/atendimento/tickets?visao=${fila.id}` : null} />;
+  return <SinoAgendamentos inicial={itens} hrefFila={fila ? "/atendimento/agendamentos" : null} />;
 }

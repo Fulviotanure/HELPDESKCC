@@ -3,13 +3,14 @@ import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { AvatarPessoa } from "@/componentes/atendimento/AvatarPessoa";
 import { BotaoSair } from "@/componentes/BotaoSair";
+import { MeusDados } from "@/componentes/MeusDados";
 import { Icone } from "@/componentes/Icones";
 import { banco } from "@/lib/banco";
 import { formatarDataHora } from "@/lib/datas";
 import { enderecoDaFoto } from "@/modulos/acesso/foto";
 import { exigirArea } from "@/modulos/acesso/sessao";
-import { acaoAtualizarFoto, acaoRemoverFoto } from "./acoes";
-import { EscolherTema } from "./EscolherTema";
+import { temSenha } from "@/modulos/acesso/meus-dados";
+import { acaoAlterarEmail, acaoAlterarNome, acaoAlterarSenha, acaoAtualizarFoto, acaoRemoverFoto } from "./acoes";
 import { FormFoto } from "./FormFoto";
 
 export const metadata: Metadata = { title: "Perfil" };
@@ -33,13 +34,15 @@ function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
 }
 
 /**
- * Perfil da pessoa (D-069): aba aberta pelo círculo do canto superior direito. Foto (trocar e remover), os dados do
- * cadastro (só leitura: nome, e-mail, perfil de acesso e equipes mudam com quem administra), a aparência (tema) e o Sair.
+ * Perfil da pessoa (D-069, D-077): aba aberta pelo menu do canto superior direito. Foto (trocar e remover), Meus dados (nome,
+ * e-mail e senha, a própria pessoa troca), o cadastro em leitura (cargo, telefone, perfil de acesso e equipes mudam com quem
+ * administra) e o Sair.
  */
 async function Conteudo() {
   const pessoa = await exigirArea("atendimento");
-  const [foto, cadastro] = await Promise.all([
+  const [foto, comSenha, cadastro] = await Promise.all([
     enderecoDaFoto(pessoa.id),
+    temSenha(pessoa.id),
     banco.pessoa.findUnique({
       where: { id: pessoa.id },
       select: {
@@ -71,21 +74,14 @@ async function Conteudo() {
           <FormFoto acaoEnviar={acaoAtualizarFoto} acaoRemover={acaoRemoverFoto} temFoto={Boolean(foto)} />
         </Cartao>
 
-        <Cartao titulo="Aparência">
-          <EscolherTema />
-          <p className="mt-3 text-xs text-texto-secundario">A escolha vale neste navegador. O botão de lua e sol na faixa de abas troca na hora.</p>
-        </Cartao>
-
-        <Cartao titulo="Meus dados">
+        <Cartao titulo="Cadastro">
           <dl>
-            <Linha rotulo="Nome">{pessoa.nome}</Linha>
-            <Linha rotulo="E-mail">{pessoa.email ?? "—"}</Linha>
             {cadastro?.cargo && <Linha rotulo="Cargo">{cadastro.cargo}</Linha>}
             {cadastro?.telefones.length ? <Linha rotulo="Telefone">{cadastro.telefones.map((t) => t.numero).join(" · ")}</Linha> : null}
             {cadastro && <Linha rotulo="Cadastro">{formatarDataHora(cadastro.criadoEm)}</Linha>}
           </dl>
           <p className="mt-3 text-xs text-texto-secundario">
-            Para mudar nome, e-mail, telefone ou cargo, peça a quem administra as pessoas
+            Para mudar telefone ou cargo, peça a quem administra as pessoas
             {podeVerCadastro && (
               <>
                 {" "}
@@ -108,6 +104,15 @@ async function Conteudo() {
           <p className="mt-3 text-xs text-texto-secundario">O que você pode fazer no sistema vem do perfil de acesso.</p>
         </Cartao>
       </div>
+
+      <Cartao titulo="Meus dados">
+        <MeusDados
+          nome={pessoa.nome}
+          email={pessoa.email}
+          temSenha={comSenha}
+          acoes={{ nome: acaoAlterarNome, email: acaoAlterarEmail, senha: acaoAlterarSenha }}
+        />
+      </Cartao>
 
       <Cartao titulo="Sessão">
         <div className="flex flex-wrap items-center justify-between gap-3">

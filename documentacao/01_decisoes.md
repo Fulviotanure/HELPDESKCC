@@ -30,6 +30,91 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-092 – Empresa e pessoas do Cliente admin no portal
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** O Cliente admin (gestor na visão Cliente admin) vê Empresa e Pessoas no grupo Minha empresa: edita só contato e endereço da própria empresa (razão social, CNPJ e dados da Receita ficam só leitura; nada interno sai), cadastra funcionário e remove o vínculo de funcionário. O funcionário nasce Cliente comum (perfil PROPRIOS), SEM_ACESSO, sem aprovação do atendimento, e fica ativo no primeiro login com o Google desse e-mail; e-mail já cadastrado ou de agente é recusado. A empresa vem sempre do vínculo de gestor, nunca da tela; na visão Cliente, agente e cliente comum a regra recusa. Não remove a si mesmo nem outro gestor. Histórico em HistoricoAcesso (PESSOA_CADASTRADA_PELO_GESTOR, PESSOA_DESVINCULADA_PELO_GESTOR, EMPRESA_ALTERADA_PELO_GESTOR).
+- **Motivo:** Pedido do usuário: o Cliente admin cadastrar os funcionários da empresa; decisão do usuário: ativo na hora, cliente comum, sem convite por e-mail.
+
+### D-091 – Filtros do Início e abas do portal
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** O Início do portal filtra por Todos, Abertos, Respondidos, A avaliar e Finalizados (contagens por filtro, links /portal?filtro=). O portal ganhou faixa de abas: a primeira mostra a última página geral e cada chamado aberto vira uma aba, com o estado no navegador (reaproveita abrirAba/fecharAba do atendimento).
+- **Motivo:** Pedido do usuário para igualar o desenho e a navegação do atendimento; sem mudança de banco.
+
+### D-090 – Visão Cliente / Cliente admin no menu da pessoa do portal
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** O gestor de empresa escolhe, no menu da pessoa do portal, entre Cliente (só os próprios chamados) e Cliente admin (chamados da empresa); só quem é gestor vê o seletor. Ajusta a D-087 (nome e lugar do seletor). Conta de teste do usuário promovida a gestor pelos serviços.
+- **Motivo:** Pedido do usuário em 02/12/2026: ter as visões Cliente e Cliente admin no menu.
+
+### D-089 – Início do portal igual ao desenho e chamados de teste por cliente
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** O Início do portal segue o desenho Cliente (saudação com empresa, Abrir chamado verde, aviso de solução, tabela com filtros Todos, Abertos e Concluídos; gestor vê a empresa com coluna Solicitante). A barra do portal tem Início e Meus chamados com contagem; Abrir chamado vira só o botão do Início. O script banco:teste-portal ganha --cliente=<e-mail> para abrir chamados de teste em nome de um cliente ativo.
+- **Motivo:** Pedido do usuário em 02/12/2026: incluir chamados de teste e deixar o portal igual ao artefato.
+
+### D-088 – Cargo só com filas: Ver como cliente sai do seletor
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** O seletor Cargo do menu da pessoa mostra só as filas; o grupo Ver como cliente e a opção Cliente saem do código e do Design. O portal segue acessível pelo endereço /portal para quem tem portal.usar_como_cliente. Substitui a opção Cliente da D-085 e da D-078.
+- **Motivo:** Pedido do usuário em 02/12/2026: tirar Cliente da lista; o teste do portal será feito com conta de cliente real.
+
+### D-087 – Cliente admin sai do Cargo; gestor alterna entre gestor e solicitante
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** O agente não tem mais o cargo Cliente admin (Cargo = filas e Cliente). O cliente gestor de empresa escolhe no portal entre Ver como gestor e Ver como solicitante; a escolha fica em pessoa.portalComoSolicitante e é aplicada no servidor (pessoaDoPortal), sem alterar permissões. Substitui a parte Cliente admin da D-078.
+- **Motivo:** Pedido do usuário em 02/12/2026: o cargo era só teste dele; vai testar o portal com uma conta de cliente real e quer o gestor vendo também como solicitante.
+
+### D-086 – Portal do cliente na casca do atendimento
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** O portal reaproveita EstruturaAtendimento: barra lateral com Início, Meus chamados e Abrir chamado e faixa superior com a pessoa; o cabeçalho com abas sai.
+- **Motivo:** Cumpre o desenho da D-078 reutilizando componentes existentes, sem duplicar a barra.
+
+### D-085 – Início do agente e seletor Cargo no código
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** Início com métricas pessoais, painel da fila Suporte – N1 com cronômetro de 7 min corridos e sem os cartões Tickets, Configurações e Dashboard; seletor Cargo no menu da pessoa com filas e, só com portal.usar_como_cliente, Ver como cliente (leva a /portal). Definições: atendido = chamado distinto com resposta pública da pessoa no período; CSAT = % notas 7 a 10; NPS = % 9 e 10 menos % 0 a 6; metas 15, 95 e 85 fixas em código. Cliente admin e Base de conhecimento ficam fora.
+- **Motivo:** Implementa o desenho aprovado das D-078 e D-080 com a menor alteração; as metas editáveis e o Cliente admin dependem de decisões futuras (Q-08).
+
+### D-084 – Login no formato do desenho e ticket sem folga na rolagem
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** A tela Entrar passa a ter painel da marca à esquerda (índigo, logo grande, texto da Central) e o formulário à direita; no celular o painel vira faixa no topo. As demais telas públicas seguem com o cartão central. Na tela do ticket, o botão Responder deixa de flutuar sobre a conversa na tela larga e ocupa uma faixa própria abaixo dela, e a lista de mensagens perde a folga de 96 px no fim (mantida só no celular, onde o botão é fixo). Início do agente com métricas, seletor Cargo e casca do portal do cliente continuam pendentes no código (D-078, D-080).
+- **Motivo:** Pedido do usuário em 02/12/2026: levar as mudanças visuais do Design ao programa e ajustar o espaço em branco com rolagem nos chamados.
+
+### D-083 – Só tema claro: o modo escuro e toda a sua configuração saem do sistema
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** O sistema passa a ter apenas o tema claro. Saem: o modo escuro grafite (D-071), o botão claro/escuro da faixa de abas e do menu da pessoa (AlternarTema), o cartão Aparência da aba Perfil (EscolherTema), o script de tema no layout, a escolha guardada no navegador (tema-escolhido) e o atributo data-tema, os ícones lua e sol e o logo alternativo para fundo escuro. O globals.css tem um valor por token (sem light-dark nem prefers-color-scheme) e color-scheme: light. O teste de cores (identidade-visual.test.ts) confere só o claro, que não sobrou modo escuro no CSS e a tabela de 04_identidade_visual.md; o npm run telas fotografa uma foto por tela, sem a checagem de roxo. O canvas de Design perde as telas escuras e os controles de tema. Substitui a D-071 e as partes de tema escuro de D-068, D-069 e D-072.
+- **Motivo:** Pedido do usuário em 02/12/2026: retirar todo o modo escuro e trabalhar só com o claro, para o sistema ficar mais fácil e leve de mexer (um valor por cor, metade dos testes e das telas do Design).
+
+### D-082 – Padrao do DB da empresa: cont_ + primeira palavra
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** O DB (organizacao.bancoDados) de todas as empresas segue cont_ + primeira palavra do nome fantasia, minuscula, sem acento, so letras e numeros (Alfa Contabilidade Ltda -> cont_alfa). Empate na primeira palavra: as empresas empatadas recebem mais palavras (cont_alfa_contabilidade); nomes iguais ganham _2, _3. DB 2 e a empresa dos agentes nao mudam; excluidas ficam de fora. Comando npm run banco:padronizar-db (previa) e -- --gravar (grava), com relatorio do valor antigo sempre fora do projeto. Aplicado no banco local em 02/12/2026 (10 empresas, 4 com empate; relatorio em dados-movidesk). Os tickets mostram o DB da empresa, entao passam a refletir o padrao sem mudar o chamado.
+- **Motivo:** Pedido do usuario: reformular os chamados atuais no padrao cont_ nome reduzido; respostas: primeira palavra, padronizar todos.
+
+### D-081 – Linha do ticket clicavel e Agendamentos como pagina propria
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** Na lista de tickets, clicar em qualquer ponto da linha abre o ticket (Ctrl/Cmd ou botao do meio abrem em nova aba; caixa de selecao, links e texto selecionado nao abrem). Agendamentos vira a pagina /atendimento/agendamentos (aba Agendamentos, item proprio no menu e destino do sino), com os meus tickets abertos com retorno marcado, a partir da visao de fabrica agendamentos; o link antigo ?visao= redireciona. Ticket agendado continua aparecendo nas visoes de status da lista de Tickets.
+- **Motivo:** Pedido do usuario: seletor de clique em toda a linha e Agendamentos sem refletir a pagina Tickets.
+
+### D-080 – Início do agente com métricas, fila N1 com cronômetro de 7 minutos e painéis; SLA só na primeira resposta da fila N1
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** 1) Início do agente: saem os cartões Tickets, Configurações e Dashboard (as métricas passam a ser o painel de números); ficam Avisos e Links úteis e entra Base de conhecimento (busca e artigos recentes). 2) Métricas pessoais, no modelo do relatório de performance de exemplo e sem SLA: chamados atendidos no dia, na semana e no mês; quantos dos atendidos foram avaliados pelo cliente (nota 0 a 10 da D-049); CSAT e NPS com meta e o indicador Meta atingida ou Abaixo da meta; gráfico de atendidos por dia com a linha da meta. Metas de exemplo: 15 atendidos por dia, CSAT de 95% ou mais, NPS de 85 ou mais. 3) SLA volta em um único ponto (ajusta a D-054, que dizia sem SLA): a primeira resposta de chamado novo na fila Suporte – N1, com meta de 7 minutos. O cronômetro mostra quantos minutos o chamado está na fila e para de correr assim que o agente responde. Embaixo do cronômetro vai o indicador No prazo (até 7 minutos) ou Fora do prazo (acima de 7). No Início, painel Fila Suporte – N1 com os chamados esperando e o resumo das primeiras respostas de hoje (quantas no prazo e fora do prazo, com a porcentagem no prazo); na lista de tickets, a visão Novos mostra o mesmo cronômetro e indicador. Nenhum outro prazo ou SLA existe. 4) O seletor Cargo do menu da pessoa fica como a caixa com seta que o menu já usa para a fila atual (decisão visual do usuário, 02/12/2026). 5) Para a conversa de código, a confirmar com o usuário antes de implementar: o tempo conta em minutos corridos ou só em horário de atendimento (feriados são a Q-05, em aberto); atendido = chamado distinto em que a pessoa deu ao menos uma resposta pública no período (dia, semana e mês em horário de Brasília); CSAT = porcentagem de avaliações com nota de 7 a 10 e NPS = porcentagem de notas 9 e 10 menos porcentagem de notas 0 a 6 (definições propostas); metas editáveis em Configurações; a Base de conhecimento depende da Q-08 (entra na primeira versão?), então por ora é só desenho. O cronômetro do navegador conta a partir do instante gravado no servidor (novoNaFilaDesde) e congela em primeiraRespostaEm.
+- **Motivo:** Pedido do usuário em 02/12/2026 na conversa de layout: Início com painéis de avisos, links úteis e base de conhecimento, métricas próprias (atendidos por dia, semana e mês e avaliados) no modelo do relatório de exemplo sem SLA, e a única indicação de SLA no chamado novo da fila N1, com 7 minutos, cronômetro que para na resposta e indicador No prazo ou Fora do prazo.
+
+### D-079 – Tickets por agente: visoes, filas pelas equipes e status so com agente
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** Visoes de fabrica na lista: Novos (sem agente, fila atual), Cliente aguardando resposta (antes Aguardando agente), Concluidos, Finalizados e Todos (todos os tickets do agente). Atribuidos a mim, Urgentes e Nao assumidos desativadas; Agendamentos so no menu lateral. Cada agente ve nas visoes so os proprios tickets, mas qualquer agente abre e edita qualquer ticket pelo numero (assumir, responder, alterar). Filas visiveis = equipes de que a pessoa e membro (o 'cargo' N1, N2, CS...); Administradores (perfil de sistema) veem todas; a configuracao de filas do perfil deixa de valer para isso. Ticket sem agente e sempre Novo: o status so muda com agente (o servidor recusa), quem responde ticket sem agente o assume, e encaminhar so para a fila (sem agente) volta o status a Novo. Menu lateral com o total do Todos em Tickets e o total em Agendamentos. Migracao de dados 20261202140000_visoes_por_agente.
+- **Motivo:** Pedido do usuario: nao ver tickets de outros nas listas, filas pelo cargo, status so depois de assumir.
+
+### D-078 – Cargo no menu da pessoa (Cliente e Cliente admin), telas Login, Início e Cliente, sem Portal do cliente na barra e logo maior
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** 1) O item Portal do cliente sai da barra lateral. A visão de cliente (D-048) passa a ser escolhida no menu da pessoa (D-076), onde o seletor Fila atual vira Cargo: as equipes (Todas as filas, Suporte – N1, Suporte – N2, Customer Success, Financeiro) continuam como cargos de agente e entram duas opções, Cliente e Cliente admin, em um grupo Ver como cliente. Escolher uma delas mostra o portal do cliente naquele papel; escolher uma equipe volta ao atendimento. Cliente é o solicitante (vê os próprios chamados, abre, responde e aprova ou recusa a solução); Cliente admin é o Cliente Gestor (vê os chamados de toda a empresa, com a coluna Solicitante, e responde; aprovar ou recusar a solução continua sendo de quem abriu, D-060). Escolher Cliente ou Cliente admin só muda o que aparece na tela: as permissões seguem as de agente, nada é gravado em nome de cliente além do que o portal já grava, e só quem tem portal.usar_como_cliente vê as duas opções. 2) O portal do cliente segue o padrão do atendimento (barra lateral, faixa superior, tema claro e escuro, menu da pessoa) mas sem Configurações e bem mais simples: Início e a lista de chamados (Meus chamados ou Chamados da empresa) com filtro Todos, Abertos e Concluídos, botão Abrir chamado, aviso de chamado resolvido, situações no vocabulário do portal e menu com Meus dados, tema e Sair. 3) Três telas novas no Design, claro e escuro: Login (painel da marca com a logo grande e formulário: Entrar com Google, e-mail e senha, Esqueci a senha, mensagens de erro), Início do agente (como o código já tem, com o seletor de Cargo aberto no menu da pessoa) e Cliente (com os cargos Cliente e Cliente admin). 4) A logo do Conciliador na barra lateral passa de 30 para 48 px de altura (44 px o símbolo com a barra recolhida) e vira grande no Login. 5) Aplicado já no código, por ser só visual: item Portal do cliente fora de BarraLateral.tsx e logo maior em LogoBarra.tsx. Fica para a conversa de código: o seletor Cargo no menu da pessoa (substituir o SeletorFilaLista do menu, guardar o cargo escolhido no servidor e conferir portal.usar_como_cliente), a casca nova do portal (barra lateral e faixa superior) e o Login no formato novo. Enquanto o seletor não existe, o administrador só chega ao portal pelo endereço /portal. Ajusta a D-048 (acesso) e a D-076 (fila atual vira Cargo).
+- **Motivo:** Pedido do usuário em 02/12/2026 na conversa de layout: tirar o portal da barra, aumentar a logo, trocar fila atual por cargo com Cliente e Cliente admin e criar as telas Login, Início e Cliente, com a decisão de levar isso ao código.
+
+### D-077 – Meus dados: troca de nome, e-mail e senha; nome e foto do Google
+- **Data:** 02/12/2026 · **Situação:** Vigente
+- **Decisão:** A propria pessoa (agente na aba Perfil, cliente em /portal/meus-dados, link no nome do cabecalho) troca o nome; e-mail e senha so com a senha atual (quem so entra com o Google nao troca nenhum dos dois). Trocar o e-mail mantem a senha, tira o vinculo com o Google, derruba as outras sessoes, avisa o e-mail antigo e registra EMAIL_LOGIN_ALTERADO; agente so com e-mail do dominio (D-035). Trocar a senha derruba as outras sessoes e registra SENHA_ALTERADA (novo valor do enum). Rota /change-password do Better Auth desligada. Pessoa criada pelo Google recebe o nome em iniciais maiusculas (particulas de/da/dos/e em minuscula); nome vazio recebe o do Google no login; nome preenchido nao muda. Agente sem foto enviada recebe a foto do Google no login (baixada em 256 px de *.googleusercontent.com e guardada em foto_pessoa com origem GOOGLE); foto enviada nunca e sobrescrita e, se a pessoa remover a foto, a do Google nao volta (pessoa.fotoGoogleRecusada). Migracao 20261202120000_meus_dados.
+- **Motivo:** Pedido do usuario; respostas: iniciais maiusculas so se vazio, foto do Google so sem foto propria, troca direta com senha, agentes e clientes.
+
+### D-076 – Menu suspenso da pessoa no canto superior direito
+- **Data:** 02/12/2026 · **Situação:** Vigente (o seletor Fila atual do menu vira Cargo, com Cliente e Cliente admin, pela D-078)
+- **Decisão:** Clicar na foto/nome no canto superior direito abre um menu com nome, perfil de acesso e e-mail, o seletor de fila atual, Meu perfil (aba Perfil), alternar tema e Sair: o que ficava no rodapé da barra lateral antes da D-069. A fila continua também no cabeçalho da lista de tickets; o servidor confere a escolha (acaoEscolherFila).
+- **Motivo:** Pedido do usuário: integrar ao perfil único do topo as funções que o perfil tinha na barra lateral.
+
 ### D-075 – Sem departamentos: o fluxo é empresa, pessoa, chamado
 - **Data:** 02/12/2026 · **Situação:** Vigente
 - **Decisão:** Departamento não existe no sistema. Saíram: o cartão Departamentos da tela da empresa, as ações e serviços criarDepartamento e excluirDepartamento, as três permissões departamentos.ver, cadastrar e excluir (do catálogo, dos perfis de fábrica e, pela migração, dos perfis já gravados), os departamentos da semente e da exclusão de dados fictícios, a exibição empresa › departamento na tela da pessoa e na busca de vínculo. Vínculo de pessoa e abertura de chamado só aceitam empresa (tipo EMPRESA). Sem apagar dados: o valor DEPARTAMENTO do tipo e a coluna organizacaoPaiId ficam no banco como legado, sem uso (precedente da D-067 com chamado_observador); a migração 20261202100000_sem_departamentos exclui logicamente qualquer departamento ainda ativo, faz o banco recusar departamento ativo (CHECK organizacao_sem_departamento_ativo) e apaga as linhas de permissão departamentos.%. No banco local havia só 2 departamentos fictícios, já excluídos. Resolve a dúvida B6 da D-074: não há tickets de departamento a mostrar na ficha da empresa. Importação do Movidesk: quando houver migração de pessoas com tipo Departamento, ela precisa mapear cada uma para a empresa ou ignorar.
@@ -46,12 +131,12 @@ Modelo:
 - **Motivo:** Cumpre a D-061 (pedido do usuário em 30/11/2026). As duas colunas do desenho viraram abas porque as telas de pessoa e empresa já carregam os formulários de cadastro, que ficariam espremidos ao lado de uma tabela larga; cada aba é um link, então filtro e página sobrevivem a recarregar. Se preferir as duas colunas do desenho, é uma mudança só de layout.
 
 ### D-072 – Teste de telas versionado em testes/telas
-- **Data:** 01/12/2026 · **Situação:** Vigente
+- **Data:** 01/12/2026 · **Situação:** Vigente (a parte de tema escuro foi substituída pela D-083)
 - **Decisão:** O fotografador de telas sai do scratchpad e vira ferramenta do projeto: npm run telas (em aplicacao/) roda testes/telas/fotografar.mjs com o roteiro testes/telas/telas.json, nos dois temas, no Chrome headless (só chrome.exe, PID exato, taskkill por PID). Em cada tela confere: tema aplicado, nenhum roxo no escuro, sem erro do Next, 5xx, exceção ou console.error, sem rolagem horizontal e seletores que devem ou não aparecer (barra lateral visível no Início e ausente no ticket; Início depois do ticket pela navegação do app). Texto abaixo do contraste WCAG é aviso (falha com --estrito). Login só com conta fictícia .exemplo, reativada durante a execução e devolvida ao valor original no finally e no Ctrl+C. Fotos e relatório vão para a pasta temporária do sistema, fora do repositório (dados reais do banco local não entram no projeto).
 - **Motivo:** As capturas eram scripts soltos no scratchpad, com caminhos fixos, feitas à mão e sem conferência automática; um defeito (Início sem barra lateral depois de abrir o ticket) só apareceu para o usuário. Agora a conferência é repetível e travou três textos reais abaixo do contraste (selo vermelho com texto branco, contagem da pílula ativa e selo visão de cliente), já corrigidos.
 
 ### D-071 – Tema escuro em grafite neutro, sem roxo
-- **Data:** 01/12/2026 · **Situação:** Vigente
+- **Data:** 01/12/2026 · **Situação:** Substituída por D-083
 - **Decisão:** O tema escuro deixa de usar tons de roxo: superfícies em cinza azulado neutro (barra #101317, fundo #14171C, cartão #1C2027, menu #252A33), texto #E6E9EE (sem branco puro), botão primário azul calmo #3F6FC0 (hover #3566B5), link #8AB4F8, seleção #26344A, selo Novo em ciano, texto sobre o verde de destaque #062A1D. O tema claro, o índigo e o verde da marca ficam como estão. Valores em globals.css e na tabela de 04_identidade_visual.md; src/app/identidade-visual.test.ts confere o contraste dos pares nos dois temas, a ausência de roxo no escuro e se a tabela da documentação bate com o CSS. O canvas de Design foi reformulado com a mesma paleta e com a casca do app como está no código.
 - **Motivo:** O roxo do tema escuro cansava a vista no uso prolongado (pedido do usuário em 01/12/2026). Grafite neutro com texto levemente abaixo do branco reduz o brilho; o contraste continua acima de 4,5:1 (texto) e 3:1 (bordas e botões).
 
@@ -61,12 +146,12 @@ Modelo:
 - **Motivo:** Pedido do usuario (D-054 e fase 4 do layout) e respostas dele em 01/12/2026 sobre quando o agendamento acaba e o que a fila mostra.
 
 ### D-069 – Menu so de navegacao, perfil no canto superior direito e foto de perfil
-- **Data:** 01/12/2026 · **Situação:** Vigente
+- **Data:** 01/12/2026 · **Situação:** Vigente (a parte de tema escuro foi substituída pela D-083)
 - **Decisão:** 1) A barra lateral so navega (Inicio, Tickets, Dashboard, Portal do cliente para quem pode, e Configuracoes) e aparece em todas as paginas do atendimento, menos na tela do ticket (substitui a regra da D-064 de so aparecer na lista e muda a D-068: as opcoes de configuracoes saem do menu e ficam so dentro da tela Configuracoes, o cartao Configuracoes do Inicio vira so um atalho). A tela do ticket fica sem barra, so com a faixa de abas. 2) A pessoa fica so no canto superior direito da faixa de abas (foto ou iniciais e primeiro nome); clicar abre a aba Perfil (/atendimento/perfil), que traz foto (trocar e remover), aparencia (automatico, claro ou escuro), dados do cadastro em leitura (nome, e-mail, cargo, telefone; mudam com quem administra as pessoas), perfil de acesso e equipes, e o Sair (que saiu do menu). 3) Foto de perfil: tabela foto_pessoa (uma por pessoa, bytea, ate 300 KB, JPEG, PNG ou WebP; o banco confere tipo e tamanho; o servidor confere o tipo pelos bytes e recusa SVG e GIF); o navegador corta em quadrado de 256 px antes de enviar; cada pessoa so mexe na propria foto (id da sessao); a imagem sai por rota autenticada so para agentes, com nosniff. So agentes tem foto por enquanto.
 - **Motivo:** Pedido do usuario em 01/12/2026: perfil so no canto superior direito com aba Perfil e opcoes (ate mudar a foto), painel esquerdo presente tambem no inicio e opcoes de configuracoes so dentro da pagina de configuracoes.
 
 ### D-068 – Visual do app igual ao desenho de Design (lista, menu, abas, conversa)
-- **Data:** 01/12/2026 · **Situação:** Vigente
+- **Data:** 01/12/2026 · **Situação:** Vigente (a parte de tema escuro foi substituída pela D-083)
 - **Decisão:** O app passa a seguir o desenho aprovado, que a fase 1 so tinha aplicado em tokens e regras: texto base de 14 px na area de atendimento; barra lateral indigo com grupos de titulo pequeno, icones e marca verde no item ativo; faixa de abas branca com aba ativa de linha superior e botao claro/escuro (AlternarTema, preferencia no navegador, automatico por padrao); lista de tickets com titulo e subtitulo (Visao e Fila atual), busca com icone, seletor de fila no cabecalho (sai do rodape do menu), botao verde Novo ticket, visoes em pilulas com contador (saem do menu), cartao com tabela de cabecalho em caixa alta, assunto com empresa e solicitante embaixo, status com ponto, agente com circulo de iniciais (tracejado se nao assumido) e linha urgente com faixa vermelha; conversa do ticket em baloes com iniciais (cliente a esquerda, equipe a direita em lilas, acao interna amarela, mudancas em pilula tracejada). Visoes de fabrica passam a ter as colunas Nº, Assunto, Status, Agente e a data da visao (migracao 20261201150000 so atualiza a visao que ainda esta com as colunas de fabrica antigas). Tokens novos: barra-texto, barra-suave, destaque-hover, nota-texto, bolha-agente e sombra de cartao. Ficam de fora, por ainda nao existirem como funcao: Agendamentos, sino de notificacoes, e os botoes Filtros, Colunas e Exportar CSV da barra de ferramentas (no lugar, Personalizar visao para quem gerencia visoes; exportar continua na barra de lote).
 - **Motivo:** O usuario comparou o app com o desenho em 01/12/2026 e disse que nao estava parecido.
 
@@ -136,7 +221,7 @@ Modelo:
 - **Motivo:** Pedido do usuario em 30/11/2026: informacao muito importante para quem atende; a origem so precisa aparecer de forma discreta.
 
 ### D-054 – Sem SLA nem prazo: agendamento de retorno com fila Agendamentos
-- **Data:** 30/11/2026 · **Situação:** Vigente
+- **Data:** 30/11/2026 · **Situação:** Vigente (exceção da D-080: a primeira resposta de chamado novo na fila Suporte – N1 tem meta de 7 minutos, com cronômetro; nenhum outro prazo)
 - **Decisão:** O sistema nao tem SLA nem prazo (substitui a D-008): saem a coluna e o campo de prazo, as cores de SLA e o motor de horas uteis da Etapa 4. Entra o agendamento de retorno: campo de data e hora no ticket, so o agente responsavel (confirmado pelo usuario em 30/11/2026) recebe uma notificacao na hora e o ticket aparece na fila Agendamentos (visao e item de menu), com atrasados em destaque.
 - **Motivo:** Pedido do usuario em 30/11/2026: a equipe nao trabalha com prazo, precisa agendar quando voltar a falar com o cliente e ser avisada.
 
@@ -168,7 +253,7 @@ Modelo:
 - **Motivo:** Pedido do usuário em 24/11/2026; escala 0-10 no estilo NPS (0-6 = detrator) para medir satisfação.
 
 ### D-048 – Visão de cliente para agente: portal.usar_como_cliente
-- **Data:** 24/11/2026 · **Situação:** Vigente
+- **Data:** 24/11/2026 · **Situação:** Vigente (o acesso pelo item de menu Portal do cliente foi substituído pela D-078: agora é o cargo Cliente ou Cliente admin no menu da pessoa)
 - **Decisão:** Nova permissão portal.usar_como_cliente (grupo Atendimento; fábrica: só Administradores, via TODAS_PERMISSOES). Quem a tem vê o item 'Portal do cliente' no menu do atendimento e usa o portal como solicitante comum, nunca gestor, com a(s) empresa(s) do seu vínculo (empresa dos agentes, D-042). Regra única em pessoaDoPortal (cliente.ts) e exigirPortal (sessao.ts). Chamado aberto assim é normal: origem Portal, público, entra em Suporte - N1. Na conversa do portal, mensagem do agente que é o solicitante aparece do lado do cliente. Chamados de teste: npm run banco:teste-portal (tag teste-portal, assunto [Teste]). Exceção à regra da Etapa 2 'agente só é solicitante de chamado interno', que continua valendo para a abertura pelo atendimento.
 - **Motivo:** Pedido do usuário em 24/11/2026: conferir o portal com o próprio login e abrir chamados fictícios como Conciliador, sem criar clientes fictícios nem ativar clientes reais (D-046).
 
