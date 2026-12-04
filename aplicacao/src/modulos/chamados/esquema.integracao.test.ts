@@ -30,7 +30,7 @@ afterAll(() => banco.$disconnect());
 
 const novoChamado = (assunto = "Assunto de teste válido") =>
   banco.chamado.create({
-    data: { solicitanteId: clienteId, equipeId: filaEntradaId, assunto, descricao: "Descrição.", origem: "TELEFONE" },
+    data: { solicitanteId: clienteId, equipeId: filaEntradaId, assunto, descricao: "Descrição.", origem: "INTERNO" },
   });
 
 describe("chamado", () => {

@@ -3,7 +3,6 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { lerDestino } from "@/componentes/chamados/SeletorDestino";
 import { type EstadoFormulario, valoresDoFormulario } from "@/componentes/formulario";
-import type { StatusChamado } from "@/generated/prisma/enums";
 import { executarAcao, texto } from "@/lib/acao";
 import { ErroValidacao } from "@/lib/erros";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
@@ -11,11 +10,15 @@ import { deCampoLocal } from "@/modulos/chamados/agendamento";
 import type { AcaoResposta } from "@/modulos/chamados/regras";
 import {
   abrirChamado,
+  adicionarFilho,
   adicionarSolicitante,
   agendarRetorno,
   alterarDados,
-  alterarStatus,
   assumir,
+  criarRelacionado,
+  definirPai,
+  desvincular,
+  type EscolhaDeInteracoes,
   editarNotaInterna,
   encaminhar,
   registrarNotaInterna,
@@ -39,21 +42,28 @@ function lerCampos(dados: FormData): Record<string, string> {
   return campos;
 }
 
+/** D-112: interações escolhidas na janela "Criar novo" (todas, primeira, última, nenhuma ou as marcadas). */
+function lerEscolha(dados: FormData): EscolhaDeInteracoes {
+  const opcao = texto(dados, "escolha");
+  return opcao === "todas" || opcao === "primeira" || opcao === "ultima" || opcao === "nenhuma"
+    ? opcao
+    : { ids: dados.getAll("interacao").filter((v): v is string => typeof v === "string" && v !== "") };
+}
+
 export async function acaoAbrirChamado(_e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
   const autor = await exigirPermissao("chamados.editar");
+  // D-119: só assunto e descrição; "agente" = o próprio agente é o solicitante (interno); "cliente" = empresa e cliente dela.
+  const modo = texto(dados, "modo");
+  const voltar = (erros: Record<string, string>) => ({ erro: "Confira os campos destacados.", erros, valores: valoresDoFormulario(dados) });
+  if (modo !== "agente" && modo !== "cliente") return voltar({ modo: "Escolha se abre como agente ou para um cliente." });
+  if (modo === "cliente" && !texto(dados, "organizacaoId")) return voltar({ organizacaoId: "Escolha a empresa." });
+  if (modo === "cliente" && !texto(dados, "solicitanteId")) return voltar({ solicitanteId: "Escolha o cliente." });
   const r = await abrirChamado(autor, {
-    solicitanteId: texto(dados, "solicitanteId"),
-    organizacaoId: texto(dados, "organizacaoId") || null,
-    servicoId: texto(dados, "servicoId"),
-    urgencia: texto(dados, "urgencia"),
+    paraMim: modo === "agente",
+    solicitanteId: modo === "cliente" ? texto(dados, "solicitanteId") : undefined,
+    organizacaoId: modo === "cliente" ? texto(dados, "organizacaoId") : null,
     assunto: texto(dados, "assunto"),
     descricao: String(dados.get("descricao") ?? ""),
-    origem: texto(dados, "origem"),
-    interno: dados.get("interno") === "on",
-    // Sem tags nem observadores na abertura (D-059/D-060): o servidor ignora o que vier no formulário.
-    // Outros solicitantes (D-058, D-067): o servidor confere quem pode entrar (cliente da empresa; agente só em ticket interno).
-    solicitantesAdicionaisIds: dados.getAll("solicitanteAdicional").filter((v): v is string => typeof v === "string" && v !== ""),
-    campos: lerCampos(dados),
   });
   if ("erros" in r) return { erro: "Confira os campos destacados.", erros: r.erros, valores: valoresDoFormulario(dados) };
   refresh(); // atualiza também os contadores do menu (o layout não é refeito no redirecionamento)
@@ -108,19 +118,44 @@ export async function acaoRemoverSolicitante(chamadoId: string, _e: EstadoFormul
   return executarAcao("Solicitante removido.", () => removerSolicitante(autor, chamadoId, texto(dados, "pessoaId"), versao(dados)));
 }
 
+/** "Opções → Ticket pai/filho → Relacionar a um já existente" (D-112). */
+export async function acaoRelacionar(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const autor = await exigirPermissao("chamados.editar");
+  const numero = texto(dados, "numero");
+  if (texto(dados, "papel") === "pai") return executarAcao("Ticket pai definido.", () => definirPai(autor, chamadoId, numero, versao(dados)));
+  return executarAcao("Ticket filho adicionado.", () => adicionarFilho(autor, chamadoId, numero, versao(dados)));
+}
+
+/** "Opções → Ticket pai/filho → Criar novo" (D-115): cria na hora, ligado a este ticket, e fica nesta tela. */
+export async function acaoCriarRelacionado(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const autor = await exigirPermissao("chamados.editar");
+  const papel = texto(dados, "papel") === "pai" ? "pai" : "filho";
+  let r;
+  try {
+    // Sem escolha na janela, o servidor mantém a fila e o agente do ticket de origem (D-118).
+    const destino = texto(dados, "destino") ? lerDestino(texto(dados, "destino")) : null;
+    if (texto(dados, "destino") && !destino) return { erro: "Escolha a fila ou o agente." };
+    r = await criarRelacionado(autor, chamadoId, papel, lerEscolha(dados), texto(dados, "assunto"), destino);
+  } catch (erro) {
+    if (erro instanceof ErroValidacao || erro instanceof ErroPermissao) return { erro: erro.message };
+    throw erro;
+  }
+  if ("erro" in r) return { erro: r.erro };
+  refresh();
+  return { ok: `Ticket #${r.numero} criado como ${papel} deste e relacionado.`, valores: { numero: String(r.numero) } };
+}
+
+export async function acaoDesvincular(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const autor = await exigirPermissao("chamados.editar");
+  return executarAcao("Ligação desfeita.", () => desvincular(autor, chamadoId, texto(dados, "outroId"), versao(dados)));
+}
+
 export async function acaoAgendarRetorno(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
   const autor = await exigirPermissao("chamados.editar");
   const bruto = texto(dados, "quando");
   const quando = bruto ? deCampoLocal(bruto) : null;
   if (bruto && !quando) return { erro: "Data e hora inválidas." };
   return executarAcao(quando ? "Retorno agendado." : "Agendamento retirado.", () => agendarRetorno(autor, chamadoId, quando, versao(dados)));
-}
-
-export async function acaoAlterarStatus(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
-  const autor = await exigirPermissao("chamados.editar");
-  return executarAcao("Status alterado.", () =>
-    alterarStatus(autor, chamadoId, texto(dados, "status") as StatusChamado, { motivo: texto(dados, "motivo"), versao: versao(dados) }),
-  );
 }
 
 export async function acaoAlterarDados(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
@@ -133,8 +168,7 @@ export async function acaoAlterarDados(chamadoId: string, _e: EstadoFormulario, 
         servicoId: texto(dados, "servicoId") || undefined,
         urgencia: texto(dados, "urgencia") || undefined,
         assunto: texto(dados, "assunto"),
-        justificativa: texto(dados, "justificativa") || null,
-        // Tags e observadores não são alterados por aqui (D-059/D-060): saíram da tela e os dados ficam como estão.
+        // Tags, observadores (D-059/D-060) e justificativa (D-116) não são alterados por aqui: saíram da tela e os dados ficam como estão.
         campos: lerCampos(dados),
       },
       versao(dados),

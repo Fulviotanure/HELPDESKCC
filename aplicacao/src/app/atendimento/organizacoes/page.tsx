@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { Paginacao } from "@/componentes/Paginacao";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import { lerPagina } from "@/lib/busca";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { formatarDocumento } from "@/modulos/documentos/cnpj-cpf";
@@ -42,22 +43,26 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/o
           aria-label="Buscar"
           className={`${campo} min-w-64 flex-1`}
         />
-        <select name="situacao" defaultValue={filtros.situacao ?? ""} aria-label="Situação" className={campo}>
-          <option value="">Todas as situações</option>
-          {Object.entries(ROTULO_SITUACAO_ORGANIZACAO).map(([v, r]) => (
-            <option key={v} value={v}>
-              {r}
-            </option>
-          ))}
-        </select>
-        <select name="classificacao" defaultValue={filtros.classificacaoId ?? ""} aria-label="Classificação" className={campo}>
-          <option value="">Todas as classificações</option>
-          {classificacoes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nome}
-            </option>
-          ))}
-        </select>
+        <SelecaoCampo
+          key={`situacao-${filtros.situacao ?? ""}`}
+          rotulo="Situação"
+          ocultarRotulo
+          name="situacao"
+          className="w-52"
+          valorInicial={filtros.situacao ?? ""}
+          vazio="Todas as situações"
+          opcoes={Object.entries(ROTULO_SITUACAO_ORGANIZACAO).map(([valor, rotulo]) => ({ valor, rotulo }))}
+        />
+        <SelecaoCampo
+          key={`classificacao-${filtros.classificacaoId ?? ""}`}
+          rotulo="Classificação"
+          ocultarRotulo
+          name="classificacao"
+          className="w-56"
+          valorInicial={filtros.classificacaoId ?? ""}
+          vazio="Todas as classificações"
+          opcoes={classificacoes.map((c) => ({ valor: c.id, rotulo: c.nome }))}
+        />
         <button type="submit" className="rounded-campo border border-borda-forte bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
           Buscar
         </button>

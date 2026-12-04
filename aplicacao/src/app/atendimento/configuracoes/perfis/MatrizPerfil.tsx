@@ -57,7 +57,7 @@ export function MatrizPerfil({
               rotulo="Tipo *"
               id="tipo"
               value={tipo}
-              onChange={(e) => setTipo(e.currentTarget.value as "AGENTE" | "CLIENTE")}
+              aoEscolher={(v) => setTipo(v as "AGENTE" | "CLIENTE")}
               opcoes={[
                 { valor: "AGENTE", rotulo: "Agente" },
                 { valor: "CLIENTE", rotulo: "Cliente" },

@@ -6,8 +6,8 @@ import { ErroValidacao } from "@/lib/erros";
 import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
 import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
-import { celulaCsv, executarEmLote, exportarCsv } from "./lote";
-import { abrirChamado, alterarStatus, assumir, registrarNotaInterna } from "./servico";
+import { celulaCsv, executarEmLote, exportarCsv, MENSAGEM_VERSAO_LOTE } from "./lote";
+import { abrirChamado, assumir, registrarNotaInterna } from "./servico";
 
 let adm: PessoaLogada;
 let n1: PessoaLogada;
@@ -54,7 +54,7 @@ beforeAll(async () => {
 afterAll(() => banco.$disconnect());
 
 async function abrir(assunto = "Chamado para o teste de lote") {
-  const r = await abrirChamado(n1, { solicitanteId: clienteId, servicoId, assunto, descricao: "x", origem: "TELEFONE" });
+  const r = await abrirChamado(n1, { solicitanteId: clienteId, servicoId, assunto, descricao: "x" });
   if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
   return r;
 }
@@ -62,8 +62,7 @@ async function abrir(assunto = "Chamado para o teste de lote") {
 describe("ações em lote (critério 11)", () => {
   it("aplica as regras por chamado e informa as falhas", async () => {
     const [a, b, c] = [await abrir(), await abrir(), await abrir()];
-    await assumir(n1, c.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Duplicado no teste." });
+    await banco.chamado.update({ where: { id: c.id }, data: { status: "FECHADO", fechadoEm: new Date() } });
     const r = await executarEmLote(n1, [a.id, b.id, c.id], { tipo: "assumir" });
     expect(r.alterados).toBe(2);
     expect(r.falhas).toEqual([{ numero: c.numero, motivo: expect.stringMatching(/abertos/) }]);
@@ -72,6 +71,33 @@ describe("ações em lote (critério 11)", () => {
     const enc = await executarEmLote(n1, [a.id, b.id], { tipo: "encaminhar", destino: { equipeId: filaN2 } });
     expect(enc.alterados).toBe(2);
     expect((await banco.chamado.findUniqueOrThrow({ where: { id: b.id } })).equipeId).toBe(filaN2);
+  });
+
+  it("D-107: ticket alterado depois que a lista foi aberta fica de fora; os outros seguem (03/12/2026)", async () => {
+    const [a, b] = [await abrir(), await abrir()];
+    const versao = async (id: string) => (await banco.chamado.findUniqueOrThrow({ where: { id } })).versao;
+    const lista = { [a.id]: await versao(a.id), [b.id]: await versao(b.id) }; // o que a tela mostrou
+    await assumir(n1, b.id); // outra alteração em b nesse meio-tempo
+    const equipeAntes = (await banco.chamado.findUniqueOrThrow({ where: { id: b.id } })).equipeId;
+
+    const r = await executarEmLote(n1, [a.id, b.id], { tipo: "encaminhar", destino: { equipeId: filaN2 } }, lista);
+    expect(r.alterados).toBe(1);
+    expect(r.falhas).toEqual([{ numero: b.numero, motivo: MENSAGEM_VERSAO_LOTE }]);
+    expect((await banco.chamado.findUniqueOrThrow({ where: { id: a.id } })).equipeId).toBe(filaN2);
+    expect((await banco.chamado.findUniqueOrThrow({ where: { id: b.id } })).equipeId).toBe(equipeAntes);
+
+    // Com a versão atual, passa.
+    const deNovo = await executarEmLote(n1, [b.id], { tipo: "encaminhar", destino: { equipeId: filaN2 } }, { [b.id]: await versao(b.id) });
+    expect(deNovo).toEqual({ alterados: 1, falhas: [] });
+  });
+
+  it("D-107: versões faltando ou inválidas recusam o lote inteiro sem alterar nada", async () => {
+    const a = await abrir();
+    const antes = await banco.chamado.findUniqueOrThrow({ where: { id: a.id } });
+    for (const v of [{}, { [a.id]: -1 }, { [a.id]: 1.5 }, { [a.id]: "1" }, [antes.versao], null]) {
+      await expect(executarEmLote(n1, [a.id], { tipo: "assumir" }, v)).rejects.toThrow(ErroValidacao);
+    }
+    expect((await banco.chamado.findUniqueOrThrow({ where: { id: a.id } })).versao).toBe(antes.versao);
   });
 
   it("recusa seleção vazia, inválida ou grande demais; sem chamados.editar não altera", async () => {

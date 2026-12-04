@@ -7,6 +7,11 @@ describe("abas do atendimento (D-051)", () => {
     expect(numeroDaRota("/atendimento/tickets/novo")).toBeNull();
     expect(numeroDaRota("/atendimento/tickets")).toBeNull();
     expect(numeroDaRota("/atendimento/tickets/123/extra")).toBeNull();
+    // D-111: empresa e solicitante abertos de dentro do ticket ficam na aba dele.
+    expect(numeroDaRota("/atendimento/tickets/123/empresa")).toBe(123);
+    expect(numeroDaRota("/atendimento/tickets/123/pessoa/0f9c2c1e-4b7a-4d3e-9c1a-2b3c4d5e6f70")).toBe(123);
+    expect(numeroDaRota("/atendimento/tickets/123/pessoa")).toBeNull();
+    expect(numeroDaRota("/atendimento/tickets/123/empresa/x")).toBeNull();
     expect(numeroDaRota("/portal/chamados/123")).toBeNull();
   });
 

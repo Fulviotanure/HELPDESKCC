@@ -4,8 +4,6 @@ import { CamposAdicionais } from "@/componentes/chamados/CamposAdicionais";
 import { AreaTexto, BotaoPrimario, Campo, type EstadoFormulario, MensagemEstado, Selecao } from "@/componentes/formulario";
 import type { CampoDoServico } from "@/modulos/chamados/leitura";
 
-const caixa = "mt-1 block w-full rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm";
-
 /**
  * Abertura pelo portal (especificação 03, seção 4.1): serviço com a orientação, campos adicionais visíveis ao
  * cliente, urgência, assunto e descrição. Empresa só aparece para quem tem mais de uma. Botão desabilitado durante
@@ -44,31 +42,20 @@ export function FormularioAbertura({
           id="organizacaoId"
           defaultValue={v("organizacaoId")}
           vazio="— escolha —"
-          required
           opcoes={empresas.map((o) => ({ valor: o.id, rotulo: o.nome }))}
           erro={e.organizacaoId}
         />
       )}
 
-      <label className="block text-sm font-medium">
-        Sobre o que é o chamado? *
-        <select
-          name="servicoId"
-          required
-          value={servicoId}
-          onChange={(ev) => setServicoId(ev.currentTarget.value)}
-          className={caixa}
-          aria-invalid={e.servicoId ? true : undefined}
-        >
-          <option value="">— escolha o serviço —</option>
-          {servicos.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.caminho}
-            </option>
-          ))}
-        </select>
-        {e.servicoId && <span className="mt-1 block text-xs text-erro">{e.servicoId}</span>}
-      </label>
+      <Selecao
+        rotulo="Sobre o que é o chamado? *"
+        id="servicoId"
+        value={servicoId}
+        aoEscolher={setServicoId}
+        vazio="— escolha o serviço —"
+        opcoes={servicos.map((s) => ({ valor: s.id, rotulo: s.caminho }))}
+        erro={e.servicoId}
+      />
       {servico?.orientacao && (
         <p role="note" className="rounded-campo border border-info/30 bg-info/10 px-3 py-2 text-sm whitespace-pre-wrap">
           <span className="font-semibold">Antes de enviar:</span> {servico.orientacao}

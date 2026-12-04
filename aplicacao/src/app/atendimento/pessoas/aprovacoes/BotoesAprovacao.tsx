@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Aviso } from "@/componentes/formulario";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import { acaoAprovarAgente, acaoAprovarCliente, acaoConferir, acaoRecusar, type EstadoAcao } from "./acoes";
 
 const botao = "rounded-campo px-3 py-1.5 text-sm font-semibold disabled:opacity-60";
@@ -57,22 +58,15 @@ export function AcoesAgente({
     <div className="flex flex-wrap items-center gap-2">
       <form action={acao} className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="pessoaId" value={pessoaId} />
-        <select
+        <SelecaoCampo
+          rotulo="Perfil de acesso"
+          ocultarRotulo
           name="perfilId"
-          defaultValue={perfilSolicitadoId ?? ""}
-          required
-          aria-label="Perfil de acesso"
-          className="rounded-campo border border-borda-forte bg-superficie px-2 py-1.5 text-sm"
-        >
-          <option value="" disabled>
-            Escolha o perfil
-          </option>
-          {perfis.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nome}
-            </option>
-          ))}
-        </select>
+          className="w-56"
+          placeholder="Escolha o perfil"
+          valorInicial={perfilSolicitadoId ?? ""}
+          opcoes={perfis.map((p) => ({ valor: p.id, rotulo: p.nome }))}
+        />
         <button type="submit" className={primario} disabled={pendente}>
           Aprovar
         </button>

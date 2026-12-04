@@ -68,6 +68,7 @@ O Prisma 7 não gera o cliente sozinho depois de `banco:migrar`: rode `npm run b
 | `src/generated/` | Cliente gerado pelo Prisma — não editar, não versionar |
 | `prisma/` | `schema.prisma`, `migrations/` (restrições e gatilhos escritos à mão no fim de cada SQL), `inicializar.ts`, `semente.ts` |
 | `public/marca/` | Logos (cópia de `documentacao/referencias/marca/`) |
+| `public/sons/` | Sons da interface (D-101: expandir a conversa do ticket) |
 
 ## Variáveis do .env
 

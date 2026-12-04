@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { BotaoAcao, FormularioLinha } from "@/componentes/FormularioLinha";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import { banco } from "@/lib/banco";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { buscarEmpresas, listarRegras } from "@/modulos/configuracoes/servico";
@@ -41,29 +42,30 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/atendiment
           (empresas.length ? (
             <FormularioLinha acao={acaoCriarRegra} rotuloBotao="Criar regra">
               <input name="dominio" required placeholder="empresa.com.br" aria-label="Domínio" className={campo} />
-              <select name="organizacaoId" required aria-label="Empresa" className={campo}>
-                {empresas.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.nome}
-                  </option>
-                ))}
-              </select>
-              <select name="perfilAcessoId" aria-label="Perfil" className={campo} defaultValue="">
-                <option value="">Perfil: padrão</option>
-                {perfis.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nome}
-                  </option>
-                ))}
-              </select>
-              <select name="classificacaoId" aria-label="Classificação" className={campo} defaultValue="">
-                <option value="">Sem classificação</option>
-                {classificacoes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-              </select>
+              <SelecaoCampo
+                rotulo="Empresa"
+                ocultarRotulo
+                name="organizacaoId"
+                className="w-64"
+                valorInicial={empresas[0]?.id}
+                opcoes={empresas.map((e) => ({ valor: e.id, rotulo: e.nome }))}
+              />
+              <SelecaoCampo
+                rotulo="Perfil"
+                ocultarRotulo
+                name="perfilAcessoId"
+                className="w-52"
+                vazio="Perfil: padrão"
+                opcoes={perfis.map((p) => ({ valor: p.id, rotulo: p.nome }))}
+              />
+              <SelecaoCampo
+                rotulo="Classificação"
+                ocultarRotulo
+                name="classificacaoId"
+                className="w-52"
+                vazio="Sem classificação"
+                opcoes={classificacoes.map((c) => ({ valor: c.id, rotulo: c.nome }))}
+              />
             </FormularioLinha>
           ) : (
             <p className="text-sm text-texto-secundario">Nenhuma empresa encontrada.</p>

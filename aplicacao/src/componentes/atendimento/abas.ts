@@ -20,7 +20,8 @@ export const LIMITE_ABAS = 10;
 export const ASSUNTO_MAX_ABA = 60;
 export const ESTADO_INICIAL: EstadoAbas = { abas: [], geral: "/atendimento" };
 
-const ROTA_TICKET = /^\/atendimento\/tickets\/(\d{1,9})$/;
+// D-111: a empresa e o solicitante abertos de dentro do ticket continuam na aba dele.
+const ROTA_TICKET = /^\/atendimento\/tickets\/(\d{1,9})(?:\/(?:empresa|pessoa\/[0-9a-f-]{36}))?$/;
 
 /** Número do ticket se o caminho for a página de um ticket; senão null. */
 export function numeroDaRota(caminho: string): number | null {

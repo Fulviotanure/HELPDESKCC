@@ -32,6 +32,7 @@ const CATALOGO: Record<string, Entrada> = {
   "Perfis de acesso": { grupo: "Cadastros e acesso", descricao: "Matriz de permissões de cada perfil.", icone: "escudo" },
   Aprovações: { grupo: "Cadastros e acesso", descricao: "Acessos novos aguardando liberação.", icone: "aprovar" },
   "Regras de associação": { grupo: "Cadastros e acesso", descricao: "Como pessoas novas são ligadas às empresas.", icone: "link" },
+  WhatsApp: { grupo: "Comunicação", descricao: "API oficial do WhatsApp para responder e receber respostas no ticket.", icone: "mensagem", emBreve: true },
   "Avisos e links úteis": { grupo: "Comunicação", descricao: "Recados com validade e atalhos da página inicial.", icone: "megafone" },
 };
 const GRUPOS = ["Atendimento", "Cadastros e acesso", "Comunicação"];

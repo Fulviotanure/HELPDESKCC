@@ -9,6 +9,7 @@ import { type FiltroTickets, STATUS_DO_FILTRO } from "./ficha-regras";
  * Tickets da pessoa e da empresa para as telas de Configurações (D-061, D-073). Mesma regra da lista e da tela do ticket:
  * quem tem chamados.ver_todos vê qualquer ticket, de qualquer fila (D-038). Sem a permissão, nada é lido.
  * "Da pessoa" = tickets em que ela é solicitante, principal ou adicional (D-058, D-067). "Da empresa" = tickets da empresa.
+ * "Do agente" (D-110) = tickets em que o agente é o responsável, para a aba Atendimentos da ficha dele.
  */
 
 export interface ContagemDeTickets {
@@ -44,6 +45,7 @@ const daPessoa = (pessoaId: string): Prisma.ChamadoWhereInput => ({
   OR: [{ solicitanteId: pessoaId }, { solicitantesAdicionais: { some: { pessoaId } } }],
 });
 const daEmpresa = (organizacaoId: string): Prisma.ChamadoWhereInput => ({ organizacaoId });
+const doAgente = (responsavelId: string): Prisma.ChamadoWhereInput => ({ responsavelId });
 
 async function contar(base: Prisma.ChamadoWhereInput): Promise<ContagemDeTickets> {
   const [todos, abertos] = await Promise.all([
@@ -78,6 +80,16 @@ export async function contarTicketsDaPessoa(autor: AutorDaAcao, pessoaId: string
 export async function ticketsDaPessoa(autor: AutorDaAcao, pessoaId: string, opcoes: { filtro: FiltroTickets; pagina?: number }): Promise<PaginaDeTickets> {
   garantirPermissao(autor, "chamados.ver_todos");
   return pagina(daPessoa(pessoaId), opcoes.filtro, opcoes.pagina ?? 1);
+}
+
+export async function contarTicketsDoAgente(autor: AutorDaAcao, agenteId: string): Promise<ContagemDeTickets> {
+  garantirPermissao(autor, "chamados.ver_todos");
+  return contar(doAgente(agenteId));
+}
+
+export async function ticketsDoAgente(autor: AutorDaAcao, agenteId: string, opcoes: { filtro: FiltroTickets; pagina?: number }): Promise<PaginaDeTickets> {
+  garantirPermissao(autor, "chamados.ver_todos");
+  return pagina(doAgente(agenteId), opcoes.filtro, opcoes.pagina ?? 1);
 }
 
 export async function contarTicketsDaEmpresa(autor: AutorDaAcao, organizacaoId: string): Promise<ContagemDeTickets> {

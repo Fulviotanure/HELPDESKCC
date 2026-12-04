@@ -46,6 +46,8 @@ export const CONFIGURACOES: (ItemMenu | SubgrupoMenu)[] = [
   { rotulo: "Macros", href: "/atendimento/configuracoes/macros", permissoes: ["catalogo.gerenciar"] },
   { rotulo: "Gatilhos", href: "/atendimento/configuracoes/gatilhos", permissoes: ["catalogo.gerenciar"] },
   { rotulo: "Automações", href: "/atendimento/configuracoes/automacoes", permissoes: ["catalogo.gerenciar"] },
+  // D-109: esqueleto até a API oficial do WhatsApp ser contratada e configurada.
+  { rotulo: "WhatsApp", href: "/atendimento/configuracoes/whatsapp", permissoes: ["catalogo.gerenciar"] },
   { rotulo: "Avisos e links úteis", href: "/atendimento/configuracoes/avisos", permissoes: ["avisos.gerenciar"] },
 ];
 

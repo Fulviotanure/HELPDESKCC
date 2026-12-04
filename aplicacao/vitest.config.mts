@@ -32,6 +32,9 @@ export default defineConfig({
           globalSetup: ["./src/testes/preparar-banco-teste.ts"],
           env: { DATABASE_URL: bancoTeste.toString() },
           fileParallelism: false,
+          // Testes que mexem em todos os agentes passam de 5 s com a máquina carregada (encerramento da sessão): D-097.
+          testTimeout: 20_000,
+          hookTimeout: 20_000,
         },
       },
     ],

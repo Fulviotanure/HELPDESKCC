@@ -12,23 +12,28 @@ import { iniciais } from "@/lib/iniciais";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { opcoesDeDestino } from "@/modulos/chamados/destinos";
 import { catalogoParaFormulario, obterChamadoParaAgente } from "@/modulos/chamados/leitura";
-import { destinosPermitidos, ROTULO_URGENCIA, statusAberto, statusEncerrado } from "@/modulos/chamados/regras";
+import { ROTULO_URGENCIA, statusAberto, statusEncerrado } from "@/modulos/chamados/regras";
 import { paraCampoLocal } from "@/modulos/chamados/agendamento";
 import { candidatosASolicitante } from "@/modulos/chamados/solicitantes";
+import { TrilhaDoTicket } from "./TrilhaDoTicket";
 import {
   acaoAdicionarSolicitante,
   acaoAgendarRetorno,
   acaoAlterarDados,
-  acaoAlterarStatus,
   acaoAssumir,
+  acaoCriarRelacionado,
+  acaoDesvincular,
   acaoEncaminhar,
   acaoNotaInterna,
+  acaoRelacionar,
   acaoRemoverSolicitante,
   acaoResponder,
 } from "../acoes";
+import { BlocoRelacoes, MenuOpcoes } from "./RelacoesDoTicket";
 import { CaixaResposta } from "./CaixaResposta";
 import { FiltroConversa } from "./FiltroConversa";
-import { FormAgendamento, FormAtendimento, FormCancelar, FormDados, FormSolicitantes } from "./FormulariosLaterais";
+import { ConversaExpansivel } from "./ConversaExpansivel";
+import { FormAgendamento, FormAtendimento, FormDados, FormSolicitantes } from "./FormulariosLaterais";
 import { LinhaDoTempo } from "./LinhaDoTempo";
 
 export const metadata: Metadata = { title: "Ticket" };
@@ -80,8 +85,9 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
   const aberto = statusAberto(chamado.status);
 
   const adicionais = chamado.solicitantesAdicionais.map((s) => s.pessoa);
+  const telefone = chamado.solicitante.telefones.find((t) => t.tipo === "WHATSAPP") ?? chamado.solicitante.telefones[0];
   const [filas, catalogo, candidatos] = await Promise.all([
-    podeEditar && aberto ? opcoesDeDestino() : Promise.resolve([]),
+    podeEditar ? opcoesDeDestino() : Promise.resolve([]), // também a janela "Criar novo" pai/filho (D-118)
     podeEditar && !encerrado ? catalogoParaFormulario() : Promise.resolve(null),
     podeEditar && !encerrado
       ? candidatosASolicitante(autor, {
@@ -99,40 +105,44 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
     .find((i) => i.evento === "STATUS_ALTERADO" && typeof (i.depois as { nota?: unknown } | null)?.nota === "number")?.autor?.nome;
   const agora = new Date();
   const urgente = chamado.urgencia === "URGENTE";
-  const podeCancelar = podeEditar && destinosPermitidos(chamado.status).includes("CANCELADO");
+  // D-115: mensagens públicas e ações internas que a janela "Criar novo" oferece para levar ao ticket pai ou filho.
+  const itensParaLevar = chamado.interacoes.flatMap((i) => {
+    if (i.tipo === "EVENTO") return [];
+    const limpo = (i.texto ?? "").replace(/\s+/g, " ").trim();
+    return [{ id: i.id, tipo: i.tipo, autor: i.autor?.nome ?? "Sistema", resumo: limpo.length > 160 ? `${limpo.slice(0, 157)}…` : limpo, criadoEm: i.criadoEm }];
+  });
 
   return (
     <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <RegistrarAba numero={chamado.numero} assunto={chamado.assunto} />
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Trilha" className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-texto-secundario">
-          {chamado.organizacao && (
-            <>
-              <Link href={`/atendimento/organizacoes/${chamado.organizacao.id}`} className="truncate hover:text-link hover:underline">
-                {chamado.organizacao.nomeFantasia}
-              </Link>
-              <span aria-hidden="true">›</span>
-            </>
-          )}
-          <Link href={`/atendimento/pessoas/${chamado.solicitante.id}`} className="truncate hover:text-link hover:underline">
-            {chamado.solicitante.nome}
-          </Link>
-          <span aria-hidden="true">›</span>
-          <span className={`font-semibold ${urgente ? "text-erro" : "text-texto"}`}>#{chamado.numero}</span>
-        </nav>
+      <header data-empurrar="" className="flex flex-wrap items-center justify-between gap-3">
+        <TrilhaDoTicket numero={chamado.numero} urgente={urgente} organizacao={chamado.organizacao} pessoa={chamado.solicitante} atual="ticket" />
         <div className="flex flex-wrap items-center gap-2">
           <SeloUrgencia urgencia={chamado.urgencia} />
           <SeloStatus status={chamado.status} />
+          {podeEditar && (
+            <MenuOpcoes
+              numero={chamado.numero}
+              assunto={chamado.assunto}
+              versao={chamado.versao}
+              temPai={!!chamado.pai}
+              itens={itensParaLevar}
+              filas={filas}
+              destinoAtual={chamado.responsavelId ? `pessoa:${chamado.equipeId}:${chamado.responsavelId}` : `fila:${chamado.equipeId}`}
+              rotuloDestino={chamado.responsavel ? `${chamado.responsavel.nome} · ${chamado.equipe.nome}` : `${chamado.equipe.nome} · sem agente`}
+              acaoRelacionar={acaoRelacionar.bind(null, chamado.id)}
+              acaoCriar={acaoCriarRelacionado.bind(null, chamado.id)}
+            />
+          )}
         </div>
       </header>
 
       <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
         {/* Coluna da conversa (à direita na tela larga, primeiro no celular) */}
-        <section
+        <ConversaExpansivel
           className={`relative flex min-w-0 flex-col rounded-cartao border bg-superficie lg:order-2 lg:min-h-0 lg:flex-1 ${urgente ? "border-erro" : "border-borda"}`}
-          aria-label="Conversa"
         >
-          <div className="border-b border-borda px-4 py-3">
+          <div className="border-b border-borda py-3 pl-4 pr-14">
             <h1 className="text-lg font-semibold">{chamado.assunto}</h1>
             <p className="text-xs text-texto-secundario">
               Aberto {chamado.criadoPor && chamado.criadoPorId !== chamado.solicitanteId ? `por ${chamado.criadoPor.nome} ` : ""}para{" "}
@@ -157,24 +167,25 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
               encerrado={encerrado}
             />
           )}
-        </section>
+        </ConversaExpansivel>
 
         {/* Coluna dos dados (à esquerda na tela larga, como no Movidesk) */}
-        <aside className="space-y-4 lg:order-1 lg:w-96 lg:shrink-0 lg:overflow-y-auto lg:pr-1" aria-label="Dados do ticket">
+        <aside data-empurrar="" className="space-y-4 lg:relative lg:order-1 lg:w-96 lg:shrink-0 lg:overflow-y-auto lg:pr-1" aria-label="Dados do ticket">
           <Bloco titulo="Solicitante">
             <div className="mb-2 flex items-center gap-3">
               <span aria-hidden="true" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-selecao text-[15px] font-bold text-link">
                 {iniciais(chamado.solicitante.nome)}
               </span>
               <div className="min-w-0 flex-1">
-                <Link href={`/atendimento/pessoas/${chamado.solicitante.id}`} className="block truncate text-[15px] font-bold text-link hover:underline">
+                <Link href={`/atendimento/tickets/${chamado.numero}/pessoa/${chamado.solicitante.id}`} className="block truncate text-[15px] font-bold text-link hover:underline">
                   {chamado.solicitante.nome}
                 </Link>
                 <span className="block truncate text-[13px] text-texto-secundario">{chamado.solicitante.email ?? "sem e-mail"}</span>
+                {/* D-109: telefone logo abaixo do e-mail; o de WhatsApp primeiro (canal futuro pela API oficial). */}
+                <span className="block truncate text-[13px] text-texto-secundario">{telefone ? `${telefone.numero}${telefone.tipo === "WHATSAPP" ? " (WhatsApp)" : ""}` : "sem telefone"}</span>
               </div>
             </div>
             <dl>
-              {chamado.solicitante.telefones[0] && <Item rotulo="Telefone">{chamado.solicitante.telefones[0].numero}</Item>}
               {chamado.organizacao?.classificacao && <Item rotulo="Classificação">{chamado.organizacao.classificacao.nome}</Item>}
             </dl>
             {podeEditar && !encerrado ? (
@@ -192,7 +203,7 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
                   <ul className="space-y-1 text-sm">
                     {adicionais.map((p) => (
                       <li key={p.id}>
-                        <Link href={`/atendimento/pessoas/${p.id}`} className="text-link hover:underline">
+                        <Link href={`/atendimento/tickets/${chamado.numero}/pessoa/${p.id}`} className="text-link hover:underline">
                           {p.nome}
                         </Link>
                       </li>
@@ -242,7 +253,6 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
                     servicoId: chamado.servicoId,
                     urgencia: chamado.urgencia,
                     assunto: chamado.assunto,
-                    justificativa: chamado.justificativa ?? "",
                     valores: Object.fromEntries(chamado.valores.map((v) => [v.campoId, v.valor])),
                   }}
                   servicos={catalogo.servicos}
@@ -269,7 +279,7 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
                     versao={chamado.versao}
                     atual={{ campo: chamado.agendadoPara ? paraCampoLocal(chamado.agendadoPara) : null, texto: chamado.agendadoPara ? <Agendamento quando={chamado.agendadoPara} agora={agora} /> : null }}
                     minimo={paraCampoLocal(agora)}
-                    semAgente={!chamado.responsavelId}
+                    semAgente={!chamado.responsavelId && chamado.status !== "NOVO"}
                   />
                 ) : (
                   chamado.agendadoPara && (
@@ -288,10 +298,18 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
               {chamado.resolvidoEm && <Item rotulo="Resolvido em">{formatarDataHora(chamado.resolvidoEm)}</Item>}
               {chamado.fechadoEm && <Item rotulo="Fechado em">{formatarDataHora(chamado.fechadoEm)}</Item>}
             </dl>
-            {/* D-079: sem agente o status não muda (o servidor também recusa); cancelar é mudança de status. */}
-            {podeCancelar && chamado.responsavelId && <FormCancelar key={chamado.versao} acao={acaoAlterarStatus.bind(null, chamado.id)} versao={chamado.versao} />}
-            {podeCancelar && !chamado.responsavelId && <p className="mt-3 text-xs text-texto-secundario">Assuma o ticket para mudar o status ou cancelar.</p>}
           </Bloco>
+          {(chamado.pai || chamado.filhos.length > 0) && (
+            <Bloco titulo="Tickets relacionados">
+              <BlocoRelacoes
+                key={chamado.versao}
+                pai={chamado.pai}
+                filhos={chamado.filhos}
+                versao={chamado.versao}
+                acaoDesvincular={podeEditar ? acaoDesvincular.bind(null, chamado.id) : undefined}
+              />
+            </Bloco>
+          )}
           {chamado.avaliacaoNota !== null && (
             <Bloco titulo="Avaliação do cliente">
               <p className="text-2xl font-semibold">

@@ -11,8 +11,13 @@ export const ROTULO_STATUS: Record<StatusChamado, string> = {
   AGUARDANDO_CLIENTE: "Aguardando cliente",
   RESOLVIDO: "Resolvido",
   FECHADO: "Fechado",
-  CANCELADO: "Cancelado",
 };
+
+/**
+ * Rótulos para eventos antigos da linha do tempo (imutável): antes da D-117 existia o status Cancelado, e os eventos
+ * daquela época continuam dizendo isso.
+ */
+export const ROTULO_STATUS_HISTORICO: Record<string, string> = { ...ROTULO_STATUS, CANCELADO: "Cancelado" };
 
 /** Rótulo mostrado ao cliente no portal (documentação central 5.2). */
 export const ROTULO_STATUS_PORTAL: Record<StatusChamado, string> = {
@@ -21,8 +26,10 @@ export const ROTULO_STATUS_PORTAL: Record<StatusChamado, string> = {
   AGUARDANDO_CLIENTE: "Aguardando sua resposta",
   RESOLVIDO: "Resolvido",
   FECHADO: "Fechado",
-  CANCELADO: "Cancelado",
 };
+
+/** Para eventos antigos da linha do tempo no portal (antes da D-117 existia Cancelado). */
+export const ROTULO_STATUS_PORTAL_HISTORICO: Record<string, string> = { ...ROTULO_STATUS_PORTAL, CANCELADO: "Cancelado" };
 
 export const ROTULO_URGENCIA: Record<UrgenciaChamado, string> = {
   NORMAL: "Normal",
@@ -36,33 +43,34 @@ export const ROTULO_ORIGEM: Record<OrigemChamado, string> = {
   PORTAL: "Portal",
   EMAIL: "E-mail",
   WHATSAPP: "WhatsApp",
-  TELEFONE: "Telefone",
-  API: "API",
-  INTERNO: "Interno",
+  INTERNO: "Sistema",
 };
 
 /**
- * Canal mostrado em cada mensagem da conversa (D-064): "E-mail" quando veio por e-mail; WhatsApp e Telefone quando
- * o agente registrou por esses meios; todo o resto (portal, atendimento, sem valor) é "Sistema".
+ * Canal mostrado em cada mensagem da conversa (D-064): "E-mail" ou "WhatsApp" quando veio por esses canais; todo o resto
+ * (portal, atendimento, sem valor) é "Sistema".
  */
 export function rotuloDoCanal(origem: OrigemChamado | null | undefined): string {
-  if (origem === "EMAIL" || origem === "WHATSAPP" || origem === "TELEFONE") return ROTULO_ORIGEM[origem];
+  if (origem === "EMAIL" || origem === "WHATSAPP") return ROTULO_ORIGEM[origem];
   return "Sistema";
 }
 
 /** D-050: só Normal e Urgente; qualquer agente com chamados.editar marca; o cliente não escolhe (entra Normal). */
 export const URGENCIAS = ["NORMAL", "URGENTE"] as const satisfies UrgenciaChamado[];
-export const STATUS = ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "FECHADO", "CANCELADO"] as const;
-/** Origens que o agente escolhe ao abrir pelo atendimento (portal e API têm caminhos próprios). */
-export const ORIGENS_DO_AGENTE = ["TELEFONE", "WHATSAPP", "EMAIL", "INTERNO"] as const satisfies OrigemChamado[];
+export const STATUS = ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "FECHADO"] as const;
+/**
+ * Origens aceitas por abrirChamado (D-109). A tela do agente não escolhe: sempre INTERNO ("Sistema"). EMAIL e WHATSAPP ficam
+ * para a entrada automática desses canais (fase do e-mail e API oficial do WhatsApp). O portal tem caminho próprio.
+ */
+export const ORIGENS_DO_AGENTE = ["INTERNO", "EMAIL", "WHATSAPP"] as const satisfies OrigemChamado[];
 
 export function statusAberto(s: StatusChamado): boolean {
   return s === "NOVO" || s === "EM_ATENDIMENTO" || s === "AGUARDANDO_CLIENTE";
 }
 
-/** Fechado e cancelado só aceitam nota interna. */
+/** Fechado só aceita nota interna. Um ticket nunca é cancelado nem apagado: é encerrado (Fechado) e fica arquivado (D-117). */
 export function statusEncerrado(s: StatusChamado): boolean {
-  return s === "FECHADO" || s === "CANCELADO";
+  return s === "FECHADO";
 }
 
 /**
@@ -70,12 +78,11 @@ export function statusEncerrado(s: StatusChamado): boolean {
  * (Etapa 3) ou da pesquisa/30 dias (Etapa 5); NOVO nunca é escolhido.
  */
 const TRANSICOES_DO_AGENTE: Record<StatusChamado, readonly StatusChamado[]> = {
-  NOVO: ["EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "CANCELADO"],
-  EM_ATENDIMENTO: ["AGUARDANDO_CLIENTE", "RESOLVIDO", "CANCELADO"],
-  AGUARDANDO_CLIENTE: ["EM_ATENDIMENTO", "RESOLVIDO", "CANCELADO"],
+  NOVO: ["EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO"],
+  EM_ATENDIMENTO: ["AGUARDANDO_CLIENTE", "RESOLVIDO"],
+  AGUARDANDO_CLIENTE: ["EM_ATENDIMENTO", "RESOLVIDO"],
   RESOLVIDO: ["EM_ATENDIMENTO"],
   FECHADO: [],
-  CANCELADO: [],
 };
 
 export function transicaoPermitida(de: StatusChamado, para: StatusChamado): boolean {
@@ -99,7 +106,6 @@ export const LIMITES = {
   assuntoMax: 150,
   descricaoMax: 20_000,
   mensagemMax: 20_000,
-  motivoMin: 5,
   tagMax: 50,
   tagsPorChamado: 10,
   /** Solicitantes além do principal (D-058). */

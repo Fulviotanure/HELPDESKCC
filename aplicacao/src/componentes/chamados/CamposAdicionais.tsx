@@ -6,10 +6,13 @@ export function CamposAdicionais({
   campos,
   valores,
   erros,
+  salvarAoEscolher = false,
 }: {
   campos: CampoDoServico[];
   valores: Record<string, string>;
   erros: Record<string, string>;
+  /** Envia o formulário ao escolher numa lista (formulário que salva ao mudar, D-100). */
+  salvarAoEscolher?: boolean;
 }) {
   if (!campos.length) return null;
   return (
@@ -27,7 +30,7 @@ export function CamposAdicionais({
               vazio="—"
               opcoes={c.opcoes.map((o) => ({ valor: o, rotulo: o }))}
               erro={erros[id]}
-              required={c.obrigatorio}
+              enviarAoEscolher={salvarAoEscolher}
             />
           );
         }

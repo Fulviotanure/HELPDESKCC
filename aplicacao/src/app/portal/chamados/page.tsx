@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Paginacao } from "@/componentes/Paginacao";
 import { ListaChamados } from "@/componentes/portal/ListaChamados";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import { exigirPortal } from "@/modulos/acesso/sessao";
 import { FILTROS_STATUS_PORTAL, listarChamadosDoCliente } from "@/modulos/chamados/cliente";
 
@@ -45,17 +46,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/portal/cha
           Buscar
           <input name="busca" type="search" defaultValue={filtros.busca} maxLength={150} placeholder="Número ou assunto" className={caixa} />
         </label>
-        <label className="block text-sm font-medium">
-          Situação
-          <select name="status" defaultValue={filtros.status in FILTROS_STATUS_PORTAL ? filtros.status : ""} className={caixa}>
-            <option value="">Todas</option>
-            {Object.entries(FILTROS_STATUS_PORTAL).map(([valor, f]) => (
-              <option key={valor} value={valor}>
-                {f.rotulo}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelecaoCampo
+          key={`status-${filtros.status}`}
+          rotulo="Situação"
+          name="status"
+          valorInicial={filtros.status in FILTROS_STATUS_PORTAL ? filtros.status : ""}
+          vazio="Todas"
+          opcoes={Object.entries(FILTROS_STATUS_PORTAL).map(([valor, f]) => ({ valor, rotulo: f.rotulo }))}
+        />
         <button type="submit" className="rounded-campo bg-primaria px-4 py-2 text-sm font-semibold text-primaria-texto hover:bg-primaria-hover">
           Filtrar
         </button>

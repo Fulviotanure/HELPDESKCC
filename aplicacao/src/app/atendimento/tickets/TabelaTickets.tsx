@@ -30,6 +30,8 @@ export interface LinhaTabela {
   id: string;
   numero: number;
   versao: number;
+  /** Agente atual (para confirmar antes de assumir o ticket de outro, D-108). */
+  responsavel?: { id: string; nome: string } | null;
   /** D-050: linha marcada em vermelho (faixa à esquerda e fundo leve). */
   urgente: boolean;
   /** Tela do ticket: clicar em qualquer ponto da linha abre (o link do assunto continua para teclado e leitor de tela). */
@@ -72,6 +74,8 @@ export function TabelaTickets({
     else router.push(href);
   };
   const todos = linhas.length > 0 && linhas.every((l) => selecionados.has(l.id));
+  // Só as marcadas que ainda estão na lista, com a versão que ela mostra (D-107).
+  const marcadas = linhas.filter((l) => selecionados.has(l.id));
   const alternar = (id: string) => {
     const novo = new Set(selecionados);
     if (novo.has(id)) novo.delete(id);
@@ -82,7 +86,15 @@ export function TabelaTickets({
   return (
     <section aria-label="Lista de tickets" className="overflow-hidden rounded-cartao border border-borda bg-superficie shadow-cartao">
       {barra && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda px-4 py-3">{barra}</div>}
-      {lote && selecionados.size > 0 && <BarraLote ids={[...selecionados]} opcoes={lote} aoTerminar={() => setSelecionados(new Set())} />}
+      {lote && marcadas.length > 0 && (
+        <BarraLote
+          ids={marcadas.map((l) => l.id)}
+          versoes={Object.fromEntries(marcadas.map((l) => [l.id, l.versao]))}
+          deOutros={marcadas.filter((l) => l.responsavel && l.responsavel.id !== lote.meuId).map((l) => `#${l.numero} (${l.responsavel?.nome})`)}
+          opcoes={lote}
+          aoTerminar={() => setSelecionados(new Set())}
+        />
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-borda bg-fundo text-xs font-bold uppercase tracking-[0.05em] text-texto-secundario">

@@ -1,6 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { type EstadoFormulario, MensagemEstado } from "@/componentes/formulario";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 
 type Acao = (estado: EstadoFormulario, dados: FormData) => Promise<EstadoFormulario>;
 
@@ -12,20 +13,13 @@ export function FormularioPerfil({ acao, perfilAtual, perfis }: { acao: Acao; pe
   return (
     <form action={enviar} className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-sm font-medium">
-          Perfil de acesso
-          <select
-            name="perfilAcessoId"
-            defaultValue={perfilAtual}
-            className="mt-1 block rounded-campo border border-borda-forte bg-superficie px-3 py-2 text-sm"
-          >
-            {perfis.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nome}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelecaoCampo
+          rotulo="Perfil de acesso"
+          name="perfilAcessoId"
+          className="w-64"
+          valorInicial={perfilAtual}
+          opcoes={perfis.map((p) => ({ valor: p.id, rotulo: p.nome }))}
+        />
         <button type="submit" disabled={pendente} className={`${botao} bg-primaria text-primaria-texto hover:bg-primaria-hover`}>
           Alterar perfil
         </button>

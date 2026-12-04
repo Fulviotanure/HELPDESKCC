@@ -8,7 +8,7 @@ import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { avisosDeAgendamento, contarAgendamentos } from "./agendamento-leitura";
 import { chamadoParaCliente, linhaDoTempoDoCliente } from "./cliente";
-import { abrirChamado, agendarRetorno, alterarStatus, assumir, aprovarSolucao, encaminhar, MENSAGEM_VERSAO, responder } from "./servico";
+import { abrirChamado, agendarRetorno, assumir, aprovarSolucao, encaminhar, MENSAGEM_VERSAO, responder } from "./servico";
 import { listarChamadosDaVisao } from "./visoes/consulta";
 import { VISOES_DE_FABRICA } from "./visoes/definicoes";
 import { validarFiltro } from "./visoes/validacao";
@@ -46,7 +46,6 @@ async function ticket(quem: PessoaLogada = n1, assumido = true) {
     servicoId,
     assunto: `Ticket da agenda ${sufixo()}`,
     descricao: "Descrição fictícia.",
-    origem: "TELEFONE",
   });
   if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
   if (assumido) await assumir(quem, r.id);
@@ -112,7 +111,9 @@ describe("agendar e retirar", () => {
   });
 
   it("recusa sem agente, no passado, depois de um ano, ticket encerrado, sem permissão e com versão velha", async () => {
+    // Em ticket Novo agendar atribui o ticket a quem agenda; a recusa vale para ticket sem agente fora de Novo (legado).
     const semAgente = await ticket(n1, false);
+    await banco.chamado.update({ where: { id: semAgente.id }, data: { status: "AGUARDANDO_CLIENTE" } });
     await expect(agendarRetorno(n1, semAgente.id, daqui(5))).rejects.toThrow(/Defina o agente/);
 
     const c = await ticket();
@@ -125,10 +126,9 @@ describe("agendar e retirar", () => {
     await expect(agendarRetorno(n1, "nao-e-uuid", daqui(5))).rejects.toThrow(/não encontrado/);
     expect((await ler(c.id)).agendadoPara).toBeNull();
 
-    const cancelado = await ticket();
-    await assumir(n1, cancelado.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, cancelado.id, "CANCELADO", { motivo: "Cancelado no teste da agenda." });
-    await expect(agendarRetorno(n1, cancelado.id, daqui(5))).rejects.toThrow(/Só ticket aberto/);
+    const fechado = await ticket();
+    await banco.chamado.update({ where: { id: fechado.id }, data: { status: "FECHADO", fechadoEm: new Date() } });
+    await expect(agendarRetorno(n1, fechado.id, daqui(5))).rejects.toThrow(/Só ticket aberto/);
   });
 });
 
@@ -142,19 +142,12 @@ describe("quando o agendamento acaba (D-070)", () => {
     expect(await eventos(c.id, "AGENDAMENTO_REMOVIDO")).toHaveLength(0);
   });
 
-  it("resolver, cancelar ou fechar tiram, com o motivo no histórico", async () => {
+  it("resolver ou fechar tiram, com o motivo no histórico", async () => {
     const resolvido = await ticket();
     await agendarRetorno(n1, resolvido.id, daqui(8));
     await responder(n1, resolvido.id, "Pronto, resolvido.", "RESOLVER");
     expect((await ler(resolvido.id)).agendadoPara).toBeNull();
     expect((await eventos(resolvido.id, "AGENDAMENTO_REMOVIDO"))[0]).toMatchObject({ depois: { motivo: "ticket resolvido" } });
-
-    const cancelado = await ticket();
-    await agendarRetorno(n1, cancelado.id, daqui(8));
-    await assumir(n1, cancelado.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, cancelado.id, "CANCELADO", { motivo: "Cancelado a pedido do cliente." });
-    expect((await ler(cancelado.id)).agendadoPara).toBeNull();
-    expect((await eventos(cancelado.id, "AGENDAMENTO_REMOVIDO"))[0]).toMatchObject({ depois: { motivo: "ticket cancelado" } });
 
     // fechado: o cliente aprova a solução; qualquer resquício do agendamento sai (aqui forçado direto no banco)
     const fechado = await ticket();
@@ -262,7 +255,7 @@ async function agente_(equipeId: string) {
 describe("sino: limites (auditoria da fase 5, B8)", () => {
   it("muitos atrasados não escondem os retornos de hoje e de amanhã", async () => {
     const agente = await agente_(filaId);
-    const comum = { solicitanteId: clienteId, organizacaoId: orgId, equipeId: filaId, responsavelId: agente.id, status: "EM_ATENDIMENTO" as const, descricao: "x", origem: "TELEFONE" as const };
+    const comum = { solicitanteId: clienteId, organizacaoId: orgId, equipeId: filaId, responsavelId: agente.id, status: "EM_ATENDIMENTO" as const, descricao: "x", origem: "INTERNO" as const };
     await banco.chamado.createMany({
       data: Array.from({ length: 25 }, (_, i) => ({ ...comum, assunto: `Atrasado do sino ${i} ${sufixo()}`, agendadoPara: daqui(-(i + 1)) })),
     });

@@ -5,20 +5,23 @@ import { formatarDataHora } from "@/lib/datas";
 import { ErroValidacao } from "@/lib/erros";
 import { type AutorDaAcao, ErroPermissao, garantirPermissao } from "@/modulos/permissoes/regras";
 import { ROTULO_ORIGEM, ROTULO_STATUS, ROTULO_URGENCIA } from "./regras";
-import { alterarStatus, assumir, type Destino, encaminhar } from "./servico";
+import { alterarStatus, assumir, type Destino, encaminhar, MENSAGEM_VERSAO } from "./servico";
 
 /**
  * Ações em lote e exportação CSV (especificação 02, seção 5.4; critérios 11 e 12). Cada chamado passa pelas mesmas
  * regras da ação individual; o resultado diz quantos foram alterados e quais falharam e por quê.
+ * D-107 (auditoria B4): com `versoes` (id → versão que a lista mostrou), o ticket alterado por outra pessoa depois que a lista
+ * foi aberta não é tocado e entra nas falhas; os outros seguem.
  */
 
 const UUID = /^[0-9a-f-]{36}$/i;
 export const LIMITE_LOTE = 100;
+export const MENSAGEM_VERSAO_LOTE = "alterado por outra pessoa depois que a lista foi aberta; confira e tente de novo.";
 
 export type OperacaoLote =
   | { tipo: "assumir" }
   | { tipo: "encaminhar"; destino: Destino }
-  | { tipo: "status"; status: StatusChamado; motivo?: string };
+  | { tipo: "status"; status: StatusChamado };
 
 export interface ResultadoLote {
   alterados: number;
@@ -32,22 +35,36 @@ function validarIds(ids: unknown): string[] {
   return [...new Set(ids as string[])];
 }
 
-export async function executarEmLote(autor: AutorDaAcao, idsBrutos: unknown, operacao: OperacaoLote): Promise<ResultadoLote> {
+/** Versões vindas do navegador: um número inteiro não negativo para cada ticket escolhido. */
+function validarVersoes(versoes: unknown, ids: string[]): Map<string, number> {
+  if (!versoes || typeof versoes !== "object" || Array.isArray(versoes)) throw new ErroValidacao("Seleção inválida.");
+  const mapa = new Map<string, number>();
+  for (const id of ids) {
+    const v = (versoes as Record<string, unknown>)[id];
+    if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) throw new ErroValidacao("Seleção inválida.");
+    mapa.set(id, v);
+  }
+  return mapa;
+}
+
+export async function executarEmLote(autor: AutorDaAcao, idsBrutos: unknown, operacao: OperacaoLote, versoesBrutas?: unknown): Promise<ResultadoLote> {
   garantirPermissao(autor, "chamados.ver_todos"); // auditoria B12
   garantirPermissao(autor, "chamados.editar");
   const ids = validarIds(idsBrutos);
+  const versoes = versoesBrutas === undefined ? null : validarVersoes(versoesBrutas, ids);
   const numeros = new Map((await banco.chamado.findMany({ where: { id: { in: ids } }, select: { id: true, numero: true } })).map((c) => [c.id, c.numero]));
   const resultado: ResultadoLote = { alterados: 0, falhas: [] };
   for (const id of ids) {
+    const versao = versoes?.get(id);
     try {
-      if (operacao.tipo === "assumir") await assumir(autor, id);
-      else if (operacao.tipo === "encaminhar") await encaminhar(autor, id, operacao.destino);
-      else await alterarStatus(autor, id, operacao.status, { motivo: operacao.motivo });
+      if (operacao.tipo === "assumir") await assumir(autor, id, versao);
+      else if (operacao.tipo === "encaminhar") await encaminhar(autor, id, operacao.destino, versao);
+      else await alterarStatus(autor, id, operacao.status, { versao });
       resultado.alterados++;
     } catch (erro) {
       // Erro inesperado num ticket não derruba o lote nem esconde o que já foi alterado (auditoria B2).
       if (erro instanceof ErroValidacao || erro instanceof ErroPermissao) {
-        resultado.falhas.push({ numero: numeros.get(id) ?? null, motivo: erro.message });
+        resultado.falhas.push({ numero: numeros.get(id) ?? null, motivo: erro.message === MENSAGEM_VERSAO ? MENSAGEM_VERSAO_LOTE : erro.message });
       } else {
         console.error("Erro inesperado no lote", id, erro);
         resultado.falhas.push({ numero: numeros.get(id) ?? null, motivo: "Erro interno; tente de novo." });

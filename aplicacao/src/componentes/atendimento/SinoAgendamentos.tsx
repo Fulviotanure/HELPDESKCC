@@ -59,7 +59,7 @@ export function SinoAgendamentos({ inicial, hrefFila }: { inicial: AvisoDeAgenda
         <Icone nome="aviso" />
         {pedindo > 0 && <span aria-hidden="true" className="absolute right-2.5 top-2 size-[9px] rounded-full border-2 border-superficie bg-erro" />}
       </summary>
-      <div className="absolute right-0 top-12 z-50 w-[380px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-cartao border border-borda bg-superficie-elevada shadow-lg">
+      <div data-painel-menu="" className="absolute right-0 top-12 z-50 w-[380px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-cartao border border-borda bg-superficie-elevada shadow-lg">
         <p className="border-b border-borda px-4 py-2.5 font-bold">Retornos agendados</p>
         {avisos.length === 0 ? (
           <p className="px-4 py-5 text-texto-secundario">Nenhum retorno marcado para hoje ou amanhã, nem atrasado.</p>

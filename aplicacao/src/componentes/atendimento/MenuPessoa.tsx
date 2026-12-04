@@ -52,12 +52,11 @@ export async function MenuPessoa() {
       {opcoesFila.length > 0 && (
         <div className="border-b border-borda px-4 py-3">
           <SeletorFilaLista
-            id="fila-atual-menu"
             rotuloVisivel
             rotulo="Cargo"
             opcoes={opcoesFila}
             atual={fila.todas ? TODAS_AS_FILAS : (fila.atual?.id ?? "")}
-            className="h-10 w-full rounded-campo border border-borda-forte bg-superficie px-3 text-texto disabled:opacity-60"
+            className="w-full"
           />
         </div>
       )}

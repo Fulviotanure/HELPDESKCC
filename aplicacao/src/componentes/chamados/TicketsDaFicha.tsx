@@ -19,6 +19,7 @@ export function TicketsDaFicha({
   dados,
   coluna,
   rotulo,
+  aba = "tickets",
 }: {
   caminho: string;
   /** Itens da URL que continuam ao trocar de filtro ou de página (ex.: a busca de empresa na tela da pessoa). */
@@ -27,8 +28,10 @@ export function TicketsDaFicha({
   dados: PaginaDeTickets;
   coluna: "solicitante" | "empresa";
   rotulo: string;
+  /** Aba da ficha em que a lista está (?aba=), mantida ao trocar de filtro ou de página. */
+  aba?: string;
 }) {
-  const base = { ...parametros, aba: "tickets" };
+  const base = { ...parametros, aba };
   const href = (f: FiltroTickets) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...base, filtro: f === "todos" ? undefined : f })) if (v) q.set(k, v);

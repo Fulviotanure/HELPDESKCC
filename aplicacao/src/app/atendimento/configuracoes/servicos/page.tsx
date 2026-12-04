@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { BotaoAcao, FormularioLinha } from "@/componentes/FormularioLinha";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import { banco } from "@/lib/banco";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { PROFUNDIDADE_MAXIMA } from "@/modulos/chamados/arvore";
@@ -29,28 +30,22 @@ function CamposServico({
         <span className="block font-medium">Nome</span>
         <input name="nome" required maxLength={100} defaultValue={servico?.nome} className={`${campo} mt-1 w-56`} />
       </label>
-      <label className="text-sm">
-        <span className="block font-medium">Dentro de</span>
-        <select name="paiId" defaultValue={servico?.paiId ?? ""} className={`${campo} mt-1 w-64`}>
-          <option value="">(raiz do catálogo)</option>
-          {pais.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.caminho}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-sm">
-        <span className="block font-medium">Equipe responsável</span>
-        <select name="equipeId" defaultValue={servico?.equipeId ?? ""} className={`${campo} mt-1 w-48`}>
-          <option value="">—</option>
-          {equipes.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.nome}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelecaoCampo
+        rotulo="Dentro de"
+        name="paiId"
+        className="w-64"
+        valorInicial={servico?.paiId ?? ""}
+        vazio="(raiz do catálogo)"
+        opcoes={pais.map((p) => ({ valor: p.id, rotulo: p.caminho }))}
+      />
+      <SelecaoCampo
+        rotulo="Equipe responsável"
+        name="equipeId"
+        className="w-48"
+        valorInicial={servico?.equipeId ?? ""}
+        vazio="—"
+        opcoes={equipes.map((e) => ({ valor: e.id, rotulo: e.nome }))}
+      />
       <label className="w-full text-sm">
         <span className="block font-medium">Orientação ao cliente (aparece na abertura)</span>
         <textarea name="orientacao" rows={2} maxLength={2000} defaultValue={servico?.orientacao ?? ""} className={`${campo} mt-1 w-full`} />

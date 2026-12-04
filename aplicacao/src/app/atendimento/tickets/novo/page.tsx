@@ -3,50 +3,40 @@ import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { banco } from "@/lib/banco";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
-import { catalogoParaFormulario } from "@/modulos/chamados/leitura";
-import { ORIGENS_DO_AGENTE } from "@/modulos/chamados/regras";
 import { SITUACOES_QUE_IMPEDEM } from "@/modulos/chamados/solicitantes";
+import { formatarDocumento } from "@/modulos/documentos/cnpj-cpf";
 import { FILA_DE_ENTRADA } from "@/modulos/permissoes/fabrica";
 import { acaoAbrirChamado } from "../acoes";
-import { FormularioNovoTicket, type Solicitante } from "./FormularioNovoTicket";
+import { type ClienteDaLista, type EmpresaDaLista, FormularioNovoTicket } from "./FormularioNovoTicket";
 
 export const metadata: Metadata = { title: "Novo ticket" };
 
+/**
+ * Novo ticket pelo agente (D-119): só assunto e descrição. Aberto "como agente", o solicitante é quem está logado (ticket
+ * interno); "para um cliente", escolhe-se a empresa e depois o cliente dela. Entra em Novos na fila de entrada.
+ */
 async function Conteudo() {
-  const autor = await exigirPermissao("chamados.editar");
-  const [pessoas, catalogo] = await Promise.all([
-    banco.pessoa.findMany({
-      where: { excluidoEm: null, tipo: { not: null }, situacaoAcesso: { notIn: ["BLOQUEADA", "RECUSADA"] } },
-      orderBy: { nome: "asc" },
-      take: 2000,
-      select: {
-        id: true,
-        nome: true,
-        tipo: true,
-        situacaoAcesso: true,
-        vinculos: { where: { organizacao: { excluidoEm: null } }, select: { organizacao: { select: { id: true, nomeFantasia: true } } } },
-      },
+  await exigirPermissao("chamados.editar");
+  const [empresas, clientes] = await Promise.all([
+    banco.organizacao.findMany({
+      where: { tipo: "EMPRESA", excluidoEm: null },
+      orderBy: { nomeFantasia: "asc" },
+      take: 5000,
+      select: { id: true, nomeFantasia: true, cnpjCpf: true },
     }),
-    catalogoParaFormulario(),
+    banco.pessoa.findMany({
+      where: { excluidoEm: null, tipo: "CLIENTE", situacaoAcesso: { notIn: SITUACOES_QUE_IMPEDEM } },
+      orderBy: { nome: "asc" },
+      take: 10000,
+      select: { id: true, nome: true, email: true, vinculos: { where: { organizacao: { excluidoEm: null } }, select: { organizacaoId: true } } },
+    }),
   ]);
-  const solicitantes: Solicitante[] = pessoas.map((p) => ({
-    id: p.id,
-    nome: p.nome,
-    tipo: p.tipo === "AGENTE" ? "AGENTE" : "CLIENTE",
-    elegivel: !SITUACOES_QUE_IMPEDEM.includes(p.situacaoAcesso),
-    organizacoes: p.vinculos.map((v) => ({ id: v.organizacao.id, nome: v.organizacao.nomeFantasia })),
-  }));
+  const listaEmpresas: EmpresaDaLista[] = empresas.map((e) => ({ id: e.id, nome: e.nomeFantasia, cnpj: e.cnpjCpf ? formatarDocumento(e.cnpjCpf) : "" }));
+  const listaClientes: ClienteDaLista[] = clientes.map((c) => ({ id: c.id, nome: c.nome, email: c.email, empresas: c.vinculos.map((v) => v.organizacaoId) }));
   return (
     <section className="rounded-cartao border border-borda bg-superficie p-6">
-      <p className="mb-4 text-sm text-texto-secundario">O ticket entra na fila {FILA_DE_ENTRADA}, em “Novos”.</p>
-      <FormularioNovoTicket
-        acao={acaoAbrirChamado}
-        solicitantes={solicitantes}
-        servicos={catalogo.servicos}
-        camposPorServico={catalogo.camposPorServico}
-        origens={[...ORIGENS_DO_AGENTE]}
-        podeAcrescentarSolicitantes={autor.permissoes.has("chamados.ver_todos")}
-      />
+      <p className="mb-4 text-sm text-texto-secundario">O ticket entra na fila {FILA_DE_ENTRADA}, em “Novos”, e abre numa aba assim que for criado.</p>
+      <FormularioNovoTicket acao={acaoAbrirChamado} empresas={listaEmpresas} clientes={listaClientes} />
     </section>
   );
 }

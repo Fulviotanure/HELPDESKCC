@@ -55,9 +55,8 @@ export function FormularioPessoa({
             rotulo="Perfil de acesso *"
             id="perfilAcessoId"
             value={perfilId}
-            onChange={(ev) => setPerfilId(ev.currentTarget.value)}
+            aoEscolher={setPerfilId}
             vazio="Escolha…"
-            required
             opcoes={perfis.map((p) => ({ valor: p.id, rotulo: `${p.nome} (${p.tipo === "AGENTE" ? "agente" : "cliente"})` }))}
             erro={e.perfilAcessoId}
           />
@@ -68,7 +67,7 @@ export function FormularioPessoa({
           rotulo="Classificação"
           id="classificacaoId"
           value={classificacaoId}
-          onChange={(ev) => setClassificacaoId(ev.currentTarget.value)}
+          aoEscolher={setClassificacaoId}
           vazio="—"
           opcoes={classificacoes.map((c) => ({ valor: c.id, rotulo: c.nome }))}
           erro={e.classificacaoId}

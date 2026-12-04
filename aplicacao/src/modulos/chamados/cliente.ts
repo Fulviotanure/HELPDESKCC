@@ -4,7 +4,7 @@ import type { StatusChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { lerNumeroChamado } from "./numero";
-import { REGEX_UUID, ROTULO_STATUS_PORTAL } from "./regras";
+import { REGEX_UUID, ROTULO_STATUS_PORTAL, ROTULO_STATUS_PORTAL_HISTORICO } from "./regras";
 
 /**
  * Única porta de leitura de um chamado para o cliente (critério 6). Lista fechada de campos (`select`), nunca
@@ -29,12 +29,14 @@ export interface ChamadoParaCliente {
   responsavel: string | null;
   justificativa: string | null;
   campos: { nome: string; valor: string }[];
+  /** Ticket pai e filhos diretos (D-112), só os que este cliente também pode ver. */
+  relacionados: { numero: number; assunto: string; status: string; relacao: "pai" | "filho" }[];
   criadoEm: Date;
   atualizadoEm: Date;
 }
 
 export type ItemLinhaDoTempoCliente =
-  | { tipo: "mensagem"; id: string; texto: string; html: string | null; autor: string; daEquipe: boolean; criadoEm: Date }
+  | { tipo: "mensagem"; id: string; texto: string; html: string | null; autor: string; daEquipe: boolean; criadoEm: Date; copiada: boolean }
   | { tipo: "status"; id: string; rotulo: string; criadoEm: Date };
 
 /**
@@ -159,9 +161,17 @@ export async function chamadoParaCliente(clienteId: string, chamadoId: string): 
       servico: { select: { nome: true } },
       responsavel: { select: { nome: true } },
       valores: { where: { campo: { visivelCliente: true } }, select: { valor: true, campo: { select: { nome: true } } } },
+      pai: { select: { id: true, numero: true, assunto: true, status: true } },
+      filhos: { orderBy: { numero: "asc" }, select: { id: true, numero: true, assunto: true, status: true } },
     },
   });
   if (!c) return null;
+  // D-112: o cliente vê a ligação só com tickets que ele também pode abrir (interno ou de outra empresa não aparece).
+  const candidatos = [...(c.pai ? [{ ...c.pai, relacao: "pai" as const }] : []), ...c.filhos.map((f) => ({ ...f, relacao: "filho" as const }))];
+  const relacionados: ChamadoParaCliente["relacionados"] = [];
+  for (const r of candidatos) {
+    if (await papelDoCliente(clienteId, r.id)) relacionados.push({ numero: r.numero, assunto: r.assunto, status: ROTULO_STATUS_PORTAL[r.status], relacao: r.relacao });
+  }
   return {
     id: chamadoId,
     numero: c.numero,
@@ -174,6 +184,7 @@ export async function chamadoParaCliente(clienteId: string, chamadoId: string): 
     responsavel: c.responsavel?.nome ?? null,
     justificativa: c.justificativa,
     campos: c.valores.map((v) => ({ nome: v.campo.nome, valor: v.valor })),
+    relacionados,
     criadoEm: c.criadoEm,
     atualizadoEm: c.atualizadoEm,
   };
@@ -186,16 +197,16 @@ export async function linhaDoTempoDoCliente(clienteId: string, chamadoId: string
     banco.interacao.findMany({
       where: { chamadoId, OR: [{ tipo: "MENSAGEM_PUBLICA" }, { tipo: "EVENTO", evento: "STATUS_ALTERADO" }] },
       orderBy: { criadoEm: "asc" },
-      select: { id: true, tipo: true, texto: true, html: true, depois: true, criadoEm: true, autorId: true, autor: { select: { nome: true, tipo: true } } },
+      select: { id: true, tipo: true, texto: true, html: true, depois: true, criadoEm: true, autorId: true, copiadaDeChamadoId: true, autor: { select: { nome: true, tipo: true } } },
     }),
     banco.chamado.findUniqueOrThrow({ where: { id: chamadoId }, select: { solicitanteId: true } }),
   ]);
   return itens.flatMap((i): ItemLinhaDoTempoCliente[] => {
     if (i.tipo === "MENSAGEM_PUBLICA") {
-      return [{ tipo: "mensagem", id: i.id, texto: i.texto ?? "", html: i.html, autor: i.autor?.nome ?? "", daEquipe: i.autor?.tipo === "AGENTE" && i.autorId !== chamado.solicitanteId, criadoEm: i.criadoEm }];
+      return [{ tipo: "mensagem", id: i.id, texto: i.texto ?? "", html: i.html, autor: i.autor?.nome ?? "", daEquipe: i.autor?.tipo === "AGENTE" && i.autorId !== chamado.solicitanteId, criadoEm: i.criadoEm, copiada: i.copiadaDeChamadoId !== null }];
     }
-    const status = (i.depois as { status?: StatusChamado } | null)?.status;
-    return status && status in ROTULO_STATUS_PORTAL ? [{ tipo: "status", id: i.id, rotulo: ROTULO_STATUS_PORTAL[status], criadoEm: i.criadoEm }] : [];
+    const status = (i.depois as { status?: string } | null)?.status;
+    return status && status in ROTULO_STATUS_PORTAL_HISTORICO ? [{ tipo: "status", id: i.id, rotulo: ROTULO_STATUS_PORTAL_HISTORICO[status], criadoEm: i.criadoEm }] : [];
   });
 }
 
@@ -207,7 +218,6 @@ export const FILTROS_STATUS_PORTAL = {
   aguardando: { rotulo: "Aguardando sua resposta", status: ["AGUARDANDO_CLIENTE"] },
   resolvidos: { rotulo: "Resolvidos", status: ["RESOLVIDO"] },
   fechados: { rotulo: "Fechados", status: ["FECHADO"] },
-  cancelados: { rotulo: "Cancelados", status: ["CANCELADO"] },
 } as const satisfies Record<string, { rotulo: string; status: StatusChamado[] }>;
 export type FiltroStatusPortal = keyof typeof FILTROS_STATUS_PORTAL;
 
@@ -354,12 +364,12 @@ export async function inicioDoCliente(clienteId: string): Promise<InicioCliente 
 
 export type FiltroInicioCliente = "todos" | "abertos" | "respondidos" | "a-avaliar" | "finalizados";
 
-/** Abertos: com a equipe. Respondidos: a equipe respondeu e espera o cliente. A avaliar: resolvido, aguardando aprovação. Finalizados: fechado ou cancelado. */
+/** Abertos: com a equipe. Respondidos: a equipe respondeu e espera o cliente. A avaliar: resolvido, aguardando aprovação. Finalizados: fechado. */
 const STATUS_DO_FILTRO: Record<Exclude<FiltroInicioCliente, "todos">, StatusChamado[]> = {
   abertos: ["NOVO", "EM_ATENDIMENTO"],
   respondidos: ["AGUARDANDO_CLIENTE"],
   "a-avaliar": ["RESOLVIDO"],
-  finalizados: ["FECHADO", "CANCELADO"],
+  finalizados: ["FECHADO"],
 };
 const ITENS_NO_INICIO = 50;
 

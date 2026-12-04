@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import type { OrigemChamado, StatusChamado, UrgenciaChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
+import { STATUS } from "../regras";
 import { escaparLike, ITENS_POR_PAGINA } from "@/lib/busca";
 import { ErroValidacao } from "@/lib/erros";
 import { type AutorDaAcao, garantirPermissao } from "@/modulos/permissoes/regras";
@@ -42,7 +43,8 @@ function inicioDoDia(data: string) {
 async function condicaoParaWhere(c: Condicao, ctx: ContextoVisao, servicos: () => Promise<{ id: string; paiId: string | null }[]>): Promise<Prisma.ChamadoWhereInput> {
   switch (c.campo) {
     case "status":
-      return { status: { in: c.valores as StatusChamado[] } };
+      // Status que deixou de existir (Cancelado, D-117) numa visão antiga é ignorado.
+      return { status: { in: c.valores.filter((v): v is StatusChamado => (STATUS as readonly string[]).includes(v)) } };
     case "urgencia":
       return { urgencia: { in: c.valores as UrgenciaChamado[] } };
     case "origem":
@@ -176,6 +178,7 @@ export const SELECAO_LISTA = {
   fechadoEm: true,
   versao: true,
   agendadoPara: true,
+  responsavelId: true,
   solicitante: { select: { nome: true } },
   organizacao: { select: { nomeFantasia: true } },
   responsavel: { select: { nome: true } },

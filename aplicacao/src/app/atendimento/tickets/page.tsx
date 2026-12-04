@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Fragment, Suspense } from "react";
 import { Icone } from "@/componentes/Icones";
 import { Paginacao } from "@/componentes/Paginacao";
+import { DeslizeLocal } from "@/componentes/TransicaoDePagina";
 import { banco } from "@/lib/banco";
 import { ITENS_POR_PAGINA, lerPagina } from "@/lib/busca";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
@@ -147,46 +148,50 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/t
           A busca encontrou muitos tickets; só os 2.000 mais recentes entraram. Use um termo mais específico.
         </p>
       )}
-      <TabelaTickets
-        colunas={cabecalhos}
-        linhas={itens.map((c) => ({
-          id: c.id,
-          numero: c.numero,
-          versao: c.versao,
-          urgente: c.urgencia === "URGENTE",
-          href: `/atendimento/tickets/${c.numero}`,
-          celulas: colunas.map((col) => <Fragment key={col}>{celula(col, c, agora, comMeta)}</Fragment>),
-        }))}
-        lote={podeEditar || podeExportar ? { filas: destinos, podeEditar, podeExportar } : null}
-        barra={
-          <>
-            <span className="inline-flex items-center gap-2 text-sm text-texto-secundario">
-              <Icone nome="ordenar" className="h-4 w-4" />
-              Urgentes sempre primeiro
-              {(podeEditar || podeExportar) && " · marque tickets para agir em lote ou exportar"}
-            </span>
-            {podePersonalizar && (
-              <Link
-                href={`/atendimento/configuracoes/visoes/${visaoId}`}
-                className="inline-flex min-h-10 items-center gap-2 rounded-campo px-4 font-semibold text-link hover:bg-selecao"
-              >
-                <Icone nome="ajustes" className="h-4 w-4" />
-                Personalizar visão
-              </Link>
-            )}
-          </>
-        }
-        rodape={
-          <Paginacao
-            caminho="/atendimento/tickets"
-            parametros={{ ...base, ordenar: um(sp.ordenar), desc: um(sp.desc) }}
-            pagina={pagina}
-            paginas={Math.max(1, Math.ceil(total / ITENS_POR_PAGINA))}
-            total={total}
-            semMargem
-          />
-        }
-      />
+      {/* D-106: ao trocar de visão, só a tabela desliza; título, busca e pílulas ficam parados. */}
+      <DeslizeLocal chave={visaoId} nome="tabela-tickets">
+        <TabelaTickets
+          colunas={cabecalhos}
+          linhas={itens.map((c) => ({
+            id: c.id,
+            numero: c.numero,
+            versao: c.versao,
+          responsavel: c.responsavelId && c.responsavel ? { id: c.responsavelId, nome: c.responsavel.nome } : null,
+            urgente: c.urgencia === "URGENTE",
+            href: `/atendimento/tickets/${c.numero}`,
+            celulas: colunas.map((col) => <Fragment key={col}>{celula(col, c, agora, comMeta)}</Fragment>),
+          }))}
+          lote={podeEditar || podeExportar ? { meuId: autor.id, filas: destinos, podeEditar, podeExportar } : null}
+          barra={
+            <>
+              <span className="inline-flex items-center gap-2 text-sm text-texto-secundario">
+                <Icone nome="ordenar" className="h-4 w-4" />
+                Urgentes sempre primeiro
+                {(podeEditar || podeExportar) && " · marque tickets para agir em lote ou exportar"}
+              </span>
+              {podePersonalizar && (
+                <Link
+                  href={`/atendimento/configuracoes/visoes/${visaoId}`}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-campo px-4 font-semibold text-link hover:bg-selecao"
+                >
+                  <Icone nome="ajustes" className="h-4 w-4" />
+                  Personalizar visão
+                </Link>
+              )}
+            </>
+          }
+          rodape={
+            <Paginacao
+              caminho="/atendimento/tickets"
+              parametros={{ ...base, ordenar: um(sp.ordenar), desc: um(sp.desc) }}
+              pagina={pagina}
+              paginas={Math.max(1, Math.ceil(total / ITENS_POR_PAGINA))}
+              total={total}
+              semMargem
+            />
+          }
+        />
+      </DeslizeLocal>
     </div>
   );
 }

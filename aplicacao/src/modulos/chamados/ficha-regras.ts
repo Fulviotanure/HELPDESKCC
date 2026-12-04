@@ -2,7 +2,7 @@ import type { StatusChamado } from "@/generated/prisma/enums";
 
 /**
  * Tickets nas telas da pessoa e da empresa (D-061, D-073): filtro Todos, Abertos e Concluídos.
- * Concluído é tudo que não está aberto (resolvido, fechado e cancelado); aberto, como em `statusAberto`.
+ * Concluído é tudo que não está aberto (resolvido e fechado); aberto, como em `statusAberto`.
  */
 export const FILTROS_TICKETS = ["todos", "abertos", "concluidos"] as const;
 export type FiltroTickets = (typeof FILTROS_TICKETS)[number];
@@ -11,7 +11,7 @@ export const ROTULO_FILTRO_TICKETS: Record<FiltroTickets, string> = { todos: "To
 
 export const STATUS_DO_FILTRO: Record<Exclude<FiltroTickets, "todos">, StatusChamado[]> = {
   abertos: ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE"],
-  concluidos: ["RESOLVIDO", "FECHADO", "CANCELADO"],
+  concluidos: ["RESOLVIDO", "FECHADO"],
 };
 
 /** Valor da URL (`?filtro=`) para o filtro; qualquer outro valor cai em Todos. */

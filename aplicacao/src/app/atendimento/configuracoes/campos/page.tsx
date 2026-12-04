@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { BotaoAcao, FormularioLinha } from "@/componentes/FormularioLinha";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { listarCampos, listarCatalogo, ROTULO_TIPO_CAMPO, TIPOS_CAMPO } from "@/modulos/chamados/catalogo";
 import { acaoAlternarCampo, acaoAtualizarCampo, acaoCriarCampo, acaoDesvincularCampo, acaoVincularCampo } from "../acoes-catalogo";
@@ -19,16 +20,13 @@ function CamposDoFormulario({ atual }: { atual?: Campo }) {
         <span className="block font-medium">Nome</span>
         <input name="nome" required maxLength={80} defaultValue={atual?.nome} className={`${campo} mt-1 w-56`} />
       </label>
-      <label className="text-sm">
-        <span className="block font-medium">Tipo</span>
-        <select name="tipo" defaultValue={atual?.tipo ?? "TEXTO"} className={`${campo} mt-1 w-44`}>
-          {TIPOS_CAMPO.map((t) => (
-            <option key={t} value={t}>
-              {ROTULO_TIPO_CAMPO[t]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelecaoCampo
+        rotulo="Tipo"
+        name="tipo"
+        className="w-44"
+        valorInicial={atual?.tipo ?? "TEXTO"}
+        opcoes={TIPOS_CAMPO.map((t) => ({ valor: t, rotulo: ROTULO_TIPO_CAMPO[t] }))}
+      />
       <label className="flex items-center gap-2 pb-2 text-sm">
         <input type="checkbox" name="visivelCliente" defaultChecked={atual?.visivelCliente ?? false} className="accent-primaria" />
         Visível ao cliente
@@ -86,16 +84,14 @@ async function Conteudo() {
               )}
               <div className="mt-2">
                 <FormularioLinha acao={acaoVincularCampo.bind(null, c.id)} rotuloBotao="Ligar">
-                  <select name="servicoId" required aria-label="Serviço" className={`${campo} w-72`} defaultValue="">
-                    <option value="" disabled>
-                      Escolha o serviço
-                    </option>
-                    {arvore.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.caminho}
-                      </option>
-                    ))}
-                  </select>
+                  <SelecaoCampo
+                    rotulo="Serviço"
+                    ocultarRotulo
+                    name="servicoId"
+                    className="w-72"
+                    placeholder="Escolha o serviço"
+                    opcoes={arvore.map((s) => ({ valor: s.id, rotulo: s.caminho }))}
+                  />
                   <label className="flex items-center gap-2 pb-2 text-sm">
                     <input type="checkbox" name="obrigatorio" className="accent-primaria" />
                     Obrigatório

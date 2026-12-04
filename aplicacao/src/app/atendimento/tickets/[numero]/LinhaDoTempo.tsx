@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { ConteudoMensagem } from "@/componentes/chamados/ConteudoMensagem";
 import { formatarDataHora } from "@/lib/datas";
 import { iniciais } from "@/lib/iniciais";
 import type { ChamadoDoAgente } from "@/modulos/chamados/leitura";
-import { ROTULO_STATUS, ROTULO_URGENCIA_HISTORICO, rotuloDoCanal } from "@/modulos/chamados/regras";
+import { ROTULO_STATUS_HISTORICO, ROTULO_URGENCIA_HISTORICO, rotuloDoCanal } from "@/modulos/chamados/regras";
 import { acaoEditarNota } from "../acoes";
 import { EditarNota } from "./EditarNota";
 
@@ -11,6 +12,7 @@ type Dados = Record<string, unknown> | null;
 
 const rotulo = (mapa: Record<string, string>, v: unknown) => (typeof v === "string" ? (mapa[v] ?? v) : "—");
 const nome = (v: unknown) => (typeof v === "string" && v ? v : null);
+const ticket = (v: Dados) => (typeof v?.numero === "number" ? `#${v.numero}${nome(v.assunto) ? ` (${v.assunto})` : ""}` : "outro ticket");
 const quando = (v: unknown) => (typeof v === "string" ? formatarDataHora(new Date(v)) : "—");
 
 /** Texto do evento automático (imutável) na linha do tempo. */
@@ -19,7 +21,7 @@ export function descreverEvento(evento: string | null, antes: Dados, depois: Dad
     case "CHAMADO_ABERTO":
       return `abriu o ticket na fila ${nome(depois?.equipe) ?? "—"}`;
     case "STATUS_ALTERADO":
-      return `mudou o status de "${rotulo(ROTULO_STATUS, antes?.status)}" para "${rotulo(ROTULO_STATUS, depois?.status)}"${nome(depois?.motivo) ? ` — motivo: ${depois?.motivo}` : ""}`;
+      return `mudou o status de "${rotulo(ROTULO_STATUS_HISTORICO, antes?.status)}" para "${rotulo(ROTULO_STATUS_HISTORICO, depois?.status)}"${nome(depois?.motivo) ? ` — motivo: ${depois?.motivo}` : ""}`;
     case "RESPONSAVEL_ALTERADO":
       return nome(depois?.responsavel)
         ? `atribuiu a ${depois?.responsavel}${nome(antes?.responsavel) ? ` (antes: ${antes?.responsavel})` : ""}`
@@ -43,6 +45,14 @@ export function descreverEvento(evento: string | null, antes: Dados, depois: Dad
       return `tirou o retorno agendado (era ${quando(antes?.agendadoPara)})${nome(depois?.motivo) ? ` — ${depois?.motivo}` : ""}`;
     case "SOLICITANTE_REMOVIDO":
       return `tirou ${nome(antes?.solicitante) ?? "uma pessoa"} dos solicitantes`;
+    case "PAI_DEFINIDO":
+      return `ligou este ticket como filho do ${ticket(depois)}`;
+    case "PAI_REMOVIDO":
+      return `desligou este ticket do pai ${ticket(antes)}`;
+    case "FILHO_ADICIONADO":
+      return `ligou o ${ticket(depois)} como filho deste ticket`;
+    case "FILHO_REMOVIDO":
+      return `desligou o filho ${ticket(antes)}`;
     default:
       return "registrou um evento";
   }
@@ -93,6 +103,11 @@ function CabecalhoBalao({ nome, papel, i, origem, criadoEm, classePapel = "text-
           </time>
         )}
         <Canal origem={origem} />
+        {i?.copiadaDe && (
+          <Link href={`/atendimento/tickets/${i.copiadaDe.numero}`} className="text-xs text-texto-secundario underline hover:text-primaria">
+            · copiada do #{i.copiadaDe.numero}
+          </Link>
+        )}
       </span>
     </div>
   );

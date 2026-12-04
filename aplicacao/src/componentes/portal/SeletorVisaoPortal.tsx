@@ -1,6 +1,7 @@
 "use client";
 import { useTransition } from "react";
 import { acaoEscolherVisaoPortal } from "@/app/portal/acoes";
+import { SelecaoFlutuante } from "@/componentes/SelecaoFlutuante";
 
 /**
  * Gestor de empresa escolhe a visão do portal (D-087, D-090): Cliente admin (chamados de toda a empresa) ou Cliente (só os
@@ -10,25 +11,25 @@ export function SeletorVisaoPortal({ comoSolicitante }: { comoSolicitante: boole
   const [pendente, iniciar] = useTransition();
   return (
     <>
-      <label htmlFor="visao-portal" className="mb-1 block text-xs font-semibold text-texto-secundario">
+      <p aria-hidden="true" className="mb-1 block text-xs font-semibold text-texto-secundario">
         Visão
-      </label>
-      <select
-        id="visao-portal"
-        key={String(comoSolicitante)}
-        defaultValue={comoSolicitante ? "solicitante" : "gestor"}
+      </p>
+      <SelecaoFlutuante
+        rotulo="Visão"
+        ocultarRotulo
+        opcoes={[
+          { valor: "solicitante", rotulo: "Cliente" },
+          { valor: "gestor", rotulo: "Cliente admin" },
+        ]}
+        valor={comoSolicitante ? "solicitante" : "gestor"}
         disabled={pendente}
-        onChange={(e) => {
-          const valor = e.currentTarget.value === "solicitante";
+        placeholder="Escolha a visão"
+        aoEscolher={(v) => {
           iniciar(async () => {
-            await acaoEscolherVisaoPortal(valor);
+            await acaoEscolherVisaoPortal(v === "solicitante");
           });
         }}
-        className="h-10 w-full rounded-campo border border-borda-forte bg-superficie px-3 text-texto disabled:opacity-60"
-      >
-        <option value="solicitante">Cliente</option>
-        <option value="gestor">Cliente admin</option>
-      </select>
+      />
     </>
   );
 }

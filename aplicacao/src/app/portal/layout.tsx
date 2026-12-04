@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TransicaoDePagina } from "@/componentes/TransicaoDePagina";
 import { Suspense } from "react";
 import { BotaoSair } from "@/componentes/BotaoSair";
 import { EstruturaAtendimento } from "@/componentes/atendimento/EstruturaAtendimento";
@@ -114,8 +115,10 @@ export default function LayoutPortal({ children }: LayoutProps<"/portal">) {
           />
         </Suspense>
       </header>
-      <div id="area-conteudo" className="min-h-0 flex-1 overflow-y-auto bg-fundo p-4 md:px-6 md:py-5">
-        <main className="mx-auto w-full max-w-5xl">{children}</main>
+      <div id="area-conteudo" className="relative min-h-0 flex-1 overflow-y-auto bg-fundo p-4 md:px-6 md:py-5">
+        <main className="mx-auto w-full max-w-5xl">
+          <TransicaoDePagina>{children}</TransicaoDePagina>
+        </main>
       </div>
     </EstruturaAtendimento>
   );

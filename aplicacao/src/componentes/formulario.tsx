@@ -2,9 +2,9 @@ import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
-  SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
+import { SelecaoCampo } from "./SelecaoFlutuante";
 
 /** Peças de formulário com os tokens da identidade visual. */
 
@@ -30,33 +30,44 @@ export function Campo({
   );
 }
 
+/** Escolha única de uma lista: sempre a seleção flutuante com busca no campo (D-120, D-121). */
 export function Selecao({
   rotulo,
   id,
   erro,
   opcoes,
   vazio,
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & {
+  defaultValue,
+  value,
+  aoEscolher,
+  disabled,
+  enviarAoEscolher,
+}: {
   rotulo: string;
   id: string;
   erro?: string;
-  opcoes: { valor: string; rotulo: string }[];
+  opcoes: { valor: string; rotulo: string; detalhe?: string }[];
   vazio?: string;
+  defaultValue?: string;
+  value?: string;
+  aoEscolher?: (valor: string) => void;
+  disabled?: boolean;
+  /** Envia o formulário ao escolher (formulário que salva ao mudar, D-100). */
+  enviarAoEscolher?: boolean;
 }) {
   return (
-    <label htmlFor={id} className="block text-sm font-medium">
-      {rotulo}
-      <select id={id} name={id} {...props} aria-invalid={erro ? true : undefined} className={classeCampo}>
-        {vazio !== undefined && <option value="">{vazio}</option>}
-        {opcoes.map((o) => (
-          <option key={o.valor} value={o.valor}>
-            {o.rotulo}
-          </option>
-        ))}
-      </select>
-      <Erro texto={erro} />
-    </label>
+    <SelecaoCampo
+      enviarAoEscolher={enviarAoEscolher}
+      rotulo={rotulo}
+      name={id}
+      opcoes={opcoes}
+      vazio={vazio}
+      valorInicial={defaultValue}
+      valor={value}
+      aoEscolher={aoEscolher}
+      erro={erro}
+      disabled={disabled}
+    />
   );
 }
 

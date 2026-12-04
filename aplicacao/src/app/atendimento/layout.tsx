@@ -4,6 +4,7 @@ import { AvisosDeAgendamento } from "@/componentes/atendimento/AvisosDeAgendamen
 import { LogoBarra, MenuAtendimento } from "@/componentes/atendimento/BarraLateral";
 import { EstruturaAtendimento } from "@/componentes/atendimento/EstruturaAtendimento";
 import { MenuPessoa } from "@/componentes/atendimento/MenuPessoa";
+import { TransicaoDePagina } from "@/componentes/TransicaoDePagina";
 
 /**
  * Estrutura da área de atendimento (D-051, D-064, D-069): barra lateral recolhível (só navegação) em todas as páginas, menos
@@ -37,8 +38,8 @@ export default function LayoutAtendimento({ children }: LayoutProps<"/atendiment
           }
         />
       </Suspense>
-      <div id="area-conteudo" className="min-h-0 flex-1 overflow-y-auto bg-fundo p-4 md:px-6 md:py-5">
-        {children}
+      <div id="area-conteudo" className="relative min-h-0 flex-1 overflow-y-auto bg-fundo p-4 md:px-6 md:py-5">
+        <TransicaoDePagina>{children}</TransicaoDePagina>
       </div>
     </EstruturaAtendimento>
   );

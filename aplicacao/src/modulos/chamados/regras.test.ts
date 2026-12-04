@@ -14,10 +14,8 @@ describe("canal da mensagem na conversa (D-064)", () => {
   it("e-mail, WhatsApp e telefone aparecem pelo nome; o resto é Sistema", () => {
     expect(rotuloDoCanal("EMAIL")).toBe("E-mail");
     expect(rotuloDoCanal("WHATSAPP")).toBe("WhatsApp");
-    expect(rotuloDoCanal("TELEFONE")).toBe("Telefone");
     expect(rotuloDoCanal("PORTAL")).toBe("Sistema");
     expect(rotuloDoCanal("INTERNO")).toBe("Sistema");
-    expect(rotuloDoCanal("API")).toBe("Sistema");
   });
 
   it("mensagem sem canal gravado (anterior à coluna) é Sistema", () => {
@@ -33,19 +31,18 @@ describe("ciclo de status (critério 3)", () => {
     expect(transicaoPermitida("AGUARDANDO_CLIENTE", "EM_ATENDIMENTO")).toBe(true);
     expect(transicaoPermitida("EM_ATENDIMENTO", "RESOLVIDO")).toBe(true);
     expect(transicaoPermitida("RESOLVIDO", "EM_ATENDIMENTO")).toBe(true);
-    for (const s of ["NOVO", "EM_ATENDIMENTO", "AGUARDANDO_CLIENTE"] as const) expect(transicaoPermitida(s, "CANCELADO")).toBe(true);
+    // D-117: não existe Cancelado; o ticket só é encerrado (Fechado).
+    expect(STATUS as readonly string[]).not.toContain("CANCELADO");
   });
 
-  it("fechado e cancelado não voltam; ninguém escolhe Novo nem Fechado", () => {
+  it("fechado não volta; ninguém escolhe Novo nem Fechado", () => {
     for (const para of STATUS) {
       expect(transicaoPermitida("FECHADO", para)).toBe(false);
-      expect(transicaoPermitida("CANCELADO", para)).toBe(false);
     }
     for (const de of STATUS) {
       expect(transicaoPermitida(de, "NOVO")).toBe(false);
       expect(transicaoPermitida(de, "FECHADO")).toBe(false);
     }
-    expect(transicaoPermitida("RESOLVIDO", "CANCELADO")).toBe(false);
   });
 
   it("abertos são Novo, Em atendimento e Aguardando cliente", () => {

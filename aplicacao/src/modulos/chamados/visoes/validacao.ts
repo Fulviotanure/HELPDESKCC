@@ -10,7 +10,7 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/;
 // Fonte única em regras.ts (auditoria da Etapa 3, B5).
 const STATUS: string[] = [...STATUS_CHAMADO];
 const URGENCIAS: string[] = [...URGENCIAS_CHAMADO];
-const ORIGENS = ["PORTAL", "EMAIL", "WHATSAPP", "TELEFONE", "API", "INTERNO"];
+const ORIGENS = ["PORTAL", "EMAIL", "WHATSAPP", "INTERNO"];
 
 export const LIMITES_VISAO = { condicoes: 20, valores: 200, nome: 60, ultimosDias: 3650 } as const;
 

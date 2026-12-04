@@ -64,13 +64,13 @@ describe("empresa dos agentes ao aprovar agente (D-042)", () => {
     expect(vinculos.map((v) => ({ org: v.organizacaoId, gestor: v.gestor }))).toEqual([{ org: casa.id, gestor: false }]);
 
     const base = { solicitanteId: pendente.id, servicoId, assunto: "Pedido interno do agente", descricao: "x" };
-    const interno = await abrirChamado(adm, { ...base, origem: "INTERNO" });
+    const interno = await abrirChamado(adm, { ...base, interno: true });
     if (!("id" in interno)) throw new Error(JSON.stringify(interno.erros));
     const c = await banco.chamado.findUniqueOrThrow({ where: { id: interno.id } });
     expect(c.organizacaoId).toBe(casa.id);
     expect(c.interno).toBe(true);
 
-    const publico = await abrirChamado(adm, { ...base, origem: "TELEFONE" });
+    const publico = await abrirChamado(adm, { ...base });
     expect("erros" in publico && publico.erros.solicitanteId).toMatch(/interno/);
   });
 
@@ -81,7 +81,7 @@ describe("empresa dos agentes ao aprovar agente (D-042)", () => {
     const pendente = await agenteAguardando();
     await aprovarAgente(adm, pendente.id, perfis.get("Suporte – N1")!);
     await banco.vinculoOrganizacao.create({ data: { pessoaId: pendente.id, organizacaoId: outra.id } });
-    const base = { solicitanteId: pendente.id, servicoId, assunto: "Pedido interno do agente", descricao: "x", origem: "INTERNO" };
+    const base = { solicitanteId: pendente.id, servicoId, assunto: "Pedido interno do agente", descricao: "x", interno: true };
     const r = await abrirChamado(adm, base);
     if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
     expect((await banco.chamado.findUniqueOrThrow({ where: { id: r.id } })).organizacaoId).toBeNull();

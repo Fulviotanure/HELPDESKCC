@@ -93,7 +93,11 @@ export async function metricasDaPessoa(pessoaId: string, agora = new Date()): Pr
 export interface PainelN1 {
   /** Chamados novos esperando a primeira resposta, o mais antigo primeiro, com os minutos na fila. */
   esperando: { numero: number; assunto: string; empresa: string | null; desde: Date; minutos: number; prazo: "NO_PRAZO" | "FORA_DO_PRAZO" }[];
-  hoje: { respondidas: number; noPrazo: number; foraDoPrazo: number; percentualNoPrazo: number | null };
+  /**
+   * Primeiras respostas de hoje. Fora do prazo soma as respondidas depois de 7 min e os que ainda esperam na fila há mais de
+   * 7 min (já estouraram, mesmo sem resposta); `esperandoAtrasados` é essa segunda parte.
+   */
+  hoje: { respondidas: number; noPrazo: number; foraDoPrazo: number; esperandoAtrasados: number; percentualNoPrazo: number | null };
   metaMinutos: number;
 }
 
@@ -103,12 +107,14 @@ export interface PainelN1 {
  */
 export async function painelN1(agora = new Date(), limite = 20, recentes = false): Promise<PainelN1> {
   const fila = await banco.equipe.findFirst({ where: { nome: NOME_FILA_N1 }, select: { id: true } });
-  if (!fila) return { esperando: [], hoje: { respondidas: 0, noPrazo: 0, foraDoPrazo: 0, percentualNoPrazo: null }, metaMinutos: META_PRIMEIRA_RESPOSTA_MIN };
+  if (!fila) return { esperando: [], hoje: { respondidas: 0, noPrazo: 0, foraDoPrazo: 0, esperandoAtrasados: 0, percentualNoPrazo: null }, metaMinutos: META_PRIMEIRA_RESPOSTA_MIN };
 
-  const [novos, respondidas] = await Promise.all([
+  const naFila = { equipeId: fila.id, novoNaFilaDesde: { not: null }, interno: false, status: "NOVO" } as const;
+  const [novos, respondidas, esperandoAtrasados] = await Promise.all([
     banco.chamado.findMany({
-      where: { equipeId: fila.id, novoNaFilaDesde: { not: null }, interno: false, status: "NOVO" },
-      orderBy: { novoNaFilaDesde: recentes ? "desc" : "asc" },
+      where: naFila,
+      // Desempate pelo número: chamados que entram no mesmo instante ficam sempre na mesma ordem.
+      orderBy: [{ novoNaFilaDesde: recentes ? "desc" : "asc" }, { numero: recentes ? "desc" : "asc" }],
       take: limite,
       select: { numero: true, assunto: true, novoNaFilaDesde: true, organizacao: { select: { nomeFantasia: true } } },
     }),
@@ -116,6 +122,8 @@ export async function painelN1(agora = new Date(), limite = 20, recentes = false
       where: { equipeId: fila.id, interno: false, primeiraRespostaEm: { gte: inicioDoDia(agora) } },
       select: { criadoEm: true, primeiraRespostaEm: true },
     }),
+    // Mais de 7 min na fila sem resposta (o mesmo corte de prazoPrimeiraResposta, que conta minutos inteiros).
+    banco.chamado.count({ where: { ...naFila, novoNaFilaDesde: { lt: new Date(agora.getTime() - (META_PRIMEIRA_RESPOSTA_MIN + 1) * 60_000 + 1) } } }),
   ]);
 
   const esperando = novos.map((c) => {
@@ -126,13 +134,16 @@ export async function painelN1(agora = new Date(), limite = 20, recentes = false
 
   let noPrazo = 0;
   for (const c of respondidas) if (prazoPrimeiraResposta(minutosEntre(c.criadoEm, c.primeiraRespostaEm as Date)) === "NO_PRAZO") noPrazo++;
+  const foraDoPrazo = respondidas.length - noPrazo + esperandoAtrasados;
+  const total = noPrazo + foraDoPrazo;
   return {
     esperando,
     hoje: {
       respondidas: respondidas.length,
       noPrazo,
-      foraDoPrazo: respondidas.length - noPrazo,
-      percentualNoPrazo: respondidas.length ? Math.round((noPrazo / respondidas.length) * 100) : null,
+      foraDoPrazo,
+      esperandoAtrasados,
+      percentualNoPrazo: total ? Math.round((noPrazo / total) * 100) : null,
     },
     metaMinutos: META_PRIMEIRA_RESPOSTA_MIN,
   };

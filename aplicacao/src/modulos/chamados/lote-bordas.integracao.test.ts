@@ -1,6 +1,7 @@
 // Testador independente (Etapa 2): bordas das ações em lote e do CSV (critérios 11, 12 e 13).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { StatusChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
 import { ErroValidacao } from "@/lib/erros";
 import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
@@ -72,7 +73,7 @@ beforeAll(async () => {
 afterAll(() => banco.$disconnect());
 
 async function abrir(extra: Partial<Parameters<typeof abrirChamado>[1]> = {}) {
-  const r = await abrirChamado(n1, { solicitanteId: clienteId, servicoId, assunto: "Chamado de lote do testador", descricao: "x", origem: "TELEFONE", ...extra });
+  const r = await abrirChamado(n1, { solicitanteId: clienteId, servicoId, assunto: "Chamado de lote do testador", descricao: "x", ...extra });
   if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
   return r;
 }
@@ -133,9 +134,9 @@ describe("ações em lote: bordas (critério 11)", () => {
     expect((await ler(com.id)).status).toBe("RESOLVIDO");
   });
 
-  it("cancelar em lote sem motivo: todos falham e nada muda", async () => {
+  it("D-117: Cancelado em lote é recusado em todos e nada muda", async () => {
     const [a, b] = [await abrir(), await abrir()];
-    const r = await executarEmLote(n1, [a.id, b.id], { tipo: "status", status: "CANCELADO" });
+    const r = await executarEmLote(n1, [a.id, b.id], { tipo: "status", status: "CANCELADO" as StatusChamado });
     expect(r.alterados).toBe(0);
     expect(r.falhas.map((f) => f.numero).sort()).toEqual([a.numero, b.numero].sort());
     expect((await ler(a.id)).status).toBe("NOVO");

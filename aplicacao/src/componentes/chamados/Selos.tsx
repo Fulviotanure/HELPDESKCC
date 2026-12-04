@@ -9,7 +9,6 @@ const COR_STATUS: Record<StatusChamado, string> = {
   AGUARDANDO_CLIENTE: "bg-st-cliente-bg text-st-cliente-fg",
   RESOLVIDO: "bg-st-resolvido-bg text-st-resolvido-fg",
   FECHADO: "bg-st-fechado-bg text-st-fechado-fg",
-  CANCELADO: "bg-st-fechado-bg text-st-fechado-fg line-through",
 };
 
 /** `rotulo` troca o texto (ex.: rótulo do portal do cliente), mantendo a cor do status. */

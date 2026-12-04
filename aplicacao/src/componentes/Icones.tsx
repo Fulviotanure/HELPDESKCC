@@ -14,6 +14,8 @@ const CAMINHOS = {
   aviso: "M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm-2 16a2 2 0 0 0 4 0",
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   mais: "M12 5v14M5 12h14",
+  maximizar: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+  restaurar: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
   fechar: "M6 6l12 12M18 6 6 18",
   menu: "M4 6h16M4 12h16M4 18h16",
   recolher: "M15 6l-6 6 6 6",

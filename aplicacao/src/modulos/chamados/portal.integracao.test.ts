@@ -80,7 +80,6 @@ async function abrir(solicitanteId: string, orgId: string, extra: Partial<Parame
     servicoId,
     assunto: "Chamado do teste do portal",
     descricao: "Descrição fictícia.",
-    origem: "TELEFONE",
     ...extra,
   });
   if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
@@ -101,7 +100,7 @@ async function montarEmpresa(): Promise<Empresa> {
   const adicional = await pessoaCliente(org.id);
   const gestor = await pessoaCliente(org.id, { perfil: "Clientes Gestores", gestor: true });
   const chamado = await abrir(comum, org.id, { solicitantesAdicionaisIds: [adicional], campos: { [campoInterno]: "CAMPO_INTERNO_SECRETO" } });
-  const interno = await abrir(comum, org.id, { origem: "INTERNO" });
+  const interno = await abrir(comum, org.id, { interno: true });
   return { orgId: org.id, comum, colega, adicional, gestor, chamado, interno };
 }
 
@@ -318,11 +317,10 @@ describe("resposta do cliente (critério 6)", () => {
     expect(depois.aguardandoAgenteDesde).not.toBeNull();
   });
 
-  it("colega comum não responde; ninguém responde em chamado cancelado", async () => {
+  it("colega comum não responde; ninguém responde em chamado fechado", async () => {
     const c = await abrir(A.comum, A.orgId);
     await expect(registrarMensagemDoCliente(A.colega, c.id, "Oi")).rejects.toThrow(/não encontrado/);
-    await assumir(n1, c.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
+    await banco.chamado.update({ where: { id: c.id }, data: { status: "FECHADO", fechadoEm: new Date() } });
     for (const quem of [A.comum, A.gestor]) {
       await expect(registrarMensagemDoCliente(quem, c.id, "Oi")).rejects.toThrow(/encerrado/);
     }
@@ -610,13 +608,13 @@ describe("lista e Início (critério 10)", () => {
     expect(numeros((await listarChamadosDoCliente(E.comum, { busca: "assunto BUSCÁVEL" }))?.itens)).toEqual([c.numero]);
     // número de outra empresa não aparece
     expect((await listarChamadosDoCliente(E.comum, { busca: String(A.chamado.numero) }))?.itens).toEqual([]);
-    await assumir(n1, c.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
-    const cancelados = await listarChamadosDoCliente(E.comum, { status: "cancelados" });
-    expect(numeros(cancelados?.itens)).toEqual([c.numero]);
-    expect(cancelados?.itens[0].status).toBe("Cancelado");
+    await banco.chamado.update({ where: { id: c.id }, data: { status: "FECHADO", fechadoEm: new Date() } });
+    const fechados = await listarChamadosDoCliente(E.comum, { status: "fechados" });
+    expect(numeros(fechados?.itens)).toEqual([c.numero]);
+    expect(fechados?.itens[0].status).toBe("Fechado");
     const total = (await listarChamadosDoCliente(E.comum))?.total;
-    for (const status of ["toString", "__proto__", "x"]) {
+    // "cancelados" deixou de existir (D-117): vale como sem filtro.
+    for (const status of ["toString", "__proto__", "x", "cancelados"]) {
       expect((await listarChamadosDoCliente(E.comum, { status }))?.total).toBe(total);
     }
     expect((await listarChamadosDoCliente(E.comum, { busca: "9".repeat(40), pagina: -3 }))?.pagina).toBe(1);
@@ -716,7 +714,7 @@ describe("agente com portal.usar_como_cliente (D-048)", () => {
       servicoId,
       assunto: "Interno de outro agente",
       descricao: "x",
-      origem: "INTERNO",
+      interno: true,
     });
     if (!("id" in colega)) throw new Error(JSON.stringify(colega.erros));
     expect(await papelDoCliente(adminId, colega.id)).toBeNull();
@@ -789,7 +787,7 @@ describe("acesso cruzado (critério 9, com a D-048)", () => {
     const cliente = (await carregarPessoaLogada(A.comum))!;
     const id = A.chamado.id;
     const tentativas: [string, () => Promise<unknown>][] = [
-      ["abrir", () => abrirChamado(cliente, { solicitanteId: A.comum, servicoId, assunto: "Tentativa do cliente", descricao: "x", origem: "TELEFONE" })],
+      ["abrir", () => abrirChamado(cliente, { solicitanteId: A.comum, servicoId, assunto: "Tentativa do cliente", descricao: "x" })],
       ["responder", () => responder(cliente, id, "Resposta como se fosse agente")],
       ["nota interna", () => registrarNotaInterna(cliente, id, "Nota como se fosse agente")],
       ["assumir", () => assumir(cliente, id)],
@@ -967,7 +965,6 @@ describe("correções da revisão", () => {
       servicoId,
       assunto: "Chamado com agente como adicional",
       descricao: "Descrição fictícia.",
-      origem: "TELEFONE",
       solicitantesAdicionaisIds: [admin.id],
     });
     expect("erros" in aberturaComAgente && aberturaComAgente.erros.solicitantesAdicionais).toBeTruthy();
@@ -983,8 +980,7 @@ describe("correções da revisão", () => {
 
   it("mensagens do portal dizem 'chamado' (D-013, D-017)", async () => {
     const c = await abrir(A.comum, A.orgId);
-    await assumir(n1, c.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
+    await banco.chamado.update({ where: { id: c.id }, data: { status: "FECHADO", fechadoEm: new Date() } });
     await expect(registrarMensagemDoCliente(A.comum, c.id, "x")).rejects.toThrow("Este chamado já foi encerrado. Abra um novo chamado.");
     await expect(registrarMensagemDoCliente(B.comum, A.chamado.id, "x")).rejects.toThrow("Chamado não encontrado.");
     await expect(aprovarSolucao(A.comum, randomUUID(), 10)).rejects.toThrow("Chamado não encontrado.");
@@ -1081,10 +1077,8 @@ describe("solicitantes adicionais (D-058, D-060)", () => {
     await expect(removerSolicitante(n1, c.id, A.comum)).rejects.toThrow(/não é solicitante adicional/); // o principal não sai
     expect(await banco.chamadoSolicitante.count({ where: { chamadoId: c.id } })).toBe(0);
 
-    await assumir(n1, c.id); // D-079: o status só muda com agente
-
-    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
-    await expect(adicionarSolicitante(n1, c.id, novo)).rejects.toThrow(/fechado ou cancelado/);
+    await banco.chamado.update({ where: { id: c.id }, data: { status: "FECHADO", fechadoEm: new Date() } });
+    await expect(adicionarSolicitante(n1, c.id, novo)).rejects.toThrow(/fechado só aceita/);
   });
 
   it("limite de 20 além do principal", async () => {
@@ -1101,7 +1095,7 @@ describe("solicitantes adicionais (D-058, D-060)", () => {
       servicoId,
       assunto: "Chamado interno com dois solicitantes",
       descricao: "Descrição fictícia.",
-      origem: "INTERNO",
+      interno: true,
     });
     if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
     await adicionarSolicitante(n1, r.id, outro.id);
@@ -1133,7 +1127,7 @@ describe("solicitantes adicionais (D-058, D-060)", () => {
 
   it("migração: observador cliente da empresa do chamado vira solicitante adicional; agente e cliente de fora não", async () => {
     const c = await abrir(A.comum, A.orgId);
-    const interno = await abrir(A.comum, A.orgId, { origem: "INTERNO" });
+    const interno = await abrir(A.comum, A.orgId, { interno: true });
     const deFora = await pessoaCliente(B.orgId);
     const bloqueado = await pessoaCliente(A.orgId);
     await banco.pessoa.update({ where: { id: bloqueado }, data: { situacaoAcesso: "BLOQUEADA" } });

@@ -122,7 +122,10 @@ describe("painel da fila Suporte – N1 (D-080)", () => {
     expect(painel.hoje.respondidas).toBeGreaterThanOrEqual(2);
     expect(painel.hoje.noPrazo).toBeGreaterThanOrEqual(1);
     expect(painel.hoje.foraDoPrazo).toBeGreaterThanOrEqual(1);
-    expect(painel.hoje.respondidas).toBe(painel.hoje.noPrazo + painel.hoje.foraDoPrazo);
+    // Regressão (03/12/2026): quem ainda espera há mais de 7 min também conta como fora do prazo.
+    expect(painel.hoje.esperandoAtrasados).toBeGreaterThanOrEqual(1);
+    expect(painel.hoje.foraDoPrazo).toBe(painel.hoje.respondidas - painel.hoje.noPrazo + painel.hoje.esperandoAtrasados);
+    expect(painel.hoje.percentualNoPrazo).toBe(Math.round((painel.hoje.noPrazo / (painel.hoje.noPrazo + painel.hoje.foraDoPrazo)) * 100));
     void espera;
   });
 

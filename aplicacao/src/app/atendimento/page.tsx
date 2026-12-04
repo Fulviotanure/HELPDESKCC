@@ -197,13 +197,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/atendiment
               </div>
             )}
             <div className="mt-3.5 flex flex-wrap items-center gap-2.5 border-t border-borda pt-3.5 text-texto-secundario">
-              <span>Primeiras respostas de hoje:</span>
+              <span>Primeira resposta hoje:</span>
               <ChipPrazo fora={false}>
                 <strong className="tabular-nums">{painel.hoje.noPrazo}</strong>
               </ChipPrazo>
               <ChipPrazo fora>
                 <strong className="tabular-nums">{painel.hoje.foraDoPrazo}</strong>
               </ChipPrazo>
+              {painel.hoje.esperandoAtrasados > 0 && (
+                <span className="text-[13px]">
+                  ({painel.hoje.esperandoAtrasados} ainda sem resposta)
+                </span>
+              )}
               {painel.hoje.percentualNoPrazo !== null && <span className="ml-auto font-semibold text-texto">{painel.hoje.percentualNoPrazo}% no prazo</span>}
             </div>
           </Painel>

@@ -4,6 +4,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { useActionState, useRef, useState } from "react";
 import { type EstadoFormulario, MensagemEstado } from "@/componentes/formulario";
 import { Icone, type NomeIcone } from "@/componentes/Icones";
+import { SelecaoFlutuante } from "@/componentes/SelecaoFlutuante";
 import { type Armazenamento, criarArmazenamento } from "@/lib/armazenamento-local";
 
 type Acao = (estado: EstadoFormulario, dados: FormData) => Promise<EstadoFormulario>;
@@ -66,6 +67,7 @@ export function CaixaResposta({
   const temRascunho = rascunhoPublica || rascunhoInterna;
   const [aberta, setAberta] = useState(false);
   const [html, setHtml] = useState("");
+  const [depoisDeEnviar, setDepoisDeEnviar] = useState("RESPONDER");
   const formulario = useRef<HTMLFormElement>(null);
 
   const editor = useEditor(
@@ -124,6 +126,7 @@ export function CaixaResposta({
       editor?.commands.clearContent();
       rascunho.gravar(null);
       setHtml("");
+      setDepoisDeEnviar("RESPONDER");
       setAberta(false);
     }
     return r;
@@ -193,6 +196,18 @@ export function CaixaResposta({
           >
             Ação interna
           </button>
+          {/* D-109: terceiro canal, ainda sem envio. Liga quando a API oficial do WhatsApp for configurada (Configurações > WhatsApp). */}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={false}
+            disabled
+            title="Em breve: responder e receber pelo WhatsApp, pela API oficial (Configurações > WhatsApp)."
+            className="-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-1.5 text-sm font-semibold text-texto-secundario disabled:opacity-60"
+          >
+            WhatsApp
+            <span className="rounded-full bg-st-novo-bg px-1.5 py-px text-[10px] font-bold text-st-novo-fg">Em breve</span>
+          </button>
         </div>
         <button type="button" onClick={() => setAberta(false)} className="rounded p-1 text-texto-secundario hover:bg-selecao" aria-label="Recolher caixa de resposta" title="Recolher">
           <Icone nome="expandir" className="h-4 w-4 rotate-90" />
@@ -239,11 +254,19 @@ export function CaixaResposta({
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {!interna && (
-              <select name="acao" defaultValue="RESPONDER" aria-label="Status depois de enviar" className="rounded-campo border border-borda-forte bg-superficie px-2 py-2 text-sm">
-                <option value="RESPONDER">Manter o status atual</option>
-                <option value="AGUARDAR_CLIENTE">Aguardar cliente</option>
-                <option value="RESOLVER">Resolver</option>
-              </select>
+              <SelecaoFlutuante
+                rotulo="Status depois de enviar"
+                ocultarRotulo
+                name="acao"
+                className="w-60"
+                valor={depoisDeEnviar}
+                aoEscolher={setDepoisDeEnviar}
+                opcoes={[
+                  { valor: "RESPONDER", rotulo: "Manter o status atual" },
+                  { valor: "AGUARDAR_CLIENTE", rotulo: "Aguardar cliente" },
+                  { valor: "RESOLVER", rotulo: "Resolver" },
+                ]}
+              />
             )}
             <button
               type="submit"

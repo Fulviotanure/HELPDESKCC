@@ -1,6 +1,7 @@
 // Etapa 2, passo 2: regras do chamado no servidor (critérios 2–7, 9b e 14 da especificação 02).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { StatusChamado } from "@/generated/prisma/enums";
 import { banco } from "@/lib/banco";
 import { ErroValidacao } from "@/lib/erros";
 import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
@@ -12,6 +13,7 @@ import { chamadoParaCliente, linhaDoTempoDoCliente } from "./cliente";
 import {
   abrirChamado,
   adicionarSolicitante,
+  agendarRetorno,
   alterarDados,
   alterarStatus,
   assumir,
@@ -102,7 +104,6 @@ const dadosValidos = (extra: Partial<Parameters<typeof abrirChamado>[1]> = {}) =
   servicoId: servicoFolhaId,
   assunto: "Saldo do extrato diverge do sistema",
   descricao: "O saldo de 31/10 não bate.",
-  origem: "TELEFONE",
   campos: { [campoObrigatorioId]: "A" },
   ...extra,
 });
@@ -115,6 +116,17 @@ async function abrir(extra: Partial<Parameters<typeof abrirChamado>[1]> = {}) {
 const ler = (id: string) => banco.chamado.findUniqueOrThrow({ where: { id } });
 
 describe("abertura pelo agente (critério 2)", () => {
+  it("D-109: sem escolha de origem o ticket é Sistema (INTERNO) e público; telefone não existe mais (03/12/2026)", async () => {
+    const { id } = await abrir();
+    expect(await ler(id)).toMatchObject({ origem: "INTERNO", interno: false });
+    const marcado = await abrir({ interno: true });
+    expect((await ler(marcado.id)).interno).toBe(true);
+    for (const origem of ["TELEFONE", "API", "PORTAL"]) {
+      const r = await abrirChamado(n1, dadosValidos({ origem }));
+      expect(r).toEqual({ erros: expect.objectContaining({ origem: "Origem inválida." }) });
+    }
+  });
+
   it("entra na fila de entrada como Novo, com evento e organização única do solicitante", async () => {
     const { id, numero } = await abrir();
     const c = await ler(id);
@@ -233,15 +245,12 @@ describe("encaminhamento (D-038, D-039, critério 9b)", () => {
 });
 
 describe("status (critério 3)", () => {
-  it("resolver exige responsável; cancelar exige motivo; encerrado só aceita nota", async () => {
+  it("resolver exige responsável; não existe Cancelado (D-117); encerrado só aceita nota", async () => {
     const { id } = await abrir();
     await expect(alterarStatus(n1, id, "RESOLVIDO")).rejects.toThrow(/Assuma o ticket/); // D-079: sem agente, nenhum status muda
-    await expect(alterarStatus(n1, id, "CANCELADO")).rejects.toThrow(/motivo/);
     await assumir(n1, id); // D-079: o status só muda com agente
-    await alterarStatus(n1, id, "CANCELADO", { motivo: "Aberto em duplicidade." });
-    const c = await ler(id);
-    expect(c.status).toBe("CANCELADO");
-    expect(c.canceladoEm).not.toBeNull();
+    await expect(alterarStatus(n1, id, "CANCELADO" as StatusChamado)).rejects.toThrow(/Status inválido/);
+    await banco.chamado.update({ where: { id: id }, data: { status: "FECHADO", fechadoEm: new Date() } });
     await expect(alterarStatus(n1, id, "EM_ATENDIMENTO")).rejects.toThrow(ErroValidacao);
     await expect(responder(n1, id, "Oi")).rejects.toThrow(/só aceita nota/);
     await expect(registrarNotaInterna(n1, id, "Registro interno.")).resolves.toBeUndefined();
@@ -257,6 +266,51 @@ describe("nota interna (critério 7)", () => {
     await editarNotaInterna(supervisor, nota.id, "Corrigida pelo supervisor");
     expect((await banco.interacao.findUniqueOrThrow({ where: { id: nota.id } })).texto).toBe("Corrigida pelo supervisor");
     expect((await banco.interacaoVersao.findFirstOrThrow({ where: { interacaoId: nota.id } })).textoAnterior).toBe("Primeira versão");
+  });
+});
+
+describe("interação do agente com ticket Novo atribui a ele (03/12/2026)", () => {
+  const eventos = (id: string) => banco.interacao.count({ where: { chamadoId: id, evento: "RESPONSAVEL_ALTERADO" } });
+
+  it("nota interna: quem escreve vira o agente e o ticket vai para Em atendimento; a nota de outro não troca", async () => {
+    const { id } = await abrir();
+    const antes = await ler(id);
+    await registrarNotaInterna(n1b, id, "Vou olhar este.");
+    const depois = await ler(id);
+    expect(depois).toMatchObject({ responsavelId: n1b.id, status: "EM_ATENDIMENTO" });
+    expect(depois.versao).toBe(antes.versao + 1);
+    expect(await eventos(id)).toBe(1);
+    await registrarNotaInterna(n1, id, "Comentário de outro agente.");
+    expect(await ler(id)).toMatchObject({ responsavelId: n1b.id });
+    expect(await eventos(id)).toBe(1);
+  });
+
+  it("alterar os dados (urgência) atribui", async () => {
+    const { id } = await abrir();
+    await alterarDados(n1b, id, { urgencia: "URGENTE" });
+    expect(await ler(id)).toMatchObject({ responsavelId: n1b.id, status: "EM_ATENDIMENTO", urgencia: "URGENTE" });
+  });
+
+  it("agendar o retorno atribui (antes era recusado sem agente) e não duplica eventos", async () => {
+    const { id } = await abrir();
+    await agendarRetorno(n1b, id, new Date(Date.now() + 86_400_000));
+    expect(await ler(id)).toMatchObject({ responsavelId: n1b.id, status: "EM_ATENDIMENTO" });
+    expect(await eventos(id)).toBe(1);
+  });
+
+  it("ticket que já tem agente não muda de agente", async () => {
+    const { id } = await abrir();
+    await assumir(n1, id);
+    await alterarDados(n1b, id, { urgencia: "URGENTE" });
+    await registrarNotaInterna(n1b, id, "Só um comentário.");
+    expect(await ler(id)).toMatchObject({ responsavelId: n1.id });
+  });
+
+  it("ticket sem agente fora de Novo (legado) não é atribuído", async () => {
+    const { id } = await abrir();
+    await banco.chamado.update({ where: { id }, data: { status: "AGUARDANDO_CLIENTE" } });
+    await registrarNotaInterna(n1b, id, "Nota em ticket antigo.");
+    expect(await ler(id)).toMatchObject({ responsavelId: null, status: "AGUARDANDO_CLIENTE" });
   });
 });
 
@@ -288,10 +342,9 @@ describe("vazamento para o cliente (critério 6)", () => {
     expect(await linhaDoTempoDoCliente(clienteId, interno.id)).toBeNull();
   });
 
-  it("motivo de cancelamento e autor do evento não saem; só o rótulo do portal", async () => {
+  it("cancelamento antigo (antes da D-117): motivo e autor do evento não saem; só o rótulo do portal", async () => {
     const { id } = await abrir();
-    await assumir(n1, id); // D-079: o status só muda com agente
-    await alterarStatus(n1, id, "CANCELADO", { motivo: "MOTIVO_INTERNO_SECRETO" });
+    await banco.interacao.create({ data: { chamadoId: id, autorId: n1.id, tipo: "EVENTO", evento: "STATUS_ALTERADO", antes: { status: "EM_ATENDIMENTO" }, depois: { status: "CANCELADO", motivo: "MOTIVO_INTERNO_SECRETO" } } });
     const linha = await linhaDoTempoDoCliente(clienteId, id);
     expect(JSON.stringify(linha)).not.toContain("MOTIVO_INTERNO_SECRETO");
     expect(linha).toContainEqual(expect.objectContaining({ tipo: "status", rotulo: "Cancelado" }));

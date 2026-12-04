@@ -11,7 +11,7 @@ import { criarEquipe } from "@/modulos/configuracoes/servico";
 import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { escolherFila, TODAS_AS_FILAS } from "../filas";
-import { abrirChamado, alterarDados, alterarStatus, assumir, encaminhar, registrarMensagemDoCliente, responder } from "../servico";
+import { abrirChamado, alterarDados, encaminhar, registrarMensagemDoCliente, responder } from "../servico";
 import { contarFiltro, contarVisoes, contextoDe, listarChamadosDaVisao, montarWhere } from "./consulta";
 import { EU, FILA_ATUAL, MINHAS_EQUIPES, SEM_RESPONSAVEL, VISOES_DE_FABRICA } from "./definicoes";
 import {
@@ -95,7 +95,6 @@ async function abrir(extra: Partial<Parameters<typeof abrirChamado>[1]>) {
     servicoId: sx,
     assunto: "Chamado de visão do testador",
     descricao: "x",
-    origem: "TELEFONE",
     ...extra,
   });
   if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
@@ -262,8 +261,7 @@ describe("visões de fábrica Urgentes e Não assumidos (D-050, D-051; testador)
     expect(await urgentes()).toBe(0);
     await alterarDados(n1, c.id, { urgencia: "URGENTE" });
     expect(await urgentes()).toBe(1);
-    await assumir(n1, c.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Encerrado no teste." });
+    await banco.chamado.update({ where: { id: c.id }, data: { status: "FECHADO", fechadoEm: new Date() } });
     expect(await urgentes()).toBe(0);
   });
 });

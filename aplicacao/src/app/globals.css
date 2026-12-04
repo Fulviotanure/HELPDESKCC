@@ -50,8 +50,8 @@
   --urgente-fundo: #fbefef;
   --urgente-hover: #f7e2e2;
   /* Selos de status: fundo no tom 100 e texto no tom 700 a 800. */
-  --st-novo-bg: #e6e0f7;
-  --st-novo-fg: #3b1f9e;
+  --st-novo-bg: #28db89;
+  --st-novo-fg: #1f0b5c;
   --st-atendimento-bg: #dceafe;
   --st-atendimento-fg: #1b4da8;
   --st-cliente-bg: #fef0c7;
@@ -172,4 +172,89 @@ body {
 }
 .conteudo-rico p:empty::before {
   content: "\00a0";
+}
+
+/* ─── Transições entre páginas (D-105, refaz a D-104; ver src/componentes/TransicaoDePagina.tsx) ─────────────────────
+   Só deslizamento: o conteúdo novo empurra o antigo para o lado, na direção do clique (<html data-direcao>). O par fica
+   recortado na área do conteúdo; faixa de abas e barra lateral ficam paradas. Cliques passam durante a animação. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(.desliza) {
+  overflow: clip;
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+::view-transition-old(.desliza),
+::view-transition-new(.desliza) {
+  /* As duas imagens com a altura própria, sem esticar: só andam de lado. */
+  height: auto;
+  mix-blend-mode: normal;
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-fill-mode: both;
+}
+/* Avança (item à direita, ou fora de grupo): o novo vem da direita, o antigo sai pela esquerda. */
+::view-transition-old(.desliza) {
+  animation-name: desliza-sai-esquerda;
+}
+::view-transition-new(.desliza) {
+  animation-name: desliza-entra-direita;
+}
+/* Volta (item à esquerda, ou Voltar do navegador): o novo vem da esquerda, o antigo sai pela direita. */
+html[data-direcao="volta"]::view-transition-old(.desliza) {
+  animation-name: desliza-sai-direita;
+}
+html[data-direcao="volta"]::view-transition-new(.desliza) {
+  animation-name: desliza-entra-esquerda;
+}
+@keyframes desliza-sai-esquerda {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes desliza-sai-direita {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes desliza-entra-direita {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes desliza-entra-esquerda {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* Menus suspensos (D-104, mantido pela D-105): abrem e fecham com escala e esmaecimento a partir do canto. O fechar é feito no componente. */
+details[open] > [data-painel-menu] {
+  transform-origin: top right;
+  animation: 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both menu-abre;
+}
+@keyframes menu-abre {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+  details[open] > [data-painel-menu] {
+    animation: none;
+  }
 }

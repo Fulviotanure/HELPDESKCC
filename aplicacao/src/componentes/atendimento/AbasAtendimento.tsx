@@ -49,9 +49,12 @@ export function AbasAtendimento({ direita }: { direita?: ReactNode }) {
   const ativa = "bg-fundo font-semibold text-texto shadow-[inset_0_3px_0_var(--color-primaria)]";
   const inativa = "text-texto-secundario hover:bg-hover-linha hover:text-texto";
   const ligacao = "inline-flex h-full items-center gap-2 pl-4 pr-2 last:pr-4";
+  // Abas de ticket encolhem juntas conforme acumulam (D-096): o assunto vai sendo cortado e some quando a aba fica
+  // estreita; o número e o X ficam sempre. Só depois do mínimo a faixa rola de lado.
+  const abaTicket = "@container relative flex h-12 min-w-[5.5rem] flex-[0_1_15rem] items-center border-r border-borda font-medium whitespace-nowrap";
 
   return (
-    <div className="relative z-30 flex min-h-12 items-stretch border-b border-borda bg-superficie">
+    <div data-empurrar="" className="relative z-30 flex min-h-12 items-stretch border-b border-borda bg-superficie">
       {/* O botão do menu só existe no celular e onde há barra lateral, ou seja, fora da tela do ticket (D-069). */}
       <button
         type="button"
@@ -72,16 +75,16 @@ export function AbasAtendimento({ direita }: { direita?: ReactNode }) {
           const atual = a.numero === numeroAtivo;
           const rotulo = `#${a.numero}${a.assunto ? ` - ${a.assunto}` : ""}`;
           return (
-            <div key={a.numero} className={`${aba} ${atual ? ativa : inativa}`}>
-              <Link href={`/atendimento/tickets/${a.numero}`} aria-current={atual ? "page" : undefined} title={rotulo} className={ligacao}>
-                <span className="font-bold tabular-nums text-link">#{a.numero}</span>
-                {a.assunto && <span className="max-w-[150px] truncate">{a.assunto}</span>}
+            <div key={a.numero} className={`${abaTicket} ${atual ? ativa : inativa}`}>
+              <Link href={`/atendimento/tickets/${a.numero}`} aria-current={atual ? "page" : undefined} title={rotulo} className={`${ligacao} min-w-0 flex-1 pl-3`}>
+                <span className="shrink-0 font-bold tabular-nums text-link">#{a.numero}</span>
+                {a.assunto && <span className="hidden min-w-0 truncate @[8.5rem]:block">{a.assunto}</span>}
               </Link>
               <button
                 type="button"
                 onClick={() => fechar(a.numero)}
                 aria-label={`Fechar aba do ticket #${a.numero}`}
-                className="mr-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-texto-secundario hover:bg-selecao hover:text-texto"
+                className="mr-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-texto-secundario hover:bg-selecao hover:text-texto"
               >
                 <Icone nome="fechar" className="h-4 w-4" />
               </button>

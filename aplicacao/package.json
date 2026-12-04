@@ -19,6 +19,7 @@
     "banco:semente": "tsx --conditions=react-server prisma/semente.ts",
     "banco:excluir-ficticios": "tsx --conditions=react-server prisma/excluir-ficticios.ts",
     "banco:teste-portal": "tsx --conditions=react-server prisma/chamados-teste-portal.ts",
+    "banco:recriar-chamados-teste": "tsx --conditions=react-server prisma/recriar-chamados-teste.ts",
     "banco:padronizar-db": "tsx --conditions=react-server prisma/padronizar-banco-dados.ts",
     "migracao:agentes": "tsx --conditions=react-server prisma/importar-agentes.ts",
     "migracao:empresas": "tsx --conditions=react-server prisma/importar-empresas.ts",

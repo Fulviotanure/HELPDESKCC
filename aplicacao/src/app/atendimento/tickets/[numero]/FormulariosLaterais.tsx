@@ -1,8 +1,11 @@
 "use client";
-import { type ReactNode, useActionState, useState, useTransition } from "react";
+import { type ReactNode, useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { Icone } from "@/componentes/Icones";
 import { CamposAdicionais } from "@/componentes/chamados/CamposAdicionais";
 import type { OpcaoFila } from "@/componentes/chamados/SeletorDestino";
-import { BotaoPerigo, Campo, type EstadoFormulario, MensagemEstado } from "@/componentes/formulario";
+import { SeletorFilaAgente } from "@/componentes/chamados/SeletorFilaAgente";
+import { Campo, type EstadoFormulario, MensagemEstado, Selecao } from "@/componentes/formulario";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import type { CampoDoServico } from "@/modulos/chamados/leitura";
 import { ROTULO_URGENCIA } from "@/modulos/chamados/regras";
 
@@ -13,8 +16,13 @@ const botao = "rounded-campo bg-primaria px-3 py-1.5 text-sm font-semibold text-
 
 /**
  * Bloco Atendimento (D-057): fila, agente e botão "Atribuir para mim". Cada mudança vale na hora e passa pelas regras do
- * servidor (encaminhar, assumir): trocar a fila tira o agente; a lista de agentes é só a da fila escolhida.
+ * servidor (encaminhar, assumir). D-118: fila e agente numa seleção só, com busca; só a fila = sem agente.
+ * D-108: se o ticket já é de outro agente, atribuir a si mesmo (botão ou escolhendo o próprio nome) pede confirmação.
  */
+function confirmarTomarDeOutro(nome: string | null): boolean {
+  return window.confirm(`${nome ?? "Outro agente"} já está atribuído a este ticket. Tem certeza de que quer se atribuir a ele?`);
+}
+
 export function FormAtendimento({
   acaoEncaminhar,
   acaoAssumir,
@@ -47,10 +55,9 @@ export function FormAtendimento({
     iniciar(() => enviar(dados));
   };
 
-  const filaAtual = filas.find((f) => f.id === filaId);
-  const agentes = filaAtual?.agentes ?? [];
-  const responsavelNaLista = !responsavelId || agentes.some((a) => a.id === responsavelId);
   const meu = responsavelId === meuId;
+  const deOutro = Boolean(responsavelId) && !meu;
+  const agenteAtual = responsavelId ? `pessoa:${filaId}:${responsavelId}` : `fila:${filaId}`;
   // Remonta os campos quando a página atualiza (nova versão) ou quando o servidor recusou a mudança.
   const chave = `${versao}-${estado.erro ?? ""}`;
 
@@ -58,46 +65,33 @@ export function FormAtendimento({
     <div className="space-y-3" key={chave}>
       <MensagemEstado estado={estado} />
       <MensagemEstado estado={estadoAssumir} />
-      <label className="block text-sm font-medium">
-        Fila
-        <select defaultValue={filaId} disabled={pendente} onChange={(e) => enviarDestino(`fila:${e.currentTarget.value}`)} className={`${caixa} mt-1`}>
-          {!filaAtual && <option value={filaId}>{filaNome}</option>}
-          {filas.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.nome}
-            </option>
-          ))}
-        </select>
-      </label>
       <div>
-        <label className="block text-sm font-medium">
-          Agente
-          <select
-            defaultValue={responsavelId ? `pessoa:${filaId}:${responsavelId}` : `fila:${filaId}`}
-            disabled={pendente}
-            onChange={(e) => enviarDestino(e.currentTarget.value)}
-            className={`${caixa} mt-1`}
-          >
-            <option value={`fila:${filaId}`}>Sem agente</option>
-            {!responsavelNaLista && responsavelId && <option value={`pessoa:${filaId}:${responsavelId}`}>{responsavelNome} (fora da fila)</option>}
-            {agentes.map((a) => (
-              <option key={a.id} value={`pessoa:${filaId}:${a.id}`}>
-                {a.nome}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SeletorFilaAgente
+          filas={filas}
+          valor={agenteAtual}
+          rotuloAtual={responsavelId ? `${responsavelNome ?? "Agente"} · ${filaNome} (fora da fila)` : `${filaNome} · sem agente`}
+          disabled={pendente}
+          aoEscolher={(valor) => {
+            if (deOutro && valor.endsWith(`:${meuId}`) && !confirmarTomarDeOutro(responsavelNome)) return; // desistiu
+            enviarDestino(valor);
+          }}
+        />
         {meu ? (
           <p className="mt-2 rounded-campo border border-st-resolvido-fg bg-st-resolvido-bg px-3 py-2 text-center text-sm font-semibold text-st-resolvido-fg">Atribuído a você</p>
         ) : (
-          <form action={assumir}>
+          <form
+            action={assumir}
+            onSubmit={(e) => {
+              if (deOutro && !confirmarTomarDeOutro(responsavelNome)) e.preventDefault();
+            }}
+          >
             <button type="submit" disabled={assumindo || pendente} className={`${botao} mt-2 w-full py-2`}>
               {assumindo ? "Atribuindo…" : "Atribuir para mim"}
             </button>
           </form>
         )}
         <p className="mt-2 text-xs text-texto-secundario">
-          {responsavelId ? "Só aparecem os agentes da fila escolhida. Ao trocar a fila, o agente é removido." : "Sem agente. Escolha alguém da fila ou atribua a você."}
+          Escolher um agente leva o ticket para a fila dele; escolher só a fila deixa o ticket sem agente.
         </p>
       </div>
     </div>
@@ -105,9 +99,20 @@ export function FormAtendimento({
 }
 
 /**
- * Dados do ticket dentro do bloco Atendimento (D-058): serviço, urgência, assunto, justificativa e campos adicionais.
+ * Dados do ticket dentro do bloco Atendimento (D-058): serviço, urgência, assunto e campos adicionais (a justificativa saiu da tela, D-116).
  * Tags e observadores saíram da tela (D-059/D-060); os solicitantes têm o bloco próprio (FormSolicitantes).
+ * D-100: sem botão de salvar. Lista, urgência e caixa de marcar salvam ao mudar; texto e data, ao sair do campo (se o valor
+ * mudou), para não gravar a cada letra ou dígito. Enquanto salva, os campos ficam travados (evita conflito de versão).
  */
+function salvaAoMudar(el: EventTarget): boolean {
+  return el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && (el.type === "radio" || el.type === "checkbox"));
+}
+function mudouAoSair(el: EventTarget): boolean {
+  if (el instanceof HTMLTextAreaElement) return el.value !== el.defaultValue;
+  // Campo sem nome (a busca da seleção flutuante) não é dado do formulário: a seleção envia sozinha ao escolher.
+  return el instanceof HTMLInputElement && !!el.name && !salvaAoMudar(el) && el.type !== "hidden" && el.value !== el.defaultValue;
+}
+
 export function FormDados({
   acao,
   versao,
@@ -117,7 +122,7 @@ export function FormDados({
 }: {
   acao: Acao;
   versao: number;
-  atual: { servicoId: string | null; urgencia: string; assunto: string; justificativa: string; valores: Record<string, string> };
+  atual: { servicoId: string | null; urgencia: string; assunto: string; valores: Record<string, string> };
   servicos: { id: string; caminho: string; orientacao: string | null }[];
   camposPorServico: Record<string, CampoDoServico[]>;
 }) {
@@ -130,21 +135,25 @@ export function FormDados({
   const urgenciaAtual = v("urgencia", atual.urgencia);
 
   return (
-    <form action={enviar} className="space-y-3">
+    <form
+      action={enviar}
+      className="space-y-3"
+      onChange={(ev) => salvaAoMudar(ev.target) && ev.currentTarget.requestSubmit()}
+      onBlur={(ev) => mudouAoSair(ev.target) && ev.currentTarget.requestSubmit()}
+    >
       <MensagemEstado estado={estado} />
       <input type="hidden" name="versao" value={versao} />
-      <label className="block text-sm font-medium">
-        Serviço *
-        <select name="servicoId" value={servicoId} onChange={(ev) => setServicoId(ev.currentTarget.value)} className={`${caixa} mt-1`} aria-invalid={e.servicoId ? true : undefined}>
-          <option value="">— escolha —</option>
-          {opcoes.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.caminho}
-            </option>
-          ))}
-        </select>
-        {e.servicoId && <span className="mt-1 block text-xs text-erro">{e.servicoId}</span>}
-      </label>
+      <fieldset disabled={pendente} className="space-y-3">
+      <Selecao
+        rotulo="Serviço *"
+        id="servicoId"
+        value={servicoId}
+        aoEscolher={setServicoId}
+        enviarAoEscolher
+        vazio="— escolha —"
+        opcoes={opcoes.map((s) => ({ valor: s.id, rotulo: s.caminho }))}
+        erro={e.servicoId}
+      />
       <fieldset className="text-sm">
         <legend className="font-medium">Urgência</legend>
         <div className="mt-1 inline-flex overflow-hidden rounded-campo border border-borda-forte">
@@ -163,38 +172,13 @@ export function FormDados({
         {e.urgencia && <span className="mt-1 block text-xs text-erro">{e.urgencia}</span>}
       </fieldset>
       <Campo rotulo="Assunto *" id="assunto" defaultValue={v("assunto", atual.assunto)} minLength={10} maxLength={150} required erro={e.assunto} />
-      <label className="block text-sm font-medium">
-        Justificativa (o cliente vê)
-        <textarea name="justificativa" rows={2} maxLength={5000} defaultValue={v("justificativa", atual.justificativa)} className={`${caixa} mt-1`} />
-      </label>
-      <CamposAdicionais campos={camposPorServico[servicoId] ?? []} valores={atual.valores} erros={e} />
+      <CamposAdicionais campos={camposPorServico[servicoId] ?? []} valores={atual.valores} erros={e} salvarAoEscolher />
       {e.campos && <p className="text-xs text-erro">{e.campos}</p>}
-      <button type="submit" disabled={pendente} className={botao}>
-        Salvar dados
-      </button>
+      </fieldset>
+      <p className="text-xs text-texto-secundario" aria-live="polite">
+        {pendente ? "Salvando…" : "As mudanças são salvas sozinhas."}
+      </p>
     </form>
-  );
-}
-
-/**
- * Cancelar o ticket (D-057): o status não tem mais bloco próprio; as mudanças comuns saem pela caixa de resposta
- * ("Ao enviar"). O cancelamento, que exige motivo, fica aqui, recolhido, para não se perder.
- */
-export function FormCancelar({ acao, versao }: { acao: Acao; versao: number }) {
-  const [estado, enviar, pendente] = useActionState(acao, {});
-  return (
-    <details className="mt-4 rounded-campo border border-borda-forte p-3 text-sm">
-      <summary className="cursor-pointer font-semibold text-erro">Cancelar ticket…</summary>
-      <form action={enviar} className="mt-3 space-y-2">
-        <MensagemEstado estado={estado} />
-        <input type="hidden" name="versao" value={versao} />
-        <input type="hidden" name="status" value="CANCELADO" />
-        <input name="motivo" required minLength={5} maxLength={2000} placeholder="Motivo do cancelamento" aria-label="Motivo do cancelamento" className={caixa} />
-        <BotaoPerigo type="submit" disabled={pendente}>
-          Cancelar ticket
-        </BotaoPerigo>
-      </form>
-    </details>
   );
 }
 
@@ -218,16 +202,25 @@ export function FormSolicitantes({
   adicionais: PessoaDaLista[];
   candidatos: PessoaDaLista[];
 }) {
-  const [estadoAdd, adicionar, adicionando] = useActionState(acaoAdicionar, {});
   const [estadoRem, remover, removendo] = useActionState(acaoRemover, {});
-  const ocupado = adicionando || removendo;
+  const [aberta, setAberta] = useState(false);
 
   return (
-    <div className="mt-3 space-y-3 border-t border-borda pt-3">
-      <h3 className="text-sm font-semibold">Outros solicitantes</h3>
-      <MensagemEstado estado={estadoAdd} />
+    <div className="mt-3 space-y-2 border-t border-borda pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">Outros solicitantes</h3>
+        <button
+          type="button"
+          onClick={() => setAberta(true)}
+          title="Adicionar solicitante"
+          aria-label="Adicionar solicitante"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-borda-forte text-texto-secundario hover:bg-selecao hover:text-texto"
+        >
+          <Icone nome="mais" className="h-4 w-4" />
+        </button>
+      </div>
       <MensagemEstado estado={estadoRem} />
-      {adicionais.length > 0 ? (
+      {adicionais.length > 0 && (
         <ul className="space-y-2">
           {adicionais.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
@@ -240,7 +233,7 @@ export function FormSolicitantes({
                 <input type="hidden" name="pessoaId" value={p.id} />
                 <button
                   type="submit"
-                  disabled={ocupado}
+                  disabled={removendo}
                   aria-label={`Tirar ${p.nome} dos solicitantes`}
                   className="shrink-0 rounded-campo border border-erro px-2 py-1 text-xs font-semibold text-erro hover:bg-selecao disabled:opacity-60"
                 >
@@ -250,38 +243,77 @@ export function FormSolicitantes({
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="text-xs text-texto-secundario">Nenhum além do solicitante principal.</p>
       )}
+      {aberta && <JanelaSolicitante acao={acaoAdicionar} versao={versao} candidatos={candidatos} aoFechar={() => setAberta(false)} />}
+    </div>
+  );
+}
+
+/**
+ * Janela do "+" de Outros solicitantes (D-114): escolhe uma pessoa da empresa para acrescentar ou, se não houver,
+ * avisa que a empresa não tem outro cliente cadastrado. Fecha sozinha quando o servidor confirma.
+ */
+function JanelaSolicitante({ acao, versao, candidatos, aoFechar }: { acao: Acao; versao: number; candidatos: PessoaDaLista[]; aoFechar: () => void }) {
+  const janela = useRef<HTMLDialogElement>(null);
+  const [estado, adicionar, adicionando] = useActionState(acao, {});
+
+  useEffect(() => {
+    janela.current?.showModal();
+  }, []);
+  useEffect(() => {
+    if (estado.ok) janela.current?.close();
+  }, [estado]);
+
+  return (
+    <dialog
+      ref={janela}
+      onClose={aoFechar}
+      aria-labelledby="titulo-novo-solicitante"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-cartao border border-borda bg-superficie overflow-visible p-0 text-texto shadow-cartao backdrop:bg-texto/40"
+    >
+      <div className="border-b border-borda px-5 py-4">
+        <h2 id="titulo-novo-solicitante" className="text-base font-semibold">
+          Adicionar solicitante
+        </h2>
+        <p className="mt-0.5 text-xs text-texto-secundario">Todos os solicitantes veem o ticket, respondem e aprovam ou recusam a solução.</p>
+      </div>
       {candidatos.length > 0 ? (
-        <form action={adicionar} key={versao} className="flex gap-2">
+        <form action={adicionar} className="space-y-4 px-5 py-4">
           <input type="hidden" name="versao" value={versao} />
-          <select name="pessoaId" required defaultValue="" aria-label="Adicionar solicitante" className={`${caixa} min-w-0 flex-1`}>
-            <option value="" disabled>
-              Adicionar solicitante…
-            </option>
-            {candidatos.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.email ? `${p.nome} (${p.email})` : p.nome}
-              </option>
-            ))}
-          </select>
-          <button type="submit" disabled={ocupado} className={`${botao} shrink-0`}>
-            Adicionar
-          </button>
+          <MensagemEstado estado={estado} />
+          <SelecaoCampo
+            rotulo="Pessoa da empresa"
+            name="pessoaId"
+            placeholder="Escolha…"
+            opcoes={candidatos.map((p) => ({ valor: p.id, rotulo: p.nome, detalhe: p.email ?? undefined }))}
+          />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => janela.current?.close()} className="rounded-campo border border-borda-forte px-3 py-1.5 text-sm font-semibold hover:bg-selecao">
+              Cancelar
+            </button>
+            <button type="submit" disabled={adicionando} className={botao}>
+              {adicionando ? "Adicionando…" : "Adicionar"}
+            </button>
+          </div>
         </form>
       ) : (
-        <p className="text-xs text-texto-secundario">Não há outras pessoas desta empresa para acrescentar.</p>
+        <div className="space-y-4 px-5 py-4">
+          <p className="text-sm">Esta empresa não tem outro cliente cadastrado para acrescentar ao ticket.</p>
+          <div className="flex justify-end">
+            <button type="button" onClick={() => janela.current?.close()} className={botao}>
+              Entendi
+            </button>
+          </div>
+        </div>
       )}
-      <p className="text-xs text-texto-secundario">Todos os solicitantes veem o ticket, respondem e aprovam ou recusam a solução.</p>
-    </div>
+    </dialog>
   );
 }
 
 /**
  * Retorno agendado ao cliente (D-054, D-070): data e hora (de Brasília) em que o agente quer voltar a falar com ele. O
  * aviso vai para o agente do ticket (sino), e o ticket entra na fila Agendamentos dele. Só o agente limpa, ou o ticket
- * é resolvido, fechado ou cancelado.
+ * é resolvido ou fechado.
  */
 export function FormAgendamento({
   acao,

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { BotaoAcao, FormularioLinha } from "@/componentes/FormularioLinha";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { agentesAtivos, listarEquipes } from "@/modulos/configuracoes/servico";
 import { acaoAdicionarMembro, acaoAlternarEquipe, acaoCriarEquipe, acaoRemoverMembro } from "../acoes";
@@ -49,18 +50,14 @@ async function Lista() {
                 {e.membros.length === 0 && <li className="text-texto-secundario">Sem agentes.</li>}
               </ul>
               <FormularioLinha acao={acaoAdicionarMembro.bind(null, e.id)} rotuloBotao="Adicionar">
-                <select name="pessoaId" required aria-label="Agente" className={campo} defaultValue="">
-                  <option value="" disabled>
-                    Escolha um agente
-                  </option>
-                  {agentes
-                    .filter((a) => !membros.has(a.id))
-                    .map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.nome}
-                      </option>
-                    ))}
-                </select>
+                <SelecaoCampo
+                  rotulo="Agente"
+                  ocultarRotulo
+                  name="pessoaId"
+                  className="w-64"
+                  placeholder="Escolha um agente"
+                  opcoes={agentes.filter((a) => !membros.has(a.id)).map((a) => ({ valor: a.id, rotulo: a.nome }))}
+                />
               </FormularioLinha>
             </section>
           );

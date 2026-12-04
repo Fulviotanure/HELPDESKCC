@@ -9,6 +9,8 @@ import { criarArmazenamento } from "@/lib/armazenamento-local";
  * D-069: a barra lateral (só navegação) aparece em todas as páginas, menos na tela do ticket, que usa a largura toda só com
  * a faixa de abas (D-064). Quem decide é o CSS: a página do ticket põe a marca `data-sem-barra` (ver MarcaSemBarra) e a barra
  * some; assim não se lê o endereço no navegador (isso travaria a pré-renderização do layout).
+ * D-103: a barra não some de uma vez: desliza para fora (margem negativa do tamanho dela, sem espremer o conteúdo) e volta
+ * deslizando, em 300 ms; no fim fica invisível para o teclado não chegar nela. Com "reduzir movimento", sem animação.
  */
 const preferencia = criarArmazenamento("atendimento-barra-recolhida");
 
@@ -63,9 +65,13 @@ export function EstruturaAtendimento({ barra, children }: { barra: ReactNode; ch
         <aside
           onClick={aoClicarNaBarra}
           aria-label="Barra lateral"
-          className={`group-has-[[data-sem-barra]]/estrutura:hidden fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden border-r border-borda bg-superficie-marca py-4 text-barra-texto transition-[transform,width] duration-200 md:static md:translate-x-0 ${
+          className={`group-has-[[data-sem-barra]]/estrutura:invisible fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col overflow-hidden border-r border-borda bg-superficie-marca py-4 text-barra-texto transition-[transform,width,margin,visibility] duration-300 ease-in-out motion-reduce:transition-none md:static md:translate-x-0 ${
             gaveta ? "translate-x-0" : "-translate-x-full"
-          } ${recolhida ? "px-2.5 md:w-[76px]" : "px-3 md:w-[248px]"}`}
+          } ${
+            recolhida
+              ? "px-2.5 md:w-[76px] group-has-[[data-sem-barra]]/estrutura:md:-ml-[76px]"
+              : "px-3 md:w-[248px] group-has-[[data-sem-barra]]/estrutura:md:-ml-[248px]"
+          }`}
         >
           {gaveta && (
             <button

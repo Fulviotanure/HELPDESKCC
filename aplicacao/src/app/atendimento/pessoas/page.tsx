@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { Paginacao } from "@/componentes/Paginacao";
+import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import { banco } from "@/lib/banco";
 import { lerPagina } from "@/lib/busca";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
@@ -43,27 +44,39 @@ async function Lista({ searchParams }: { searchParams: PageProps<"/atendimento/p
           aria-label="Buscar"
           className={`${campo} min-w-64 flex-1`}
         />
-        <select name="tipo" defaultValue={filtros.tipo ?? ""} aria-label="Tipo" className={campo}>
-          <option value="">Agentes e clientes</option>
-          <option value="AGENTE">Agentes</option>
-          <option value="CLIENTE">Clientes</option>
-        </select>
-        <select name="situacao" defaultValue={filtros.situacao ?? ""} aria-label="Situação" className={campo}>
-          <option value="">Todas as situações</option>
-          {Object.entries(ROTULO_SITUACAO_ACESSO).map(([v, r]) => (
-            <option key={v} value={v}>
-              {r}
-            </option>
-          ))}
-        </select>
-        <select name="perfil" defaultValue={filtros.perfilId ?? ""} aria-label="Perfil" className={campo}>
-          <option value="">Todos os perfis</option>
-          {perfis.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nome}
-            </option>
-          ))}
-        </select>
+        <SelecaoCampo
+          key={`tipo-${filtros.tipo ?? ""}`}
+          rotulo="Tipo"
+          ocultarRotulo
+          name="tipo"
+          className="w-48"
+          valorInicial={filtros.tipo ?? ""}
+          vazio="Agentes e clientes"
+          opcoes={[
+            { valor: "AGENTE", rotulo: "Agentes" },
+            { valor: "CLIENTE", rotulo: "Clientes" },
+          ]}
+        />
+        <SelecaoCampo
+          key={`situacao-${filtros.situacao ?? ""}`}
+          rotulo="Situação"
+          ocultarRotulo
+          name="situacao"
+          className="w-52"
+          valorInicial={filtros.situacao ?? ""}
+          vazio="Todas as situações"
+          opcoes={Object.entries(ROTULO_SITUACAO_ACESSO).map(([valor, rotulo]) => ({ valor, rotulo }))}
+        />
+        <SelecaoCampo
+          key={`perfil-${filtros.perfilId ?? ""}`}
+          rotulo="Perfil"
+          ocultarRotulo
+          name="perfil"
+          className="w-52"
+          valorInicial={filtros.perfilId ?? ""}
+          vazio="Todos os perfis"
+          opcoes={perfis.map((p) => ({ valor: p.id, rotulo: p.nome }))}
+        />
         <button type="submit" className="rounded-campo border border-borda-forte bg-superficie px-4 py-2 text-sm font-semibold hover:bg-selecao">
           Buscar
         </button>

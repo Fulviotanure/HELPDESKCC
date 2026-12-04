@@ -155,7 +155,6 @@ async function semearChamados(equipes: Map<string, { id: string }>): Promise<num
   const fin = await autorDemo("financeiro@conciliadorcontabil.exemplo");
   const clientes = await banco.pessoa.findMany({ where: { email: { in: CLIENTES.map((c) => c.email) } }, orderBy: { email: "asc" } });
   const folhas = await banco.servico.findMany({ where: { paiId: { not: null }, ativo: true }, include: { pai: true }, orderBy: { nome: "asc" } });
-  const campoBanco = await banco.campoAdicional.findUnique({ where: { nome: "Banco" } });
   const urgencias = ["NORMAL", "NORMAL", "URGENTE", "NORMAL", "NORMAL"] as const;
   const fila = (nome: string) => equipes.get(nome)!.id;
 
@@ -172,7 +171,6 @@ async function semearChamados(equipes: Map<string, { id: string }>): Promise<num
       descricao: `Chamado fictício de demonstração nº ${i + 1}.\nDescrição do problema relatado pelo cliente.`,
       origem: i % 3 === 0 ? "EMAIL" : i % 3 === 1 ? "TELEFONE" : "WHATSAPP",
       tags: i % 4 === 0 ? ["demonstracao"] : [],
-      campos: servico.pai?.nome === "Conciliação bancária" && campoBanco ? { [campoBanco.id]: "Banco Alfa" } : {},
     });
     if (!("id" in r)) throw new Error(`Semente de chamados: ${JSON.stringify(r.erros)}`);
     const id = r.id;
@@ -219,10 +217,6 @@ async function semearChamados(equipes: Map<string, { id: string }>): Promise<num
       }
       continue;
     }
-    if (i === 37) {
-      await s.alterarStatus(n1, id, "CANCELADO", { motivo: "Aberto em duplicidade pelo cliente." });
-      continue;
-    }
     // CS e Financeiro
     const [equipe, autor] = i === 38 ? ["CS", cs] : ["Adm/Financeiro", fin];
     await s.encaminhar(n1, id, { equipeId: fila(equipe), responsavelId: autor.id });
@@ -230,7 +224,7 @@ async function semearChamados(equipes: Map<string, { id: string }>): Promise<num
   return total;
 }
 
-// Catálogo de exemplo (documentação central, seção 5.3) e campos adicionais. Só se o catálogo estiver vazio.
+// Catálogo de exemplo (documentação central, seção 5.3). Só se o catálogo estiver vazio.
 const CATALOGO: { nome: string; equipe: string; filhos: { nome: string; orientacao?: string }[] }[] = [
   {
     nome: "Conciliação bancária",
@@ -266,23 +260,6 @@ async function semearCatalogo(equipes: Map<string, { id: string }>): Promise<num
       });
       criados++;
     }
-  }
-  const conciliacao = await banco.servico.findFirstOrThrow({ where: { nome: "Conciliação bancária", paiId: null } });
-  const campos = [
-    { nome: "Banco", tipo: "LISTA" as const, opcoes: ["Banco Alfa", "Banco Beta", "Banco Gama", "Outro"], visivelCliente: true, obrigatorio: true },
-    { nome: "Data do extrato", tipo: "DATA" as const, opcoes: [], visivelCliente: true, obrigatorio: false },
-    { nome: "Banco de dados (DB)", tipo: "TEXTO" as const, opcoes: [], visivelCliente: false, obrigatorio: false },
-  ];
-  for (const [ordem, c] of campos.entries()) {
-    await banco.campoAdicional.create({
-      data: {
-        nome: c.nome,
-        tipo: c.tipo,
-        opcoes: c.opcoes,
-        visivelCliente: c.visivelCliente,
-        servicos: { create: { servicoId: conciliacao.id, obrigatorio: c.obrigatorio, ordem } },
-      },
-    });
   }
   return criados;
 }

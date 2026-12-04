@@ -23,13 +23,15 @@ function Item({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   );
 }
 
-function Bolha({ daEquipe, autor, quando, children }: { daEquipe: boolean; autor: string; quando: Date; children: ReactNode }) {
+function Bolha({ daEquipe, autor, quando, copiada = false, children }: { daEquipe: boolean; autor: string; quando: Date; copiada?: boolean; children: ReactNode }) {
   return (
     <li className={`flex ${daEquipe ? "justify-start" : "justify-end"}`}>
       <div className={`max-w-[85%] rounded-cartao border px-4 py-3 ${daEquipe ? "border-borda bg-superficie" : "border-primaria/30 bg-primaria/10"}`}>
         <p className="mb-1 text-xs text-texto-secundario">
           <span className="font-semibold text-texto">{autor}</span>
           {daEquipe && " · Suporte"} · {formatarDataHora(quando)}
+          {/* D-112: o número do ticket de origem não aparece (pode ser de outra pessoa). */}
+          {copiada && " · trazida de outro chamado"}
         </p>
         {children}
       </div>
@@ -87,7 +89,7 @@ async function Conteudo({ params, searchParams }: PageProps<"/portal/chamados/[n
             </Bolha>
             {linha.map((item) =>
               item.tipo === "mensagem" ? (
-                <Bolha key={item.id} daEquipe={item.daEquipe} autor={item.autor} quando={item.criadoEm}>
+                <Bolha key={item.id} daEquipe={item.daEquipe} autor={item.autor} quando={item.criadoEm} copiada={item.copiada}>
                   <ConteudoMensagem texto={item.texto} html={item.html} />
                 </Bolha>
               ) : (
@@ -125,6 +127,23 @@ async function Conteudo({ params, searchParams }: PageProps<"/portal/chamados/[n
             ))}
             <Item rotulo="Última atualização">{formatarDataHora(chamado.atualizadoEm)}</Item>
           </dl>
+          {chamado.relacionados.length > 0 && (
+            <>
+              <h2 className="mb-2 mt-4 border-t border-borda pt-3 text-sm font-semibold uppercase tracking-wide text-texto-secundario">Chamados relacionados</h2>
+              <ul className="space-y-2">
+                {chamado.relacionados.map((r) => (
+                  <li key={r.numero} className="text-sm">
+                    <Link href={`/portal/chamados/${r.numero}`} className="font-medium text-link hover:underline">
+                      #{r.numero} · {r.assunto}
+                    </Link>
+                    <span className="block text-xs text-texto-secundario">
+                      {r.relacao === "pai" ? "Chamado pai" : "Chamado filho"} · {r.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </aside>
       </div>
     </>

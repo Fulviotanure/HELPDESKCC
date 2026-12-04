@@ -9,7 +9,7 @@ import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
 import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
 import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
-import { contarTicketsDaEmpresa, contarTicketsDaPessoa, contarTicketsPorPessoaDaEmpresa, ticketsDaEmpresa, ticketsDaPessoa } from "./ficha";
+import { contarTicketsDaEmpresa, contarTicketsDaPessoa, contarTicketsDoAgente, contarTicketsPorPessoaDaEmpresa, ticketsDaEmpresa, ticketsDaPessoa, ticketsDoAgente } from "./ficha";
 import { abrirChamado } from "./servico";
 
 const sufixo = () => randomUUID().slice(0, 6);
@@ -59,7 +59,7 @@ async function agenteComPerfil(perfilAcessoId: string, nome: string) {
 
 /** Abre pelo serviço e leva o ticket ao status pedido direto no banco (o teste só lê). */
 async function ticket(rotulo: string, solicitanteId: string, organizacaoId: string, status: StatusChamado = "NOVO", urgencia: "NORMAL" | "URGENTE" = "NORMAL") {
-  const r = await abrirChamado(n1, { solicitanteId, organizacaoId, servicoId, assunto: `Ticket ${rotulo} da ficha ${sufixo()}`, descricao: "Descrição fictícia.", origem: "TELEFONE" });
+  const r = await abrirChamado(n1, { solicitanteId, organizacaoId, servicoId, assunto: `Ticket ${rotulo} da ficha ${sufixo()}`, descricao: "Descrição fictícia." });
   if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
   await banco.chamado.update({ where: { id: r.id }, data: { status, urgencia } });
   nums[rotulo] = (await banco.chamado.findUniqueOrThrow({ where: { id: r.id } })).numero;
@@ -86,12 +86,12 @@ beforeAll(async () => {
   carlos = await pessoaCliente("Carlos ficha", orgB);
   cliente = (await carregarPessoaLogada(ana))!;
 
-  // Ana: dois abertos, um resolvido, um fechado e um cancelado. Bia abre um (aguardando cliente) e põe Ana como solicitante adicional.
+  // Ana: dois abertos, um resolvido, dois fechados. Bia abre um (aguardando cliente) e põe Ana como solicitante adicional.
   await ticket("A1", ana, orgA, "NOVO", "URGENTE");
   await ticket("A2", ana, orgA, "EM_ATENDIMENTO");
   await ticket("A3", ana, orgA, "RESOLVIDO");
   await ticket("A4", ana, orgA, "FECHADO");
-  await ticket("A5", ana, orgA, "CANCELADO");
+  await ticket("A5", ana, orgA, "FECHADO");
   const idB1 = await ticket("B1", bia, orgA, "AGUARDANDO_CLIENTE");
   await banco.chamadoSolicitante.create({ data: { chamadoId: idB1, pessoaId: ana } });
   await ticket("C1", carlos, orgB, "NOVO");
@@ -117,7 +117,7 @@ describe("tickets da pessoa", () => {
 
     const concluidos = await ticketsDaPessoa(n1, ana, { filtro: "concluidos" });
     expect(concluidos.total).toBe(3);
-    expect(numeros(concluidos.itens)).toEqual(esperados("A3", "A4", "A5")); // resolvido, fechado e cancelado
+    expect(numeros(concluidos.itens)).toEqual(esperados("A3", "A4", "A5")); // resolvido e dois fechados
   });
 
   it("quem só aparece como solicitante adicional vê o ticket na ficha dela, e o principal também", async () => {
@@ -185,7 +185,7 @@ describe("tickets da empresa", () => {
     const quem = await pessoaCliente("Cliente paginada", org);
     const total = ITENS_POR_PAGINA + 2;
     await banco.chamado.createMany({
-      data: Array.from({ length: total }, (_, i) => ({ solicitanteId: quem, organizacaoId: org, equipeId: filaId, assunto: `Paginado ${i}`, descricao: "x", origem: "TELEFONE" as const })),
+      data: Array.from({ length: total }, (_, i) => ({ solicitanteId: quem, organizacaoId: org, equipeId: filaId, assunto: `Paginado ${i}`, descricao: "x", origem: "INTERNO" as const })),
     });
     const p1 = await ticketsDaEmpresa(n1, org, { filtro: "todos", pagina: 1 });
     expect(p1).toMatchObject({ total, pagina: 1, paginas: 2 });
@@ -203,6 +203,30 @@ describe("tickets da empresa", () => {
   });
 });
 
+describe("tickets do agente (aba Atendimentos, D-110)", () => {
+  it("conta e lista só os tickets em que ele é o responsável, por filtro; os de outro agente e os sem agente ficam de fora", async () => {
+    const atendente = await agenteComPerfil((await banco.perfilAcesso.findFirstOrThrow({ where: { nome: "Suporte – N1" } })).id, "Atendente ficha");
+    const outro = await agenteComPerfil((await banco.perfilAcesso.findFirstOrThrow({ where: { nome: "Suporte – N1" } })).id, "Outro atendente ficha");
+    for (const [rotulo, status, quem] of [
+      ["G1", "EM_ATENDIMENTO", atendente.id],
+      ["G2", "RESOLVIDO", atendente.id],
+      ["G3", "AGUARDANDO_CLIENTE", atendente.id],
+      ["G4", "EM_ATENDIMENTO", outro.id],
+      ["G5", "NOVO", null],
+    ] as const) {
+      const id = await ticket(rotulo, ana, orgA, status);
+      await banco.chamado.update({ where: { id }, data: { responsavelId: quem } });
+    }
+    expect(await contarTicketsDoAgente(n1, atendente.id)).toEqual({ todos: 3, abertos: 2, concluidos: 1 });
+    expect(numeros((await ticketsDoAgente(n1, atendente.id, { filtro: "todos" })).itens)).toEqual(esperados("G1", "G2", "G3"));
+    expect(numeros((await ticketsDoAgente(n1, atendente.id, { filtro: "abertos" })).itens)).toEqual(esperados("G1", "G3"));
+    expect(numeros((await ticketsDoAgente(n1, atendente.id, { filtro: "concluidos" })).itens)).toEqual(esperados("G2"));
+    expect(await contarTicketsDoAgente(n1, outro.id)).toEqual({ todos: 1, abertos: 1, concluidos: 0 });
+    // Ser responsável não entra na aba Tickets dele (essa é a de solicitante).
+    expect((await contarTicketsDaPessoa(n1, atendente.id)).todos).toBe(0);
+  });
+});
+
 describe("permissão: só chamados.ver_todos", () => {
   it("agente sem a permissão e cliente são recusados em todas as leituras", async () => {
     for (const quem of [semVerTodos, cliente]) {
@@ -211,6 +235,8 @@ describe("permissão: só chamados.ver_todos", () => {
       await expect(contarTicketsDaEmpresa(quem, orgA)).rejects.toThrow(ErroPermissao);
       await expect(contarTicketsPorPessoaDaEmpresa(quem, orgA)).rejects.toThrow(ErroPermissao);
       await expect(ticketsDaEmpresa(quem, orgA, { filtro: "todos" })).rejects.toThrow(ErroPermissao);
+      await expect(contarTicketsDoAgente(quem, n1.id)).rejects.toThrow(ErroPermissao);
+      await expect(ticketsDoAgente(quem, n1.id, { filtro: "todos" })).rejects.toThrow(ErroPermissao);
     }
   });
 
@@ -226,7 +252,7 @@ describe("abertura com solicitantes adicionais (auditoria da fase 5, M1)", () =>
   it("quem só tem chamados.editar não acrescenta solicitante na abertura; com chamados.ver_todos acrescenta", async () => {
     const perfil = await banco.perfilAcesso.create({ data: { nome: `Só edita ${randomUUID()}`, tipo: "AGENTE", permissoes: { create: [{ chave: "chamados.editar" }] } } });
     const soEdita = await agenteComPerfil(perfil.id, "Agente só edita");
-    const base = { solicitanteId: ana, organizacaoId: orgA, servicoId, descricao: "Descrição fictícia.", origem: "TELEFONE" };
+    const base = { solicitanteId: ana, organizacaoId: orgA, servicoId, descricao: "Descrição fictícia." };
     const antes = await banco.chamado.count({ where: { organizacaoId: orgA } });
 
     await expect(abrirChamado(soEdita, { ...base, assunto: `Ticket com adicional ${sufixo()}`, solicitantesAdicionaisIds: [bia] })).rejects.toThrow(ErroPermissao);

@@ -9,6 +9,23 @@ import { folhasEscolhiveis, montarArvore } from "./arvore";
  * de qualquer fila (D-038). O cliente nunca passa por aqui: a leitura dele é cliente.ts.
  */
 
+/** O mínimo para a trilha empresa › pessoa › ticket (D-111), nas telas da empresa e das pessoas do ticket abertas de dentro dele. */
+export async function obterTrilhaDoChamado(autor: AutorDaAcao, numeroBruto: string) {
+  garantirPermissao(autor, "chamados.ver_todos");
+  if (!/^\d{1,9}$/.test(numeroBruto)) return null;
+  return banco.chamado.findUnique({
+    where: { numero: Number(numeroBruto) },
+    select: {
+      numero: true,
+      assunto: true,
+      urgencia: true,
+      organizacao: { select: { id: true, nomeFantasia: true } },
+      solicitante: { select: { id: true, nome: true } },
+      solicitantesAdicionais: { select: { pessoa: { select: { id: true, nome: true } } } },
+    },
+  });
+}
+
 export async function obterChamadoParaAgente(autor: AutorDaAcao, numeroBruto: string) {
   garantirPermissao(autor, "chamados.ver_todos");
   if (!/^\d{1,9}$/.test(numeroBruto)) return null;
@@ -30,6 +47,9 @@ export async function obterChamadoParaAgente(autor: AutorDaAcao, numeroBruto: st
         select: { pessoa: { select: { id: true, nome: true, email: true } } },
       },
       valores: { select: { campoId: true, valor: true, campo: { select: { nome: true, visivelCliente: true } } } },
+      // Ticket pai e filhos (D-112).
+      pai: { select: { id: true, numero: true, assunto: true, status: true } },
+      filhos: { orderBy: { numero: "asc" }, select: { id: true, numero: true, assunto: true, status: true } },
       interacoes: {
         orderBy: { criadoEm: "asc" },
         select: {
@@ -45,6 +65,7 @@ export async function obterChamadoParaAgente(autor: AutorDaAcao, numeroBruto: st
           origem: true,
           autorId: true,
           autor: { select: { nome: true, tipo: true } },
+          copiadaDe: { select: { numero: true } },
           _count: { select: { versoes: true } },
         },
       },

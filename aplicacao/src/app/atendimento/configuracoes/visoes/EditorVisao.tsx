@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
 import { BotaoPrimario, BotaoSecundario, type EstadoFormulario, MensagemEstado } from "@/componentes/formulario";
+import { SelecaoFlutuante } from "@/componentes/SelecaoFlutuante";
 import { ROTULO_ORIGEM, ROTULO_STATUS, ROTULO_URGENCIA } from "@/modulos/chamados/regras";
 import { CHAVES_COLUNAS, type ChaveColuna, COLUNAS, type Condicao, EU, FILA_ATUAL, MINHAS_EQUIPES, SEM_RESPONSAVEL } from "@/modulos/chamados/visoes/definicoes";
 
@@ -97,24 +98,34 @@ function ValorCondicao({ c, opcoes, aoMudar }: { c: Condicao; opcoes: OpcoesEdit
     case "novoNaFila":
     case "agendado":
       return (
-        <select className={caixa} value={c.valor ? "sim" : "nao"} onChange={(e) => aoMudar({ ...c, valor: e.currentTarget.value === "sim" })}>
-          <option value="sim">Sim</option>
-          <option value="nao">Não</option>
-        </select>
+        <SelecaoFlutuante
+          rotulo={CAMPOS[c.campo]}
+          ocultarRotulo
+          className="w-40"
+          valor={c.valor ? "sim" : "nao"}
+          aoEscolher={(v) => aoMudar({ ...c, valor: v === "sim" })}
+          opcoes={[
+            { valor: "sim", rotulo: "Sim" },
+            { valor: "nao", rotulo: "Não" },
+          ]}
+        />
       );
     case "criadoEm":
     case "atualizadoEm": {
       const modo = c.ultimosDias !== undefined ? "dias" : "intervalo";
       return (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <select
-            className={caixa}
-            value={modo}
-            onChange={(e) => aoMudar(e.currentTarget.value === "dias" ? { campo: c.campo, ultimosDias: 7 } : { campo: c.campo, de: new Date().toISOString().slice(0, 10) })}
-          >
-            <option value="dias">Nos últimos</option>
-            <option value="intervalo">Entre datas</option>
-          </select>
+          <SelecaoFlutuante
+            rotulo="Período"
+            ocultarRotulo
+            className="w-44"
+            valor={modo}
+            aoEscolher={(v) => aoMudar(v === "dias" ? { campo: c.campo, ultimosDias: 7 } : { campo: c.campo, de: new Date().toISOString().slice(0, 10) })}
+            opcoes={[
+              { valor: "dias", rotulo: "Nos últimos" },
+              { valor: "intervalo", rotulo: "Entre datas" },
+            ]}
+          />
           {modo === "dias" ? (
             <>
               <input type="number" min={1} max={3650} className={`${caixa} w-24`} value={c.ultimosDias} onChange={(e) => aoMudar({ campo: c.campo, ultimosDias: Number(e.currentTarget.value) })} />
@@ -192,23 +203,18 @@ export function EditorVisao({
           ))}
         </ol>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <select
-            className={caixa}
-            value=""
-            aria-label="Adicionar condição"
-            onChange={(e) => {
-              const campo = e.currentTarget.value as Condicao["campo"];
-              if (campo) setCondicoes([...condicoes, novaCondicao(campo)]);
+          {/* Tags saíram da tela (D-059): condições antigas por tag continuam funcionando, mas não se cria nova. */}
+          <SelecaoFlutuante
+            rotulo="Adicionar condição"
+            ocultarRotulo
+            className="w-72"
+            placeholder="+ Adicionar condição…"
+            valor=""
+            aoEscolher={(v) => {
+              if (v) setCondicoes([...condicoes, novaCondicao(v as Condicao["campo"])]);
             }}
-          >
-            <option value="">+ Adicionar condição…</option>
-            {/* Tags saíram da tela (D-059): condições antigas por tag continuam funcionando, mas não se cria nova. */}
-            {(Object.keys(CAMPOS) as Condicao["campo"][]).filter((k) => k !== "tags").map((k) => (
-              <option key={k} value={k}>
-                {CAMPOS[k]}
-              </option>
-            ))}
-          </select>
+            opcoes={(Object.keys(CAMPOS) as Condicao["campo"][]).filter((k) => k !== "tags").map((k) => ({ valor: k, rotulo: CAMPOS[k] }))}
+          />
           <BotaoSecundario
             type="button"
             className="w-auto"
@@ -265,16 +271,14 @@ export function EditorVisao({
 
       <fieldset className="flex flex-wrap items-end gap-4 rounded-cartao border border-borda p-4">
         <legend className="px-1 text-sm font-semibold">Ordenação padrão</legend>
-        <label className="text-sm font-medium">
-          Ordenar por
-          <select name="ordenarPor" value={ordenarPor} onChange={(e) => setOrdenarPor(e.currentTarget.value as ChaveColuna)} className={`${caixa} mt-1 block`}>
-            {CHAVES_COLUNAS.filter((c) => c !== "tags").map((c) => (
-              <option key={c} value={c}>
-                {COLUNAS[c].rotulo}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelecaoFlutuante
+          rotulo="Ordenar por"
+          name="ordenarPor"
+          className="w-56"
+          valor={ordenarPor}
+          aoEscolher={(v) => setOrdenarPor(v as ChaveColuna)}
+          opcoes={CHAVES_COLUNAS.filter((c) => c !== "tags").map((c) => ({ valor: c, rotulo: COLUNAS[c].rotulo }))}
+        />
         <label className="flex items-center gap-2 pb-2 text-sm">
           <input type="checkbox" name="ordemDescendente" defaultChecked={visao?.ordemDescendente ?? true} className="accent-primaria" />
           Do maior para o menor (mais recentes primeiro)

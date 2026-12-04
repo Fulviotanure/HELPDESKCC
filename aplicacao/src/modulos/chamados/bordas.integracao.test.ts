@@ -11,6 +11,7 @@ import { criarEquipe } from "@/modulos/configuracoes/servico";
 import { completarCnpj } from "@/modulos/documentos/cnpj-cpf";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
 import { chamadoParaCliente, linhaDoTempoDoCliente } from "./cliente";
+import { opcoesDeDestino } from "./destinos";
 import { obterChamadoParaAgente } from "./leitura";
 import type { AcaoResposta } from "./regras";
 import {
@@ -129,7 +130,6 @@ async function abrir(extra: Partial<Parameters<typeof abrirChamado>[1]> = {}) {
     servicoId: s1,
     assunto: "Chamado de borda do testador",
     descricao: "Descrição fictícia.",
-    origem: "TELEFONE",
     ...extra,
   });
   if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
@@ -142,11 +142,6 @@ const contar = (chamadoId: string, filtro: Record<string, unknown>) => banco.int
 async function emStatus(status: StatusChamado) {
   const c = await abrir();
   if (status === "NOVO") return c;
-  if (status === "CANCELADO") {
-    await assumir(n1, c.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cancelado no teste." });
-    return c;
-  }
   await assumir(agA, c.id);
   if (status === "AGUARDANDO_CLIENTE") await responder(agA, c.id, "Aguardo retorno.", "AGUARDAR_CLIENTE");
   if (status === "RESOLVIDO" || status === "FECHADO") await responder(agA, c.id, "Resolvido.", "RESOLVER");
@@ -170,13 +165,13 @@ describe("abertura: limites (critério 2)", () => {
     await expect(abrir({ assunto: "a".repeat(10) })).resolves.toHaveProperty("id");
     await expect(abrir({ assunto: "a".repeat(150) })).resolves.toHaveProperty("id");
     for (const assunto of ["a".repeat(9), "a".repeat(151), "   a   b   "]) {
-      const r = await abrirChamado(n1, { solicitanteId: clienteId, servicoId: s1, assunto, descricao: "x", origem: "TELEFONE" });
+      const r = await abrirChamado(n1, { solicitanteId: clienteId, servicoId: s1, assunto, descricao: "x" });
       expect("erros" in r && r.erros.assunto).toBeTruthy();
     }
   });
 
   it("serviço inativo, com filhos ou inexistente; origem do portal; urgência inválida", async () => {
-    const base = { solicitanteId: clienteId, assunto: "Assunto válido de teste", descricao: "x", origem: "TELEFONE" };
+    const base = { solicitanteId: clienteId, assunto: "Assunto válido de teste", descricao: "x" };
     for (const servicoId of [s4Inativo, s3Pai, randomUUID(), "nao-e-uuid"]) {
       const r = await abrirChamado(n1, { ...base, servicoId });
       expect("erros" in r && r.erros.servicoId).toBeTruthy();
@@ -189,19 +184,19 @@ describe("abertura: limites (critério 2)", () => {
 
   it("solicitante bloqueado não recebe ticket novo", async () => {
     const bloqueado = await cliente([orgId], { situacaoAcesso: "BLOQUEADA" });
-    const r = await abrirChamado(n1, { solicitanteId: bloqueado.id, servicoId: s1, assunto: "Assunto válido de teste", descricao: "x", origem: "TELEFONE" });
+    const r = await abrirChamado(n1, { solicitanteId: bloqueado.id, servicoId: s1, assunto: "Assunto válido de teste", descricao: "x" });
     expect("erros" in r && r.erros.solicitanteId).toBeTruthy();
   });
 
   it("cliente com duas organizações precisa escolher; sem vínculo é recusado", async () => {
     const outra = await novaOrg();
     const dois = await cliente([orgId, outra.id]);
-    const r = await abrirChamado(n1, { solicitanteId: dois.id, servicoId: s1, assunto: "Assunto válido de teste", descricao: "x", origem: "TELEFONE" });
+    const r = await abrirChamado(n1, { solicitanteId: dois.id, servicoId: s1, assunto: "Assunto válido de teste", descricao: "x" });
     expect("erros" in r && r.erros.organizacaoId).toBeTruthy();
     const ok = await abrir({ solicitanteId: dois.id, organizacaoId: outra.id });
     expect((await ler(ok.id)).organizacaoId).toBe(outra.id);
     const sem = await cliente([]);
-    const r2 = await abrirChamado(n1, { solicitanteId: sem.id, servicoId: s1, assunto: "Assunto válido de teste", descricao: "x", origem: "TELEFONE" });
+    const r2 = await abrirChamado(n1, { solicitanteId: sem.id, servicoId: s1, assunto: "Assunto válido de teste", descricao: "x" });
     expect("erros" in r2 && r2.erros.organizacaoId).toBeTruthy();
   });
 
@@ -211,7 +206,6 @@ describe("abertura: limites (critério 2)", () => {
       servicoId: s2,
       assunto: "Assunto válido de teste",
       descricao: "x",
-      origem: "TELEFONE",
       campos: { [campoObrigatorio]: "Z" },
     });
     expect("erros" in r && r.erros[`campo_${campoObrigatorio}`]).toBe("Valor inválido.");
@@ -231,7 +225,6 @@ const MATRIZ: Record<StatusChamado, Record<AcaoResposta, Esperado>> = {
   // Resolvido: "Responder" reabre (D-041); "aguardar cliente" não é transição do diagrama (seção 4).
   RESOLVIDO: { RESPONDER: "EM_ATENDIMENTO", AGUARDAR_CLIENTE: /Não é possível/, RESOLVER: "RESOLVIDO" },
   FECHADO: { RESPONDER: /só aceita nota/, AGUARDAR_CLIENTE: /só aceita nota/, RESOLVER: /só aceita nota/ },
-  CANCELADO: { RESPONDER: /só aceita nota/, AGUARDAR_CLIENTE: /só aceita nota/, RESOLVER: /só aceita nota/ },
 };
 
 describe("responder: cada ação a partir de cada status (critérios 3 e 4)", () => {
@@ -279,7 +272,6 @@ describe("responder: cada ação a partir de cada status (critérios 3 e 4)", ()
     for (const para of ["EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO"] as StatusChamado[]) {
       await expect(alterarStatus(n1, c.id, para)).rejects.toThrow(/Assuma o ticket/);
     }
-    await expect(alterarStatus(n1, c.id, "CANCELADO", { motivo: "Motivo qualquer." })).rejects.toThrow(/Assuma o ticket/);
     expect((await ler(c.id)).status).toBe("NOVO");
     await responder(n1, c.id, "Respondi sem assumir antes.");
     const d = await ler(c.id);
@@ -300,9 +292,8 @@ describe("responder: cada ação a partir de cada status (critérios 3 e 4)", ()
 });
 
 describe("alterarStatus: transições (critério 3)", () => {
-  it("Resolvido → Em atendimento limpa resolvidoEm; Resolvido → Cancelado e → Fechado são recusados", async () => {
+  it("Resolvido → Em atendimento limpa resolvidoEm; Resolvido → Fechado é recusado", async () => {
     const c = await emStatus("RESOLVIDO");
-    await expect(alterarStatus(n1, c.id, "CANCELADO", { motivo: "Motivo qualquer." })).rejects.toThrow(/Não é possível/);
     await expect(alterarStatus(n1, c.id, "FECHADO")).rejects.toThrow(/Não é possível/);
     await alterarStatus(n1, c.id, "EM_ATENDIMENTO");
     const d = await ler(c.id);
@@ -313,24 +304,21 @@ describe("alterarStatus: transições (critério 3)", () => {
   it("Fechado não volta; Novo não é escolhido; status desconhecido é recusado", async () => {
     const f = await emStatus("FECHADO");
     for (const para of ["EM_ATENDIMENTO", "AGUARDANDO_CLIENTE", "RESOLVIDO", "NOVO"] as StatusChamado[]) {
-      await expect(alterarStatus(n1, f.id, para, { motivo: "Motivo qualquer." })).rejects.toThrow(ErroValidacao);
+      await expect(alterarStatus(n1, f.id, para)).rejects.toThrow(ErroValidacao);
     }
-    await expect(alterarStatus(n1, f.id, "CANCELADO", { motivo: "Motivo qualquer." })).rejects.toThrow(ErroValidacao);
     const a = await emStatus("EM_ATENDIMENTO");
     await expect(alterarStatus(n1, a.id, "NOVO")).rejects.toThrow(/Não é possível/);
     await expect(alterarStatus(n1, a.id, "PERDIDO" as StatusChamado)).rejects.toThrow(/Status inválido/);
   });
 
-  it("cancelar: motivo curto recusado; motivo vai no evento; limpa os marcadores", async () => {
+  it("D-117: não existe Cancelado; pedir esse status é recusado e nada muda", async () => {
     const c = await abrir();
-    await expect(alterarStatus(n1, c.id, "CANCELADO", { motivo: "  ab  " })).rejects.toThrow(/motivo/);
-    await assumir(n1, c.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, c.id, "CANCELADO", { motivo: "Cliente desistiu do pedido." });
+    await assumir(n1, c.id);
+    const antes = await ler(c.id);
+    await expect(alterarStatus(n1, c.id, "CANCELADO" as StatusChamado)).rejects.toThrow(/Status inválido/);
     const d = await ler(c.id);
-    expect(d.novoNaFilaDesde).toBeNull();
-    expect(d.aguardandoAgenteDesde).toBeNull();
-    const ev = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, evento: "STATUS_ALTERADO" }, orderBy: { criadoEm: "desc" } });
-    expect(ev.depois).toMatchObject({ status: "CANCELADO", motivo: "Cliente desistiu do pedido." });
+    expect(d.status).toBe(antes.status);
+    expect(d.versao).toBe(antes.versao);
   });
 
   it("mesmo status é aceito sem evento nem nova versão", async () => {
@@ -350,7 +338,6 @@ describe("mensagem do cliente em cada status (critério 5)", () => {
     ["AGUARDANDO_CLIENTE", "EM_ATENDIMENTO"],
     ["RESOLVIDO", "EM_ATENDIMENTO"],
     ["FECHADO", /encerrado/],
-    ["CANCELADO", /encerrado/],
   ];
   for (const [de, esperado] of casos) {
     it(`${de} → ${esperado instanceof RegExp ? "recusada" : esperado}`, async () => {
@@ -432,8 +419,8 @@ describe("assumir", () => {
     expect(d.aguardandoAgenteDesde).toBeNull();
   });
 
-  it("resolvido, fechado ou cancelado não são assumidos", async () => {
-    for (const s of ["RESOLVIDO", "FECHADO", "CANCELADO"] as StatusChamado[]) {
+  it("resolvido ou fechado não são assumidos", async () => {
+    for (const s of ["RESOLVIDO", "FECHADO"] as StatusChamado[]) {
       const c = await emStatus(s);
       await expect(assumir(agB, c.id)).rejects.toThrow(/abertos/);
     }
@@ -534,8 +521,28 @@ describe("encaminhar: bordas (critério 9b)", () => {
     expect(d.responsavelId).toBeNull();
   });
 
+  it("D-123: agente da fila ainda sem o primeiro login (SEM_ACESSO) aparece no seletor e recebe o ticket", async () => {
+    const c = await abrir();
+    const novato = await banco.pessoa.create({
+      data: {
+        nome: `Novato ${sufixo()}`,
+        email: `nv-${randomUUID()}@conciliadorcontabil.com.br`,
+        tipo: "AGENTE",
+        perfilAcessoId: perfis.get("Suporte – N2")!,
+        situacaoAcesso: "SEM_ACESSO",
+        equipes: { create: { equipeId: filaTeste } },
+      },
+    });
+    const opcoes = await opcoesDeDestino();
+    expect(opcoes.find((f) => f.id === filaTeste)?.agentes.map((a) => a.id)).toContain(novato.id);
+    await encaminhar(n1, c.id, { equipeId: filaTeste, responsavelId: novato.id });
+    const d = await ler(c.id);
+    expect(d.equipeId).toBe(filaTeste);
+    expect(d.responsavelId).toBe(novato.id);
+  });
+
   it("resolvido ou encerrado não é encaminhado", async () => {
-    for (const s of ["RESOLVIDO", "FECHADO", "CANCELADO"] as StatusChamado[]) {
+    for (const s of ["RESOLVIDO", "FECHADO"] as StatusChamado[]) {
       const c = await emStatus(s);
       await expect(encaminhar(n1, c.id, { equipeId: filaTeste })).rejects.toThrow(/abertos/);
     }
@@ -588,6 +595,7 @@ describe("edição simultânea (critério 14)", () => {
 
   it("nota interna não muda a versão (D-041)", async () => {
     const c = await abrir();
+    await assumir(n1, c.id); // em ticket Novo a nota atribui o ticket (e aí muda a versão); com agente, não
     const { versao } = await ler(c.id);
     await registrarNotaInterna(n1, c.id, "Nota que não conflita.");
     expect((await ler(c.id)).versao).toBe(versao);
@@ -664,7 +672,7 @@ describe("alterarDados: serviço e campos adicionais", () => {
   });
 
   it("encerrado não aceita alteração de dados", async () => {
-    for (const s of ["FECHADO", "CANCELADO"] as StatusChamado[]) {
+    for (const s of ["FECHADO"] as StatusChamado[]) {
       const c = await emStatus(s);
       await expect(alterarDados(n1, c.id, { urgencia: "URGENTE" })).rejects.toThrow(/só aceita nota/);
     }
@@ -702,7 +710,7 @@ describe("tags e solicitantes adicionais", () => {
       },
     });
     const semTipo = await banco.pessoa.create({ data: { nome: "Sem tipo", email: `st-${randomUUID()}@cliente.exemplo`, situacaoAcesso: "PRIMEIRO_ACESSO" } });
-    const base = { solicitanteId: clienteId, organizacaoId: orgId, servicoId: s1, assunto: "Chamado de teste dos adicionais", descricao: "Descrição fictícia.", origem: "TELEFONE" };
+    const base = { solicitanteId: clienteId, organizacaoId: orgId, servicoId: s1, assunto: "Chamado de teste dos adicionais", descricao: "Descrição fictícia." };
     for (const id of [excluida.id, semTipo.id, randomUUID(), "lixo", agB.id]) {
       const x = await abrirChamado(n1, { ...base, solicitantesAdicionaisIds: [id] });
       expect("erros" in x && x.erros.solicitantesAdicionais).toBeTruthy();
@@ -760,7 +768,7 @@ describe("notas internas (critério 7)", () => {
 // ─── Critério 6: vazamento para o cliente ───────────────────────────────────
 
 describe("vazamento para o cliente (critério 6)", () => {
-  it("motivo do cancelamento, eventos de fila/responsável/serviço e notas editadas não saem", async () => {
+  it("motivo de cancelamento antigo, eventos de fila/responsável/serviço e notas editadas não saem", async () => {
     const c = await abrir({ campos: { [campoOpcional]: "CAMPO_INTERNO_SECRETO" } });
     await registrarNotaInterna(n1, c.id, "NOTA_V1_SECRETA");
     const nota = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, tipo: "NOTA_INTERNA" } });
@@ -768,8 +776,8 @@ describe("vazamento para o cliente (critério 6)", () => {
     await encaminhar(n1, c.id, { equipeId: filaTeste, responsavelId: agA.id });
     await alterarDados(n1, c.id, { urgencia: "URGENTE" });
     await responder(agA, c.id, "Resposta visível.");
-    await assumir(agA, c.id); // D-079: o status só muda com agente
-    await alterarStatus(agA, c.id, "CANCELADO", { motivo: "MOTIVO_INTERNO_SECRETO" });
+    // Cancelamento de antes da D-117: o evento antigo continua na linha do tempo (imutável) e o cliente vê só "Cancelado".
+    await banco.interacao.create({ data: { chamadoId: c.id, autorId: agA.id, tipo: "EVENTO", evento: "STATUS_ALTERADO", antes: { status: "EM_ATENDIMENTO" }, depois: { status: "CANCELADO", motivo: "MOTIVO_INTERNO_SECRETO" } } });
 
     const linha = await linhaDoTempoDoCliente(clienteId, c.id);
     const dados = await chamadoParaCliente(clienteId, c.id);
@@ -804,7 +812,8 @@ describe("acesso (critérios 9a e 13)", () => {
 
   it("agente só com chamados.ver_todos lê, mas não altera nada", async () => {
     const c = await abrir();
-    await registrarNotaInterna(n1, c.id, "Nota do N1");
+    await registrarNotaInterna(n1, c.id, "Nota do N1"); // atribui o ticket Novo ao N1
+    const { versao } = await ler(c.id);
     const nota = await banco.interacao.findFirstOrThrow({ where: { chamadoId: c.id, tipo: "NOTA_INTERNA" } });
     const leitor = { ...n1, permissoes: new Set(["chamados.ver_todos"]) } as PessoaLogada;
     expect((await obterChamadoParaAgente(leitor, String(c.numero)))?.id).toBe(c.id);
@@ -814,11 +823,11 @@ describe("acesso (critérios 9a e 13)", () => {
       () => editarNotaInterna(leitor, nota.id, "x"),
       () => assumir(leitor, c.id),
       () => encaminhar(leitor, c.id, { equipeId: filaTeste }),
-      () => alterarStatus(leitor, c.id, "CANCELADO", { motivo: "Motivo qualquer." }),
+      () => alterarStatus(leitor, c.id, "RESOLVIDO"),
       () => alterarDados(leitor, c.id, { urgencia: "URGENTE" }),
     ];
     for (const t of tentativas) await expect(t()).rejects.toThrow(ErroPermissao);
-    expect((await ler(c.id)).versao).toBe(1);
+    expect((await ler(c.id)).versao).toBe(versao);
   });
 
   it("cliente (sessão carregada do banco) não tem nenhuma permissão de ticket", async () => {
@@ -826,7 +835,7 @@ describe("acesso (critérios 9a e 13)", () => {
     const sessaoCliente = (await carregarPessoaLogada(clienteId))!;
     expect(sessaoCliente.permissoes.size).toBe(0);
     await expect(obterChamadoParaAgente(sessaoCliente, String(c.numero))).rejects.toThrow(ErroPermissao);
-    await expect(abrirChamado(sessaoCliente, { solicitanteId: clienteId, servicoId: s1, assunto: "Assunto válido de teste", descricao: "x", origem: "TELEFONE" })).rejects.toThrow(
+    await expect(abrirChamado(sessaoCliente, { solicitanteId: clienteId, servicoId: s1, assunto: "Assunto válido de teste", descricao: "x" })).rejects.toThrow(
       ErroPermissao,
     );
     await expect(responder(sessaoCliente, c.id, "x")).rejects.toThrow(ErroPermissao);

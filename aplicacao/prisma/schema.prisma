@@ -490,7 +490,7 @@ enum StatusChamado {
   AGUARDANDO_CLIENTE
   RESOLVIDO
   FECHADO
-  CANCELADO
+  // Não existe Cancelado: um ticket nunca é cancelado nem apagado, é encerrado (Fechado) e fica arquivado (D-117).
 }
 
 // D-050: só dois níveis. A ordem importa: URGENTE vem antes na ordenação crescente (urgentes no topo da lista).
@@ -499,12 +499,12 @@ enum UrgenciaChamado {
   NORMAL
 }
 
+// D-109: chamado só entra pelo sistema (portal ou atendimento = INTERNO, rótulo "Sistema"), por e-mail ou, quando a
+// API oficial estiver ligada, pelo WhatsApp. Telefone e API saíram.
 enum OrigemChamado {
   PORTAL
   EMAIL
   WHATSAPP
-  TELEFONE
-  API
   INTERNO
 }
 
@@ -560,7 +560,7 @@ model Chamado {
   // Fila atual (fila = equipe, D-038). Todo chamado novo entra em Suporte – N1.
   equipeId      String          @db.Uuid
   responsavelId String?         @db.Uuid
-  // Obrigatório na abertura pelo agente e para resolver; vazio só em chamado do cliente ainda não triado.
+  // Obrigatório para resolver; pode ficar vazio na abertura (pelo cliente, e pelo agente desde a D-119).
   servicoId     String?         @db.Uuid
   tipo          TipoChamado     @default(REQUISICAO)
   urgencia      UrgenciaChamado @default(NORMAL)
@@ -575,13 +575,15 @@ model Chamado {
   novoNaFilaDesde       DateTime?
   aguardandoAgenteDesde DateTime?
   // Retorno agendado ao cliente (D-054, D-070): quando o agente responsável quer voltar a falar com ele. Vale só com agente
-  // e ticket aberto; some ao resolver, fechar, cancelar ou tirar o agente. O aviso é só para o agente responsável.
+  // e ticket aberto; some ao resolver, fechar ou tirar o agente. O aviso é só para o agente responsável.
   agendadoPara DateTime?
+  // Ticket pai (D-112): árvore de vários níveis, no máximo um pai por ticket, sem ciclo (conferido no servidor). Sem
+  // ligação de status entre pai e filhos.
+  paiId        String?   @db.Uuid
 
   primeiraRespostaEm  DateTime?
   resolvidoEm         DateTime?
   fechadoEm           DateTime?
-  canceladoEm         DateTime?
   // Avaliação do cliente ao aprovar a solução (D-049): nota 0 a 10 (restrição no banco); comentário obrigatório até 6.
   avaliacaoNota       Int?
   avaliacaoComentario String?
@@ -602,8 +604,12 @@ model Chamado {
   // Solicitantes além do principal (`solicitanteId`), D-058 e D-060: todos veem, respondem e aprovam ou recusam a solução.
   solicitantesAdicionais ChamadoSolicitante[]
   tags         ChamadoTag[]
-  interacoes   Interacao[]
+  interacoes   Interacao[]         @relation("InteracaoDoChamado")
   valores      ChamadoValorCampo[]
+  pai          Chamado?            @relation("ChamadoPai", fields: [paiId], references: [id], onDelete: Restrict)
+  filhos       Chamado[]           @relation("ChamadoPai")
+  // Interações de outros tickets copiadas a partir deste (D-112).
+  copiasDeInteracoes Interacao[]   @relation("InteracaoCopiadaDe")
 
   @@index([status])
   @@index([equipeId, status])
@@ -612,6 +618,7 @@ model Chamado {
   @@index([organizacaoId])
   @@index([solicitanteId])
   @@index([atualizadoEm])
+  @@index([paiId])
   @@map("chamado")
 }
 
@@ -701,10 +708,14 @@ model Interacao {
   // Canal da mensagem (D-064): o cliente pode responder pelo sistema (PORTAL) ou por e-mail (EMAIL, Etapa 4); o
   // agente escreve dentro do sistema (INTERNO). Vazio nos eventos e nas mensagens anteriores a esta coluna (= Sistema).
   origem    OrigemChamado?
+  // Copiada de outro ticket ao criar o pai ou o filho (D-112): guarda o ticket de origem; autor, texto e data são os da
+  // interação original.
+  copiadaDeChamadoId String?  @db.Uuid
   criadoEm  DateTime      @default(now())
   editadoEm DateTime?
 
-  chamado Chamado           @relation(fields: [chamadoId], references: [id])
+  chamado    Chamado          @relation("InteracaoDoChamado", fields: [chamadoId], references: [id])
+  copiadaDe  Chamado?         @relation("InteracaoCopiadaDe", fields: [copiadaDeChamadoId], references: [id], onDelete: Restrict)
   autor   Pessoa?           @relation("InteracaoAutor", fields: [autorId], references: [id], onDelete: Restrict)
   versoes InteracaoVersao[]
 

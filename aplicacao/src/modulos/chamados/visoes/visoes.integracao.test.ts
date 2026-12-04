@@ -7,7 +7,7 @@ import { inicializarFabrica } from "@/modulos/acesso/inicializacao";
 import { carregarPessoaLogada, type PessoaLogada } from "@/modulos/acesso/sessao";
 import { criarEquipe } from "@/modulos/configuracoes/servico";
 import { ErroPermissao } from "@/modulos/permissoes/regras";
-import { abrirChamado, alterarStatus, assumir, encaminhar, responder } from "../servico";
+import { abrirChamado, assumir, encaminhar, responder } from "../servico";
 import { contarVisaoDeFabrica, contarVisoes, listarChamadosDaVisao } from "./consulta";
 import { criarVisao, excluirVisao, restaurarPadrao } from "./servico";
 
@@ -73,7 +73,7 @@ beforeAll(async () => {
 afterAll(() => banco.$disconnect());
 
 async function abrir(assunto = "Chamado da fila de teste") {
-  const r = await abrirChamado(n1, { solicitanteId: clienteId, servicoId, assunto, descricao: "x", origem: "TELEFONE" });
+  const r = await abrirChamado(n1, { solicitanteId: clienteId, servicoId, assunto, descricao: "x" });
   if (!("id" in r)) throw new Error(JSON.stringify(r.erros));
   return r;
 }
@@ -132,11 +132,11 @@ describe("visões de fábrica trazem exatamente o esperado (critério 9)", () =>
     expect(await contarVisaoDeFabrica(agenteFila, "atribuidos")).toBeNull();
   });
 
-  it("cancelado sai de Novos; busca por número e sem acento; ordenação pedida vale só na consulta", async () => {
+  it("fechado sai de Novos; busca por número e sem acento; ordenação pedida vale só na consulta", async () => {
     const a = await abrir("Conciliação de saldo com ÁCENTO");
     await encaminhar(n1, a.id, { equipeId: filaTeste });
     await assumir(n1, a.id); // D-079: o status só muda com agente
-    await alterarStatus(n1, a.id, "CANCELADO", { motivo: "Duplicado do outro." });
+    await banco.chamado.update({ where: { id: a.id }, data: { status: "FECHADO", fechadoEm: new Date() } });
     expect(await numeros(agenteFila, "novos")).not.toContain(a.numero);
     // Quem assumiu (o N1) acha no Todos dele, pelo número e sem acento.
     expect(await numeros(n1, "todos", `#${a.numero}`)).toEqual([a.numero]);
