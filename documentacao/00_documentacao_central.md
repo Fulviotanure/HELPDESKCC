@@ -194,10 +194,11 @@ Regras automáticas:
 
 ### 5.3 Catálogo de serviços (Confirmado)
 
-Árvore de serviços/categorias com equipe responsável, orientação exibida ao cliente na abertura (ex.: "anexe o
-.OFX original sem edição") e campos adicionais próprios. O catálogo real será extraído do Movidesk na migração;
-exemplo inicial: Conciliação bancária (divergência de saldo, falha de leitura OFX/extrato), Mapeamento contábil
-(plano de contas, regras de rateio), Operacional (treinamento, dúvidas de regra fiscal).
+Árvore de serviços/categorias com orientação exibida ao cliente na abertura e campos adicionais próprios, sem equipe
+responsável (o N1 define o serviço ao pegar o ticket; "a definir" até lá, e pode voltar a "a definir", menos em
+Resolvido). Catálogo real (D-127, `aplicacao/prisma/catalogo-servicos.ts`): Administrativo, Comercial - novos
+produtos/módulos, Layout, Open Finance, Sistema - diversos e Sucesso do cliente, cada um com seus serviços. Na
+seleção, os grupos abrem com setinha e a busca acha grupo ou serviço.
 
 ---
 

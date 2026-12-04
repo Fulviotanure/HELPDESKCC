@@ -1,42 +1,25 @@
-// npm run banco:recriar-chamados-teste [-- --gravar] [--quantidade=50]
+// npm run banco:recriar-chamados-teste [-- --gravar] [--quantidade=50] [--catalogo]
 // SÓ PARA O BANCO LOCAL. Apaga TODOS os chamados (com a linha do tempo, que o banco protege contra exclusão: as travas
 // são desligadas só dentro da transação), volta a numeração para #1 e abre chamados de teste novos, pelo serviço, nas
 // empresas que têm banco de dados (DB) preenchido, com os contatos de cliente que elas já têm. Os chamados variam
 // status, fila, urgência, origem e agendamento, e levam a tag "teste" para achar depois. Assuntos e textos são
 // genéricos (nenhum dado de cliente vem daqui; empresa e contato vêm do próprio banco). Sem --gravar, só simula.
+// --catalogo: troca também o catálogo de serviços pelo real (prisma/catalogo-servicos.ts, D-127), apagando os serviços atuais
+// depois dos chamados. O assunto de cada chamado vem do serviço; os Novos ficam com serviço "a definir" (quem define é o N1) e
+// os demais já têm o serviço que o N1 escolheria pelo assunto.
 // Pedido do usuário em 03/12/2026 (D-094). Nunca rodar em produção: recusa se o banco não for local.
 import "dotenv/config";
 import { banco } from "@/lib/banco";
 import { catalogoParaFormulario } from "@/modulos/chamados/leitura";
 import { abrirChamado, agendarRetorno, aprovarSolucao, assumir, encaminhar, registrarNotaInterna, responder } from "@/modulos/chamados/servico";
 import type { AutorDaAcao } from "@/modulos/permissoes/regras";
+import { CATALOGO_SERVICOS, criarCatalogo } from "./catalogo-servicos";
 
 const TAG = "teste";
 const GRAVAR = process.argv.includes("--gravar");
+const TROCAR_CATALOGO = process.argv.includes("--catalogo");
 const QUANTIDADE = Math.min(200, Math.max(1, Number(process.argv.find((a) => a.startsWith("--quantidade="))?.split("=")[1] ?? 50) || 50));
 
-const ASSUNTOS = [
-  "Saldo do extrato não confere com o razão",
-  "Erro ao importar arquivo OFX",
-  "Conciliação de cartão com diferença de centavos",
-  "Lançamentos duplicados após importação",
-  "Dúvida sobre regra de conciliação automática",
-  "Plano de contas: importar por planilha",
-  "Treinamento para novo usuário",
-  "Relatório de conciliação não abre",
-  "Acesso de novo colaborador",
-  "Extrato do mês anterior aparece em branco",
-  "Regra de rateio entre filiais",
-  "Integração com o banco parou de atualizar",
-  "Ajuste de histórico padrão",
-  "Fechamento do mês travado",
-  "Exportação para o sistema contábil com erro",
-  "Dúvida sobre tarifa bancária",
-  "Conta bancária nova para cadastrar",
-  "Diferença na conciliação de aplicações",
-  "Lentidão ao abrir a conciliação",
-  "Permissão de usuário para aprovar lançamentos",
-];
 const DESCRICAO = "Chamado de teste criado pelo script de chamados de teste. Texto genérico, sem dados de cliente.";
 const ORIGENS = ["INTERNO", "EMAIL"] as const; // D-109: sem telefone; WhatsApp só com a API oficial
 // Distribuição dos status (proporções de 50): Novo 10, Em atendimento 12, Aguardando 8, Resolvido 8, Fechado 12 (não existe Cancelado, D-117).
@@ -59,6 +42,28 @@ function bancoLocal(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Troca o catálogo pelo real: sem chamados no banco, nada mais aponta para os serviços (os campos ligados saem em cascata). */
+async function trocarCatalogo(): Promise<number> {
+  return banco.$transaction(async (tx) => {
+    await tx.servico.updateMany({ data: { paiId: null } });
+    await tx.servico.deleteMany({});
+    return criarCatalogo(tx);
+  });
+}
+
+/** Serviços do catálogo real com o id no banco e o assunto de exemplo. Falha se o catálogo do banco não for o real. */
+async function servicosReais(): Promise<{ id: string; assunto: string }[]> {
+  const ativos = await banco.servico.findMany({ where: { ativo: true }, select: { id: true, nome: true, pai: { select: { nome: true } } } });
+  const porCaminho = new Map(ativos.map((s) => [`${s.pai?.nome ?? ""}|${s.nome}`, s.id]));
+  return CATALOGO_SERVICOS.flatMap((g) =>
+    g.filhos.map((f) => {
+      const id = porCaminho.get(`${g.nome}|${f.nome}`);
+      if (!id) throw new Error(`Serviço "${g.nome} › ${f.nome}" não está no banco: rode com --catalogo.`);
+      return { id, assunto: f.assunto };
+    }),
+  );
 }
 
 async function apagarTodos(): Promise<number> {
@@ -117,32 +122,37 @@ async function principal() {
   const pares = empresas.flatMap((e) => e.vinculos.map((v) => ({ organizacaoId: e.id, db: e.bancoDados!, solicitanteId: v.pessoaId })));
   if (pares.length === 0) throw new Error("Nenhuma empresa com DB e contato de cliente utilizável.");
   const equipes = new Map((await banco.equipe.findMany({ where: { ativa: true }, select: { id: true, nome: true } })).map((e) => [e.nome, e.id]));
-  const catalogo = await catalogoParaFormulario();
-  if (catalogo.servicos.length === 0) throw new Error("Nenhum serviço ativo no catálogo.");
   const existentes = await banco.chamado.count();
 
   console.log(`Chamados atuais (serão apagados): ${existentes}`);
   console.log(`Empresas com DB: ${empresas.length} (${empresas.map((e) => e.bancoDados).join(", ")}); pares empresa/contato: ${pares.length}`);
-  console.log(`Chamados a criar: ${QUANTIDADE}`);
+  console.log(`Chamados a criar: ${QUANTIDADE}${TROCAR_CATALOGO ? "; o catálogo de serviços será trocado pelo real" : ""}`);
   if (!GRAVAR) {
     console.log("\nSimulação: nada foi alterado. Rode com -- --gravar para apagar e recriar.");
     return;
   }
 
   console.log(`Apagados: ${await apagarTodos()} (numeração volta para #1).`);
+  if (TROCAR_CATALOGO) console.log(`Catálogo trocado: ${await trocarCatalogo()} serviços.`);
+  const catalogo = await catalogoParaFormulario();
+  const reais = await servicosReais();
   const tag = await banco.tag.upsert({ where: { nome: TAG }, create: { nome: TAG }, update: {}, select: { nome: true } });
   const contagem: Record<string, number> = {};
   for (let i = 0; i < QUANTIDADE; i++) {
     const par = pares[i % pares.length];
-    const servico = catalogo.servicos[i % catalogo.servicos.length];
-    const campos = Object.fromEntries((catalogo.camposPorServico[servico.id] ?? []).filter((c) => c.obrigatorio).map((c) => [c.id, valorDeTeste(c.tipo, c.opcoes)]));
+    const servico = reais[i % reais.length];
     const fim = PLANO[i % PLANO.length];
+    // Novo: o N1 ainda não definiu o serviço. Os demais: o serviço que combina com o assunto.
+    const servicoId = fim === "NOVO" ? undefined : servico.id;
+    const campos = servicoId
+      ? Object.fromEntries((catalogo.camposPorServico[servicoId] ?? []).filter((c) => c.obrigatorio).map((c) => [c.id, valorDeTeste(c.tipo, c.opcoes)]))
+      : {};
     const r = await abrirChamado(autor, {
       solicitanteId: par.solicitanteId,
       organizacaoId: par.organizacaoId,
-      servicoId: servico.id,
+      servicoId,
       urgencia: i % 7 === 3 ? "URGENTE" : "NORMAL",
-      assunto: ASSUNTOS[i % ASSUNTOS.length],
+      assunto: servico.assunto,
       descricao: DESCRICAO,
       origem: ORIGENS[i % ORIGENS.length],
       tags: [tag.nome],

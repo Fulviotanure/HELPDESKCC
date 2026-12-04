@@ -41,7 +41,7 @@ function Ferramenta({ editor, icone, rotulo, ativo, aoClicar }: { editor: Editor
 }
 
 /**
- * Caixa de resposta (D-051/D-052, D-062): fica recolhida em um balão no canto inferior direito da conversa, para dar
+ * Caixa de resposta (D-051/D-052, D-062, D-126): fica recolhida em um balão flutuante no canto inferior direito da conversa, para dar
  * mais área de leitura, e só abre ao clicar (nunca sozinha). Aberta, mostra as abas Ação pública e Ação interna, o
  * editor com formatação, o seletor de status e "Adicionar ação"; o editor cresce com o texto, com rolagem interna
  * depois do limite. Recolhe de novo ao enviar. O HTML vai ao servidor, que limpa e decide (D-012). Ctrl+Enter envia.
@@ -115,7 +115,8 @@ export function CaixaResposta({
       },
       editorProps: {
         attributes: {
-          class: "conteudo-rico min-h-20 max-h-[40vh] overflow-y-auto px-3 py-2 text-sm focus:outline-none",
+          // D-126: com texto ou imagem grande, a caixa cresce até perto de 85% da conversa antes de rolar por dentro.
+          class: "conteudo-rico min-h-20 max-h-[max(8rem,calc(85dvh-15rem))] overflow-y-auto px-3 py-2 text-sm focus:outline-none",
           "aria-label": aba === "publica" ? "Ação pública: resposta ao cliente" : "Ação interna: só a equipe vê",
           "aria-multiline": "true",
           role: "textbox",
@@ -189,10 +190,10 @@ export function CaixaResposta({
   const c = () => editor?.chain().focus();
 
   if (!aberta) {
-    // Na tela larga o balão ocupa uma faixa própria abaixo da conversa (não cobre mensagens nem pede folga na rolagem);
-    // no celular, fica fixo no canto da tela.
+    // D-126: o balão flutua por cima da conversa (sem faixa própria embaixo), no canto inferior direito do quadro; a área de
+    // rolagem deixa folga para ele. No celular, fica fixo no canto da tela.
     return (
-      <div className="pointer-events-none fixed bottom-5 right-5 z-20 lg:pointer-events-auto lg:static lg:flex lg:justify-end lg:border-t lg:border-borda lg:px-5 lg:py-3">
+      <div className="pointer-events-none fixed bottom-5 right-5 z-20 lg:absolute lg:bottom-4 lg:right-6">
         <button
           type="button"
           aria-expanded="false"

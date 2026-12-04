@@ -16,6 +16,15 @@ export interface OpcaoFlutuante {
    * mantém a mãe visível, para não perder o contexto.
    */
   pai?: string;
+  /**
+   * Ramo da árvore (D-127): não é escolhido; com `recolher`, clicar nele (ou Enter) abre e fecha as opções de baixo, e ele
+   * mostra uma setinha. A busca acha pelo nome do ramo (mostrando tudo dentro dele) ou da opção (mostrando os ramos acima).
+   */
+  ramo?: boolean;
+  /** Profundidade na árvore (0 = raiz), para o recuo. Sem ela, filha = 1. */
+  nivel?: number;
+  /** Texto do campo fechado quando esta opção é a escolhida (ex.: o caminho inteiro do serviço). */
+  rotuloEscolhido?: string;
 }
 
 const normal = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -48,6 +57,7 @@ export function SelecaoFlutuante({
   maximo = 200,
   ocultarRotulo = false,
   className = "",
+  recolher = false,
 }: {
   opcoes: OpcaoFlutuante[];
   valor: string;
@@ -66,10 +76,13 @@ export function SelecaoFlutuante({
   ocultarRotulo?: boolean;
   /** Classes extras da caixa (ex.: largura). */
   className?: string;
+  /** Árvore recolhível (D-127): sem busca, só aparecem as raízes e o que estiver dentro de ramos abertos. */
+  recolher?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const [destaque, setDestaque] = useState(0);
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const raiz = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const idLista = useId();
@@ -91,13 +104,40 @@ export function SelecaoFlutuante({
 
   const termo = normal(busca.trim());
   const acha = (o: OpcaoFlutuante) => normal(`${o.rotulo} ${o.detalhe ?? ""} ${o.busca ?? ""} ${o.grupo ?? ""}`).includes(termo);
-  const maesAchadas = new Set(termo ? opcoes.filter((o) => o.pai && acha(o)).map((o) => o.pai) : []);
-  const visiveis = opcoes.filter((o) => !termo || acha(o) || maesAchadas.has(o.valor)).slice(0, maximo);
+  const porValor = new Map(opcoes.map((o) => [o.valor, o]));
+  const ancestrais = (o: OpcaoFlutuante): string[] => {
+    const lista: string[] = [];
+    for (let p = o.pai; p && lista.length < 10; p = porValor.get(p)?.pai) lista.push(p);
+    return lista;
+  };
+  // Com busca: o que acha, os ramos acima dele e, se um ramo acha, tudo o que está dentro dele.
+  const achadas = termo ? opcoes.filter(acha) : [];
+  const maesAchadas = new Set(achadas.flatMap(ancestrais));
+  const ramosAchados = new Set(achadas.filter((o) => o.ramo).map((o) => o.valor));
+  const dentroDeRamoAchado = (o: OpcaoFlutuante) => ancestrais(o).some((a) => ramosAchados.has(a));
+  const visiveis = opcoes
+    .filter((o) =>
+      termo
+        ? acha(o) || maesAchadas.has(o.valor) || dentroDeRamoAchado(o)
+        : !recolher || ancestrais(o).every((a) => abertos.has(a)),
+    )
+    .slice(0, maximo);
   const ehMae = new Set(opcoes.map((o) => o.pai).filter(Boolean));
   const atual = opcoes.find((o) => o.valor === valor);
-  const textoAtual = atual ? (atual.detalhe ? `${atual.rotulo} · ${atual.detalhe}` : atual.rotulo) : (rotuloAtual ?? "");
+  const textoAtual = atual ? (atual.rotuloEscolhido ?? (atual.detalhe ? `${atual.rotulo} · ${atual.detalhe}` : atual.rotulo)) : (rotuloAtual ?? "");
+  const alternarRamo = (v: string) =>
+    setAbertos((a) => {
+      const novo = new Set(a);
+      if (novo.has(v)) novo.delete(v);
+      else novo.add(v);
+      return novo;
+    });
 
   const escolher = (v: string) => {
+    if (porValor.get(v)?.ramo) {
+      alternarRamo(v);
+      return;
+    }
     fechar();
     campo.current?.blur();
     if (v !== valor) aoEscolher(v);
@@ -105,6 +145,8 @@ export function SelecaoFlutuante({
   const abrir = () => {
     if (disabled) return;
     setAberto(true);
+    // Abre os ramos acima da opção escolhida, para ela aparecer marcada.
+    if (recolher && atual) setAbertos((a) => new Set([...a, ...ancestrais(atual)]));
     setDestaque(Math.max(0, visiveis.findIndex((o) => o.valor === valor)));
   };
 
@@ -155,7 +197,10 @@ export function SelecaoFlutuante({
             } else if (e.key === "Enter") {
               if (!aberto) return;
               e.preventDefault();
-              if (visiveis[destaque]) escolher(visiveis[destaque].valor);
+              const alvo = visiveis[destaque];
+              // Buscando, Enter num grupo escolhe a primeira opção achada abaixo dele (o grupo só aparece como contexto).
+              const opcao = alvo?.ramo && termo ? visiveis.slice(destaque).find((o) => !o.ramo) : alvo;
+              if (opcao) escolher(opcao.valor);
             } else if (e.key === "Escape" || e.key === "Tab") {
               fechar();
             }
@@ -180,9 +225,20 @@ export function SelecaoFlutuante({
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setDestaque(i)}
                   onClick={() => escolher(o.valor)}
-                  className={`flex cursor-pointer items-baseline justify-between gap-3 rounded-campo py-1.5 pr-3 text-sm ${o.pai ? "pl-8" : "pl-3"} ${ehMae.has(o.valor) && i > 0 ? "mt-1" : ""} ${i === destaque ? "bg-selecao" : ""} ${o.valor === valor || ehMae.has(o.valor) ? "font-semibold" : ""}`}
+                  style={o.nivel ? { paddingLeft: `${0.75 + o.nivel * 1.25}rem` } : undefined}
+                  className={`flex cursor-pointer items-baseline justify-between gap-3 rounded-campo py-1.5 pr-3 text-sm ${o.nivel !== undefined ? "" : o.pai ? "pl-8" : "pl-3"} ${ehMae.has(o.valor) && i > 0 ? "mt-1" : ""} ${i === destaque ? "bg-selecao" : ""} ${o.valor === valor || ehMae.has(o.valor) ? "font-semibold" : ""}`}
                 >
-                  <span className="min-w-0 truncate">{o.rotulo}</span>
+                  <span className="flex min-w-0 items-baseline gap-1.5">
+                    {o.ramo && recolher && (
+                      <span aria-hidden="true" className={`inline-block w-3 shrink-0 text-xs text-texto-secundario transition-transform ${termo || abertos.has(o.valor) ? "rotate-90" : ""}`}>
+                        ▸
+                      </span>
+                    )}
+                    <span className="min-w-0 truncate" title={o.rotulo}>
+                      {o.rotulo}
+                    </span>
+                    {o.ramo && recolher && <span className="sr-only">{termo || abertos.has(o.valor) ? "(grupo aberto)" : "(grupo fechado: Enter abre)"}</span>}
+                  </span>
                   {o.detalhe && !o.pai && <span className="shrink-0 text-xs font-normal text-texto-secundario">{o.detalhe}</span>}
                 </div>
               ))}

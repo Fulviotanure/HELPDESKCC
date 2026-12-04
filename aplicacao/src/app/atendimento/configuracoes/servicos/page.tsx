@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { Cabecalho } from "@/componentes/atendimento/Cabecalho";
 import { BotaoAcao, FormularioLinha } from "@/componentes/FormularioLinha";
 import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
-import { banco } from "@/lib/banco";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { PROFUNDIDADE_MAXIMA } from "@/modulos/chamados/arvore";
 import { listarCatalogo } from "@/modulos/chamados/catalogo";
@@ -18,12 +17,11 @@ type Servico = Awaited<ReturnType<typeof listarCatalogo>>[number];
 function CamposServico({
   servico,
   pais,
-  equipes,
 }: {
   servico?: Servico;
   pais: { id: string; caminho: string }[];
-  equipes: { id: string; nome: string }[];
 }) {
+  // Sem equipe responsável (D-127): quem define o serviço é o N1 ao pegar o ticket; o serviço não direciona fila.
   return (
     <>
       <label className="text-sm">
@@ -38,14 +36,6 @@ function CamposServico({
         vazio="(raiz do catálogo)"
         opcoes={pais.map((p) => ({ valor: p.id, rotulo: p.caminho }))}
       />
-      <SelecaoCampo
-        rotulo="Equipe responsável"
-        name="equipeId"
-        className="w-48"
-        valorInicial={servico?.equipeId ?? ""}
-        vazio="—"
-        opcoes={equipes.map((e) => ({ valor: e.id, rotulo: e.nome }))}
-      />
       <label className="w-full text-sm">
         <span className="block font-medium">Orientação ao cliente (aparece na abertura)</span>
         <textarea name="orientacao" rows={2} maxLength={2000} defaultValue={servico?.orientacao ?? ""} className={`${campo} mt-1 w-full`} />
@@ -56,10 +46,7 @@ function CamposServico({
 
 async function Conteudo() {
   const autor = await exigirPermissao("catalogo.gerenciar");
-  const [arvore, equipes] = await Promise.all([
-    listarCatalogo(autor),
-    banco.equipe.findMany({ where: { ativa: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
-  ]);
+  const arvore = await listarCatalogo(autor);
   // Pai possível: até o 2º nível (o filho fica no máximo no 3º). O servidor recusa ciclo e profundidade.
   const pais = arvore.filter((s) => s.nivel < PROFUNDIDADE_MAXIMA).map((s) => ({ id: s.id, caminho: s.caminho }));
 
@@ -79,7 +66,7 @@ async function Conteudo() {
                 <div className="min-w-0">
                   <span className={`text-sm ${s.ativo ? "font-semibold" : "text-texto-secundario line-through"}`}>{s.nome}</span>
                   <span className="ml-2 text-xs text-texto-secundario">
-                    {s.equipe?.nome ?? "sem equipe"} · {s._count.chamados} tickets
+                    {s._count.chamados} tickets
                     {s.campos.length > 0 && ` · campos: ${s.campos.map((c) => c.campo.nome + (c.obrigatorio ? "*" : "")).join(", ")}`}
                   </span>
                   {s.orientacao && <p className="mt-0.5 truncate text-xs text-texto-secundario">Orientação: {s.orientacao}</p>}
@@ -94,7 +81,7 @@ async function Conteudo() {
                 <summary className="cursor-pointer text-sm font-semibold text-link">editar</summary>
                 <div className="mt-3">
                   <FormularioLinha acao={acaoAtualizarServico.bind(null, s.id)} rotuloBotao="Salvar">
-                    <CamposServico servico={s} pais={pais.filter((p) => p.id !== s.id)} equipes={equipes} />
+                    <CamposServico servico={s} pais={pais.filter((p) => p.id !== s.id)} />
                   </FormularioLinha>
                 </div>
               </details>
@@ -105,7 +92,7 @@ async function Conteudo() {
       <section className="rounded-cartao border border-borda bg-superficie p-6">
         <h2 className="mb-4 font-semibold">Novo serviço</h2>
         <FormularioLinha acao={acaoCriarServico} rotuloBotao="Adicionar">
-          <CamposServico pais={pais} equipes={equipes} />
+          <CamposServico pais={pais} />
         </FormularioLinha>
       </section>
     </>

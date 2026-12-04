@@ -859,3 +859,29 @@ describe("acesso (critérios 9a e 13)", () => {
     await expect(responder(sessao, c.id, "x")).rejects.toThrow(ErroPermissao);
   });
 });
+
+describe("serviço volta para a definir (D-127)", () => {
+  it("em atendimento: tira o serviço, registra o evento e apaga os campos adicionais dele", async () => {
+    const c = await abrir({ campos: { [campoOpcional]: "abc" } });
+    await assumir(agA, c.id);
+    const r = await alterarDados(agA, c.id, { servicoId: null });
+    expect("versao" in r).toBe(true);
+    expect((await ler(c.id)).servicoId).toBeNull();
+    expect(await banco.chamadoValorCampo.count({ where: { chamadoId: c.id } })).toBe(0);
+    expect(await contar(c.id, { evento: "SERVICO_ALTERADO" })).toBe(1);
+  });
+
+  it("sem serviço, pedir null não muda nada nem registra evento", async () => {
+    const c = await abrir({ servicoId: undefined });
+    const r = await alterarDados(n1, c.id, { servicoId: null });
+    expect("versao" in r).toBe(true);
+    expect(await contar(c.id, { evento: "SERVICO_ALTERADO" })).toBe(0);
+  });
+
+  it("ticket resolvido não fica sem serviço", async () => {
+    const c = await emStatus("RESOLVIDO");
+    const r = await alterarDados(agA, c.id, { servicoId: null });
+    expect(r).toEqual({ erros: { servicoId: "Ticket resolvido precisa de serviço." } });
+    expect((await ler(c.id)).servicoId).toBe(s1);
+  });
+});

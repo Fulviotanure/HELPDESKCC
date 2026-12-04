@@ -18,7 +18,7 @@ do portal do cliente (Etapa 3) e do SLA, anexos e e-mail (Etapa 4).
 | Entra | Fica para depois |
 | --- | --- |
 | Chamado com número sequencial `#N`, solicitante, organização, equipe, responsável, serviço, tipo, urgência, assunto, descrição, origem, interno/público, tags, solicitantes adicionais (antes observadores, D-060), retorno agendado (D-054, D-070), justificativa | Anexos (Etapa 4) |
-| Catálogo de serviços em árvore, com orientação ao cliente e equipe responsável | Prazos e cronômetro de SLA, colunas de SLA, "Em risco de SLA" (Etapa 4) |
+| Catálogo de serviços em árvore, com orientação ao cliente (sem equipe responsável na tela, D-127) | Prazos e cronômetro de SLA, colunas de SLA, "Em risco de SLA" (Etapa 4) |
 | Ciclo de status (seção 4) com regras no servidor | Envio e recebimento de e-mail; a resposta pública fica registrada, sem envio (Etapa 4) |
 | Linha do tempo: resposta pública, nota interna, eventos automáticos imutáveis | Portal do cliente e página **Início do cliente** (Etapa 3) |
 | Abertura de chamado pelo agente no sistema (origem Sistema; interno se marcado, D-109) | Pesquisa de satisfação, cobranças 2/4/6/30, fechamento automático, macros (Etapa 5) |
@@ -33,7 +33,7 @@ do portal do cliente (Etapa 3) e do SLA, anexos e e-mail (Etapa 4).
 ### 3.1 Catálogo de serviços
 
 **`servico`** — `nome`, `paiId` (árvore; até 3 níveis), `orientacao` (texto exibido ao cliente na abertura),
-`equipeId` (equipe responsável, informativa nesta etapa), `ordem`, `ativo`. Serviço em uso é desativado, não apagado.
+`equipeId` (sem uso; saiu da configuração, D-127), `ordem`, `ativo`. Serviço em uso é desativado, não apagado.
 Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado com `catalogo.gerenciar`.
 
 ### 3.2 Chamado
@@ -48,7 +48,7 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 | `organizacaoId` | Organização à qual o solicitante está vinculado (obrigatória para cliente) |
 | `equipeId` | Equipe atual. Chamado novo entra em **Suporte – N1** (seção 3.3 da documentação central) |
 | `responsavelId` | Agente atribuído (opcional) |
-| `servicoId` | Serviço folha ativo; **obrigatório** na abertura pelo agente e para resolver (anulável no banco só para chamado do cliente ainda não triado) |
+| `servicoId` | Serviço folha ativo; opcional na abertura (D-119), obrigatório para resolver; pode voltar para "a definir" (null) a qualquer momento, menos em Resolvido (D-127) |
 | `tipo` | `REQUISICAO` (único valor por ora; enum pronto para outros) |
 | `urgencia` | `NORMAL` (padrão) ou `URGENTE` (D-050; antes havia Alta, Média e Baixa) |
 | `status` | `NOVO`, `EM_ATENDIMENTO`, `AGUARDANDO_CLIENTE`, `RESOLVIDO`, `FECHADO`, `CANCELADO` |
@@ -96,6 +96,8 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 - Quem vê: agente com `chamados.ver_todos` (`/atendimento/imagens/[id]`); cliente pelo portal (`/portal/imagens/[id]`, o
   endereço é trocado na exibição) só se a imagem estiver numa mensagem pública de chamado que ele pode ver. Nota interna
   nunca. Regras em `src/modulos/chamados/imagens.ts` e `imagens-regras.ts`.
+- Clicar numa imagem da conversa (linha do tempo e portal) amplia no tamanho real, sem passar da janela; fecha com Esc,
+  X ou clique (D-125, `AmpliarImagens`).
 - Depois: apagar imagens enviadas e não usadas; levar ao armazenamento da Etapa 4; imagem no e-mail; imagem no portal.
 
 ### 3.3.1 Ticket pai e filho (D-112)
@@ -305,7 +307,7 @@ falharam e por quê. CSV com proteção contra fórmula (`=`, `+`, `-`, `@` no i
 | `/atendimento/dashboard` | Agentes | Página reservada para indicadores (vazia nesta etapa) |
 | `/atendimento/tickets?visao=` | `chamados.ver_todos` | Lista da seção 5.4 |
 | `/atendimento/tickets/novo` | `chamados.editar` | Abertura pelo agente (D-119): **Como agente** (solicitante = quem está logado, ticket interno) ou **Para um cliente** (empresa "CNPJ - nome", pesquisável por nome ou CNPJ, e depois o cliente dela, pesquisável), em menus flutuantes (D-120); depois só assunto e descrição. Sem serviço, campos, urgência (Normal) nem outros solicitantes na abertura; entra em Novos na fila de entrada e abre numa aba |
-| `/atendimento/tickets/<numero>` | `chamados.ver_todos` | Cabeçalho (#N, assunto, status); coluna lateral editável (status, equipe, responsável, serviço, urgência, campos adicionais, dados do solicitante e solicitantes adicionais, DB: e Nº; os outros tickets da empresa e da pessoa ficam só nas telas de Configurações, aba Tickets (D-061, D-073); layout atual em `05_implementacao_do_layout.md`); linha do tempo; editor com abas **Resposta pública** e **Nota interna** (fundo amarelo e cadeado, identidade visual seção 4) |
+| `/atendimento/tickets/<numero>` | `chamados.ver_todos` | Cabeçalho (assunto com lápis de edição, D-126; urgência, status, Opções); coluna lateral editável (serviço, urgência, equipe, responsável, campos adicionais, dados do solicitante e solicitantes adicionais, DB: e Nº; os outros tickets da empresa e da pessoa ficam só nas telas de Configurações, aba Tickets (D-061, D-073); layout atual em `05_implementacao_do_layout.md`); linha do tempo; editor com abas **Resposta pública** e **Nota interna** (fundo amarelo e cadeado, identidade visual seção 4) |
 | `/atendimento/tickets/<numero>/empresa` e `/pessoa/<id>` | `chamados.ver_todos` + `organizacoes.ver` / `pessoas.ver` | Ficha da empresa ou de uma pessoa do ticket (solicitante principal ou adicional) aberta na aba do ticket, com a trilha empresa › pessoa › #N no topo (D-111) |
 | `/atendimento/configuracoes/servicos` | `catalogo.gerenciar` | Árvore de serviços: criar, editar, mover, ordenar, desativar |
 | `/atendimento/configuracoes/campos` | `catalogo.gerenciar` | Campos adicionais e em quais serviços aparecem |

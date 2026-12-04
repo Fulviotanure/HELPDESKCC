@@ -38,7 +38,11 @@ export default function LayoutAtendimento({ children }: LayoutProps<"/atendiment
           }
         />
       </Suspense>
-      <div id="area-conteudo" className="relative min-h-0 flex-1 overflow-y-auto bg-fundo p-4 md:px-6 md:py-5">
+      {/* Na tela do ticket o conteúdo fica quase encostado nas abas e vai até o fim da tela (D-126). */}
+      <div
+        id="area-conteudo"
+        className="relative min-h-0 flex-1 overflow-y-auto bg-fundo p-4 md:px-6 md:py-5 group-has-[[data-sem-barra]]/estrutura:pb-3 group-has-[[data-sem-barra]]/estrutura:pt-2"
+      >
         <TransicaoDePagina>{children}</TransicaoDePagina>
       </div>
     </EstruturaAtendimento>

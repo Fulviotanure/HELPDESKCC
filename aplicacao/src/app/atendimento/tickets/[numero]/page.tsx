@@ -12,10 +12,9 @@ import { iniciais } from "@/lib/iniciais";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { opcoesDeDestino } from "@/modulos/chamados/destinos";
 import { catalogoParaFormulario, obterChamadoParaAgente } from "@/modulos/chamados/leitura";
-import { ROTULO_URGENCIA, statusAberto, statusEncerrado } from "@/modulos/chamados/regras";
+import { ROTULO_URGENCIA, rotuloDoCanal, statusAberto, statusEncerrado } from "@/modulos/chamados/regras";
 import { paraCampoLocal } from "@/modulos/chamados/agendamento";
 import { candidatosASolicitante } from "@/modulos/chamados/solicitantes";
-import { TrilhaDoTicket } from "./TrilhaDoTicket";
 import {
   acaoAdicionarSolicitante,
   acaoAgendarRetorno,
@@ -31,6 +30,7 @@ import {
 } from "../acoes";
 import { BlocoRelacoes, MenuOpcoes } from "./RelacoesDoTicket";
 import { CaixaResposta } from "./CaixaResposta";
+import { EditarTitulo } from "./EditarTitulo";
 import { FiltroConversa } from "./FiltroConversa";
 import { ConversaExpansivel } from "./ConversaExpansivel";
 import { FormAgendamento, FormAtendimento, FormDados, FormSolicitantes } from "./FormulariosLaterais";
@@ -40,8 +40,8 @@ export const metadata: Metadata = { title: "Ticket" };
 
 function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="rounded-cartao border border-borda bg-superficie p-4 shadow-cartao">
-      <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.06em] text-texto-secundario">{titulo}</h2>
+    <section className="rounded-cartao border border-borda bg-superficie p-3 shadow-cartao">
+      <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.06em] text-texto-secundario">{titulo}</h2>
       {children}
     </section>
   );
@@ -49,7 +49,7 @@ function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
 
 function Item({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-3 py-1 text-sm">
+    <div className="flex justify-between gap-3 py-0.5 text-[13px]">
       <dt className="text-texto-secundario">{rotulo}</dt>
       <dd className="text-right font-medium">{children}</dd>
     </div>
@@ -60,15 +60,15 @@ function Item({ rotulo, children }: { rotulo: string; children: ReactNode }) {
 function LinhaCopiavel({ rotulo, valor, aria }: { rotulo: string; valor: string | null; aria: string }) {
   return (
     <>
-      <dt className="text-sm font-semibold">{rotulo}</dt>
-      <dd className="m-0 flex min-h-9 min-w-0 items-center justify-between gap-2">
+      <dt className="text-[13px] font-semibold">{rotulo}</dt>
+      <dd className="m-0 flex min-h-8 min-w-0 items-center justify-between gap-2">
         {valor ? (
           <>
-            <span className="min-w-0 break-all font-mono text-[13px] font-semibold">{valor}</span>
+            <span className="min-w-0 break-all font-mono text-xs font-semibold">{valor}</span>
             <BotaoCopiar texto={valor} rotulo={aria} />
           </>
         ) : (
-          <span className="text-sm text-texto-secundario">não informado</span>
+          <span className="text-[13px] text-texto-secundario">não informado</span>
         )}
       </dd>
     </>
@@ -113,48 +113,50 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
   });
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+    // D-126: sem a trilha no topo; o título fica fora do quadro da conversa, encostado em cima, e a conversa vai até o fim da tela.
+    // Tudo em 90% (zoom 0.9), como o navegador em 90%: letras e itens menores, mais conversa na tela.
+    <div className="flex flex-col gap-4 [zoom:0.9] lg:h-full lg:min-h-0 lg:flex-row">
       <RegistrarAba numero={chamado.numero} assunto={chamado.assunto} />
-      <header data-empurrar="" className="flex flex-wrap items-center justify-between gap-3">
-        <TrilhaDoTicket numero={chamado.numero} urgente={urgente} organizacao={chamado.organizacao} pessoa={chamado.solicitante} atual="ticket" />
-        <div className="flex flex-wrap items-center gap-2">
-          <SeloUrgencia urgencia={chamado.urgencia} />
-          <SeloStatus status={chamado.status} />
-          {podeEditar && (
-            <MenuOpcoes
-              numero={chamado.numero}
+      {/* Coluna do título e da conversa (à direita na tela larga, primeiro no celular) */}
+      <div className="flex min-w-0 flex-col gap-2 lg:order-2 lg:min-h-0 lg:flex-1">
+        <header data-empurrar="" className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <div className="min-w-0 flex-1">
+            <EditarTitulo
               assunto={chamado.assunto}
+              urgente={urgente}
               versao={chamado.versao}
-              temPai={!!chamado.pai}
-              itens={itensParaLevar}
-              filas={filas}
-              destinoAtual={chamado.responsavelId ? `pessoa:${chamado.equipeId}:${chamado.responsavelId}` : `fila:${chamado.equipeId}`}
-              rotuloDestino={chamado.responsavel ? `${chamado.responsavel.nome} · ${chamado.equipe.nome}` : `${chamado.equipe.nome} · sem agente`}
-              acaoRelacionar={acaoRelacionar.bind(null, chamado.id)}
-              acaoCriar={acaoCriarRelacionado.bind(null, chamado.id)}
+              acao={podeEditar && !encerrado ? acaoAlterarDados.bind(null, chamado.id) : undefined}
             />
-          )}
-        </div>
-      </header>
-
-      <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
-        {/* Coluna da conversa (à direita na tela larga, primeiro no celular) */}
-        <ConversaExpansivel
-          className={`relative flex min-w-0 flex-col rounded-cartao border bg-superficie lg:order-2 lg:min-h-0 lg:flex-1 ${urgente ? "border-erro" : "border-borda"}`}
-        >
-          <div className="border-b border-borda py-3 pl-4 pr-14">
-            <h1 className="text-lg font-semibold">{chamado.assunto}</h1>
-            <p className="text-xs text-texto-secundario">
-              Aberto {chamado.criadoPor && chamado.criadoPorId !== chamado.solicitanteId ? `por ${chamado.criadoPor.nome} ` : ""}para{" "}
-              <strong className="text-texto">{chamado.solicitante.nome}</strong> em {formatarDataHora(chamado.criadoEm)}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
-              {chamado.interno && <span className="rounded bg-selecao px-2 py-0.5 font-semibold">interno — o cliente não vê</span>}
-              {chamado.aguardandoAgenteDesde && <span className="text-aviso">● aguardando resposta do responsável desde {formatarDataHora(chamado.aguardandoAgenteDesde)}</span>}
-              {chamado.novoNaFilaDesde && <span className="text-link">● novo na fila {chamado.equipe.nome}</span>}
-              {chamado.servico?.orientacao && <span className="text-texto-secundario">Orientação do serviço: {chamado.servico.orientacao}</span>}
-            </div>
+            {(chamado.interno || chamado.aguardandoAgenteDesde || chamado.novoNaFilaDesde) && (
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                {chamado.interno && <span className="rounded bg-selecao px-2 py-0.5 font-semibold">interno — o cliente não vê</span>}
+                {chamado.aguardandoAgenteDesde && <span className="text-aviso">● aguardando resposta do responsável desde {formatarDataHora(chamado.aguardandoAgenteDesde)}</span>}
+                {chamado.novoNaFilaDesde && <span className="text-link">● novo na fila {chamado.equipe.nome}</span>}
+              </div>
+            )}
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SeloUrgencia urgencia={chamado.urgencia} />
+            <SeloStatus status={chamado.status} />
+            {podeEditar && (
+              <MenuOpcoes
+                numero={chamado.numero}
+                assunto={chamado.assunto}
+                versao={chamado.versao}
+                temPai={!!chamado.pai}
+                itens={itensParaLevar}
+                filas={filas}
+                destinoAtual={chamado.responsavelId ? `pessoa:${chamado.equipeId}:${chamado.responsavelId}` : `fila:${chamado.equipeId}`}
+                rotuloDestino={chamado.responsavel ? `${chamado.responsavel.nome} · ${chamado.equipe.nome}` : `${chamado.equipe.nome} · sem agente`}
+                acaoRelacionar={acaoRelacionar.bind(null, chamado.id)}
+                acaoCriar={acaoCriarRelacionado.bind(null, chamado.id)}
+              />
+            )}
+          </div>
+        </header>
+        <ConversaExpansivel
+          className={`relative flex min-h-[60vh] min-w-0 flex-col overflow-hidden rounded-cartao border bg-superficie lg:min-h-0 lg:flex-1 ${urgente ? "border-erro" : "border-borda"}`}
+        >
           <FiltroConversa marcador={chamado.interacoes.length}>
             <LinhaDoTempo chamado={chamado} pessoaId={autor.id} podeEditar={podeEditar} podeEditarDeOutros={autor.permissoes.has("comentarios.editar_de_outros")} />
           </FiltroConversa>
@@ -168,26 +170,33 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
             />
           )}
         </ConversaExpansivel>
+      </div>
 
         {/* Coluna dos dados (à esquerda na tela larga, como no Movidesk) */}
-        <aside data-empurrar="" className="space-y-4 lg:relative lg:order-1 lg:w-96 lg:shrink-0 lg:overflow-y-auto lg:pr-1" aria-label="Dados do ticket">
+        <aside data-empurrar="" className="space-y-3 lg:relative lg:order-1 lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:pr-1" aria-label="Dados do ticket">
           <Bloco titulo="Solicitante">
-            <div className="mb-2 flex items-center gap-3">
-              <span aria-hidden="true" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-selecao text-[15px] font-bold text-link">
+            <div className="flex items-center gap-2.5">
+              <span aria-hidden="true" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-selecao text-[13px] font-bold text-link">
                 {iniciais(chamado.solicitante.nome)}
               </span>
               <div className="min-w-0 flex-1">
-                <Link href={`/atendimento/tickets/${chamado.numero}/pessoa/${chamado.solicitante.id}`} className="block truncate text-[15px] font-bold text-link hover:underline">
+                <Link href={`/atendimento/tickets/${chamado.numero}/pessoa/${chamado.solicitante.id}`} className="block truncate text-[13px] font-bold text-link hover:underline">
                   {chamado.solicitante.nome}
                 </Link>
-                <span className="block truncate text-[13px] text-texto-secundario">{chamado.solicitante.email ?? "sem e-mail"}</span>
+                <span className="block truncate text-xs text-texto-secundario">{chamado.solicitante.email ?? "sem e-mail"}</span>
                 {/* D-109: telefone logo abaixo do e-mail; o de WhatsApp primeiro (canal futuro pela API oficial). */}
-                <span className="block truncate text-[13px] text-texto-secundario">{telefone ? `${telefone.numero}${telefone.tipo === "WHATSAPP" ? " (WhatsApp)" : ""}` : "sem telefone"}</span>
+                <span className="block truncate text-xs text-texto-secundario">{telefone ? `${telefone.numero}${telefone.tipo === "WHATSAPP" ? " (WhatsApp)" : ""}` : "sem telefone"}</span>
+                {/* D-126: empresa (e classificação) no mesmo cartão do solicitante. */}
+                {chamado.organizacao ? (
+                  <Link href={`/atendimento/tickets/${chamado.numero}/empresa`} className="mt-0.5 block text-xs font-semibold uppercase text-texto hover:text-link hover:underline">
+                    {chamado.organizacao.nomeFantasia}
+                    {chamado.organizacao.classificacao && ` - ${chamado.organizacao.classificacao.nome}`}
+                  </Link>
+                ) : (
+                  <span className="mt-0.5 block text-xs text-texto-secundario">sem empresa</span>
+                )}
               </div>
             </div>
-            <dl>
-              {chamado.organizacao?.classificacao && <Item rotulo="Classificação">{chamado.organizacao.classificacao.nome}</Item>}
-            </dl>
             {podeEditar && !encerrado ? (
               <FormSolicitantes
                 acaoAdicionar={acaoAdicionarSolicitante.bind(null, chamado.id)}
@@ -214,37 +223,19 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
             )}
           </Bloco>
           {/* Banco de dados do cliente e número do chamado, em destaque e com botão de copiar (D-055). Só agentes chegam aqui. */}
-          <section aria-labelledby="bloco-banco" className="rounded-cartao border border-primaria bg-superficie p-4 shadow-cartao ring-1 ring-primaria">
+          <section aria-labelledby="bloco-banco" className="rounded-cartao border border-primaria bg-superficie px-3 py-2 shadow-cartao ring-1 ring-primaria">
             <h2 id="bloco-banco" className="sr-only">
               Banco de dados do cliente
             </h2>
-            <dl className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+            <dl className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1">
               <LinhaCopiavel rotulo="DB:" valor={chamado.organizacao?.bancoDados ?? null} aria="Copiar o nome do banco de dados" />
               {chamado.organizacao?.bancoDados2 && <LinhaCopiavel rotulo="DB 2:" valor={chamado.organizacao.bancoDados2} aria="Copiar o nome do segundo banco de dados" />}
               <LinhaCopiavel rotulo="Nº:" valor={String(chamado.numero)} aria="Copiar o número do chamado" />
             </dl>
           </section>
           <Bloco titulo="Atendimento">
-            {podeEditar && aberto && filas.length > 0 ? (
-              <FormAtendimento
-                acaoEncaminhar={acaoEncaminhar.bind(null, chamado.id)}
-                acaoAssumir={acaoAssumir.bind(null, chamado.id, chamado.versao)}
-                versao={chamado.versao}
-                filas={filas}
-                filaId={chamado.equipeId}
-                filaNome={chamado.equipe.nome}
-                responsavelId={chamado.responsavelId}
-                responsavelNome={chamado.responsavel?.nome ?? null}
-                meuId={autor.id}
-              />
-            ) : (
-              <dl>
-                <Item rotulo="Fila">{chamado.equipe.nome}</Item>
-                <Item rotulo="Agente">{chamado.responsavel?.nome ?? "Não assumido"}</Item>
-              </dl>
-            )}
             {podeEditar && catalogo ? (
-              <div className="mt-4 border-t border-borda pt-4">
+              <div>
                 <FormDados
                   key={chamado.versao}
                   acao={acaoAlterarDados.bind(null, chamado.id)}
@@ -252,7 +243,6 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
                   atual={{
                     servicoId: chamado.servicoId,
                     urgencia: chamado.urgencia,
-                    assunto: chamado.assunto,
                     valores: Object.fromEntries(chamado.valores.map((v) => [v.campoId, v.valor])),
                   }}
                   servicos={catalogo.servicos}
@@ -260,7 +250,7 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
                 />
               </div>
             ) : (
-              <dl className="mt-2 border-t border-borda pt-2">
+              <dl>
                 <Item rotulo="Serviço">{chamado.servico?.nome ?? "a definir"}</Item>
                 <Item rotulo="Urgência">{ROTULO_URGENCIA[chamado.urgencia]}</Item>
                 {chamado.valores.map((v) => (
@@ -271,6 +261,26 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
                 {chamado.justificativa && <Item rotulo="Justificativa">{chamado.justificativa}</Item>}
               </dl>
             )}
+            <div className="mt-4 border-t border-borda pt-4">
+              {podeEditar && aberto && filas.length > 0 ? (
+                <FormAtendimento
+                  acaoEncaminhar={acaoEncaminhar.bind(null, chamado.id)}
+                  acaoAssumir={acaoAssumir.bind(null, chamado.id, chamado.versao)}
+                  versao={chamado.versao}
+                  filas={filas}
+                  filaId={chamado.equipeId}
+                  filaNome={chamado.equipe.nome}
+                  responsavelId={chamado.responsavelId}
+                  responsavelNome={chamado.responsavel?.nome ?? null}
+                  meuId={autor.id}
+                />
+              ) : (
+                <dl>
+                  <Item rotulo="Fila">{chamado.equipe.nome}</Item>
+                  <Item rotulo="Agente">{chamado.responsavel?.nome ?? "Não assumido"}</Item>
+                </dl>
+              )}
+            </div>
             {aberto && (podeEditar || chamado.agendadoPara) && (
               <div className="mt-4 border-t border-borda pt-4">
                 {podeEditar ? (
@@ -294,6 +304,10 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
             )}
             <dl className="mt-3 border-t border-borda pt-2">
               <Item rotulo="Aberto em">{formatarDataHora(chamado.criadoEm)}</Item>
+              {/* D-126: saiu do topo da conversa e do primeiro balão. */}
+              <Item rotulo="Aberto por">
+                {(chamado.criadoPor ?? chamado.solicitante).nome} · via {rotuloDoCanal(chamado.origem)}
+              </Item>
               <Item rotulo="1ª resposta">{formatarDataHora(chamado.primeiraRespostaEm)}</Item>
               {chamado.resolvidoEm && <Item rotulo="Resolvido em">{formatarDataHora(chamado.resolvidoEm)}</Item>}
               {chamado.fechadoEm && <Item rotulo="Fechado em">{formatarDataHora(chamado.fechadoEm)}</Item>}
@@ -324,7 +338,6 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
             </Bloco>
           )}
         </aside>
-      </div>
     </div>
   );
 }

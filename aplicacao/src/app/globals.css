@@ -304,3 +304,12 @@ details[open] > [data-painel-menu] {
     animation: none;
   }
 }
+
+/* Imagem da conversa amplia ao clicar (D-125, AmpliarImagens). */
+.imagens-ampliaveis .conteudo-rico img {
+  cursor: zoom-in;
+}
+.imagens-ampliaveis .conteudo-rico img:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}

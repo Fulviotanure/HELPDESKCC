@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { CamposAdicionais } from "@/componentes/chamados/CamposAdicionais";
+import { opcoesDeServico } from "@/componentes/chamados/opcoes-servico";
 import { AreaTexto, BotaoPrimario, Campo, type EstadoFormulario, MensagemEstado, Selecao } from "@/componentes/formulario";
 import type { CampoDoServico } from "@/modulos/chamados/leitura";
 
@@ -53,7 +54,8 @@ export function FormularioAbertura({
         value={servicoId}
         aoEscolher={setServicoId}
         vazio="— escolha o serviço —"
-        opcoes={servicos.map((s) => ({ valor: s.id, rotulo: s.caminho }))}
+        opcoes={opcoesDeServico(servicos)}
+        recolher
         erro={e.servicoId}
       />
       {servico?.orientacao && (

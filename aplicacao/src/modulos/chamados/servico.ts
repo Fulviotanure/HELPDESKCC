@@ -718,7 +718,8 @@ export async function alterarStatus(
 // ─── Dados do chamado ───────────────────────────────────────────────────────
 
 export interface AlteracaoDados {
-  servicoId?: string;
+  /** `null` volta o serviço para "a definir" (D-127); não vale para ticket Resolvido. */
+  servicoId?: string | null;
   urgencia?: string;
   assunto?: string;
   justificativa?: string | null;
@@ -740,7 +741,17 @@ export async function alterarDados(autor: AutorDaAcao, chamadoId: string, altera
     const eventos: [CodigoEvento, Record<string, unknown>, Record<string, unknown>][] = [];
 
     let servico = c.servicoId ? await tx.servico.findUnique({ where: { id: c.servicoId }, include: { pai: true } }) : null;
-    if (alteracao.servicoId !== undefined && alteracao.servicoId !== c.servicoId) {
+    let semServico = false;
+    if (alteracao.servicoId === null && c.servicoId) {
+      // D-127: o serviço pode voltar para "a definir" (o N1 ainda vai escolher); os campos adicionais dele saem junto.
+      if (c.status === "RESOLVIDO") erros.servicoId = "Ticket resolvido precisa de serviço.";
+      else {
+        eventos.push(["SERVICO_ALTERADO", { servico: servico?.nome ?? null }, { servico: null }]);
+        dados.servicoId = null;
+        servico = null;
+        semServico = true;
+      }
+    } else if (alteracao.servicoId && alteracao.servicoId !== c.servicoId) {
       const novo = await servicoEscolhivel(tx, alteracao.servicoId);
       if (!novo) erros.servicoId = "Escolha um serviço do catálogo.";
       else {
@@ -777,7 +788,7 @@ export async function alterarDados(autor: AutorDaAcao, chamadoId: string, altera
     }
 
     // Campos adicionais: valores atuais + alterados, conferidos contra o serviço final.
-    let valores: { campoId: string; valor: string }[] | null = null;
+    let valores: { campoId: string; valor: string }[] | null = semServico ? [] : null;
     if (servico && (alteracao.campos !== undefined || dados.servicoId)) {
       const atuais = Object.fromEntries((await tx.chamadoValorCampo.findMany({ where: { chamadoId: c.id } })).map((v) => [v.campoId, v.valor]));
       const definicoes = await camposDoServico(tx, servico as Parameters<typeof camposDoServico>[1]);

@@ -4,7 +4,8 @@ import { Icone } from "@/componentes/Icones";
 import { CamposAdicionais } from "@/componentes/chamados/CamposAdicionais";
 import type { OpcaoFila } from "@/componentes/chamados/SeletorDestino";
 import { SeletorFilaAgente } from "@/componentes/chamados/SeletorFilaAgente";
-import { Campo, type EstadoFormulario, MensagemEstado, Selecao } from "@/componentes/formulario";
+import { opcoesDeServico } from "@/componentes/chamados/opcoes-servico";
+import { type EstadoFormulario, MensagemEstado, Selecao } from "@/componentes/formulario";
 import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import type { CampoDoServico } from "@/modulos/chamados/leitura";
 import { ROTULO_URGENCIA } from "@/modulos/chamados/regras";
@@ -99,7 +100,8 @@ export function FormAtendimento({
 }
 
 /**
- * Dados do ticket dentro do bloco Atendimento (D-058): serviço, urgência, assunto e campos adicionais (a justificativa saiu da tela, D-116).
+ * Dados do ticket dentro do bloco Atendimento (D-058): serviço, urgência e campos adicionais (a justificativa saiu da tela, D-116; o
+ * assunto é editado pelo lápis ao lado do título, D-126).
  * Tags e observadores saíram da tela (D-059/D-060); os solicitantes têm o bloco próprio (FormSolicitantes).
  * D-100: sem botão de salvar. Lista, urgência e caixa de marcar salvam ao mudar; texto e data, ao sair do campo (se o valor
  * mudou), para não gravar a cada letra ou dígito. Enquanto salva, os campos ficam travados (evita conflito de versão).
@@ -122,7 +124,7 @@ export function FormDados({
 }: {
   acao: Acao;
   versao: number;
-  atual: { servicoId: string | null; urgencia: string; assunto: string; valores: Record<string, string> };
+  atual: { servicoId: string | null; urgencia: string; valores: Record<string, string> };
   servicos: { id: string; caminho: string; orientacao: string | null }[];
   camposPorServico: Record<string, CampoDoServico[]>;
 }) {
@@ -145,13 +147,14 @@ export function FormDados({
       <input type="hidden" name="versao" value={versao} />
       <fieldset disabled={pendente} className="space-y-3">
       <Selecao
-        rotulo="Serviço *"
+        rotulo="Serviço"
         id="servicoId"
         value={servicoId}
         aoEscolher={setServicoId}
         enviarAoEscolher
-        vazio="— escolha —"
-        opcoes={opcoes.map((s) => ({ valor: s.id, rotulo: s.caminho }))}
+        vazio="A definir"
+        opcoes={opcoesDeServico(opcoes.map((s) => ({ id: s.id, caminho: s.caminho })))}
+        recolher
         erro={e.servicoId}
       />
       <fieldset className="text-sm">
@@ -171,7 +174,6 @@ export function FormDados({
         </div>
         {e.urgencia && <span className="mt-1 block text-xs text-erro">{e.urgencia}</span>}
       </fieldset>
-      <Campo rotulo="Assunto *" id="assunto" defaultValue={v("assunto", atual.assunto)} minLength={10} maxLength={150} required erro={e.assunto} />
       <CamposAdicionais campos={camposPorServico[servicoId] ?? []} valores={atual.valores} erros={e} salvarAoEscolher />
       {e.campos && <p className="text-xs text-erro">{e.campos}</p>}
       </fieldset>

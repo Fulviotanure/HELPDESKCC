@@ -165,9 +165,11 @@ export async function acaoAlterarDados(chamadoId: string, _e: EstadoFormulario, 
       autor,
       chamadoId,
       {
-        servicoId: texto(dados, "servicoId") || undefined,
+        // D-127: escolher "a definir" (valor vazio) tira o serviço; sem o campo no formulário, não altera.
+        servicoId: dados.has("servicoId") ? texto(dados, "servicoId") || null : undefined,
         urgencia: texto(dados, "urgencia") || undefined,
-        assunto: texto(dados, "assunto"),
+        // D-126: o assunto é editado pelo lápis do título; o formulário lateral não o envia (undefined = não altera).
+        assunto: dados.has("assunto") ? texto(dados, "assunto") : undefined,
         // Tags, observadores (D-059/D-060) e justificativa (D-116) não são alterados por aqui: saíram da tela e os dados ficam como estão.
         campos: lerCampos(dados),
       },

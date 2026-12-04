@@ -29,7 +29,7 @@ export function descreverEvento(evento: string | null, antes: Dados, depois: Dad
     case "EQUIPE_ALTERADA":
       return `encaminhou da fila ${nome(antes?.equipe) ?? "—"} para ${nome(depois?.equipe) ?? "—"}`;
     case "SERVICO_ALTERADO":
-      return `mudou o serviço de ${nome(antes?.servico) ?? "—"} para ${nome(depois?.servico) ?? "—"}`;
+      return `mudou o serviço de ${nome(antes?.servico) ?? "a definir"} para ${nome(depois?.servico) ?? "a definir"}`;
     case "URGENCIA_ALTERADA":
       return `mudou a urgência de ${rotulo(ROTULO_URGENCIA_HISTORICO, antes?.urgencia)} para ${rotulo(ROTULO_URGENCIA_HISTORICO, depois?.urgencia)}`;
     case "ASSUNTO_ALTERADO":
@@ -113,7 +113,8 @@ function CabecalhoBalao({ nome, papel, i, origem, criadoEm, classePapel = "text-
   );
 }
 
-const BALAO = "min-w-0 max-w-[92%] rounded-cartao border px-3.5 py-3 md:max-w-[78%]";
+// D-126: o balão ocupa a largura toda da conversa (o lado do avatar mostra quem fala), para ler melhor texto e imagem grandes.
+const BALAO = "min-w-0 flex-1 rounded-cartao border px-3.5 py-3";
 
 /**
  * Linha do tempo do agente, em ordem de chat (a mais recente embaixo, junto da caixa de resposta), no formato do
@@ -137,16 +138,12 @@ export function LinhaDoTempo({
       <li data-tipo="publica" className="flex items-start gap-2.5">
         <Avatar nome={chamado.solicitante.nome} />
         <div className={`${BALAO} rounded-tl-[4px] border-borda bg-superficie`}>
-          <CabecalhoBalao
-            nome={chamado.solicitante.nome}
-            papel="descrição do pedido"
-            origem={chamado.origem}
-            criadoEm={chamado.criadoEm}
-          />
+          {/* D-126: quando, por quem e por qual canal o ticket foi aberto ficam na coluna de dados ("Aberto em" / "Aberto por"). */}
+          <div className="mb-1 flex flex-wrap items-center gap-x-2">
+            <strong className="font-semibold">{chamado.solicitante.nome}</strong>
+            <span className="text-xs text-texto-secundario">descrição do pedido</span>
+          </div>
           <ConteudoMensagem texto={chamado.descricao} />
-          {chamado.criadoPor && chamado.criadoPor.nome !== chamado.solicitante.nome && (
-            <p className="mt-1 text-xs text-texto-secundario">registrado por {chamado.criadoPor.nome}</p>
-          )}
         </div>
       </li>
       {chamado.interacoes.map((i) => {

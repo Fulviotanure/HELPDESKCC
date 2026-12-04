@@ -30,6 +30,16 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-127 – Catálogo real de serviços, seletor em árvore e serviço "a definir"
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** O catálogo passa a ser a lista real do usuário (6 grupos na raiz, 25 serviços dentro; `prisma/catalogo-servicos.ts`), com nome, lugar na árvore e orientação ("Categoria usada para…"); o asterisco de alguns itens não muda nada. Serviço não tem mais equipe responsável na configuração (não direcionava nada): quem define o serviço é o N1 ao pegar o ticket. No banco local, chamados e serviços de teste foram apagados e recriados (`banco:recriar-chamados-teste -- --gravar --catalogo`): os Novos ficam "a definir" e os demais com o serviço do assunto. Na seleção de serviço (ticket e portal) os grupos aparecem com setinha e abrem os subitens; a busca acha pelo grupo ou pelo item, mostrando o grupo acima. O serviço pode voltar para "A definir" a qualquer momento (os campos adicionais dele saem junto), menos em ticket Resolvido; Fechado continua sem alteração.
+- **Motivo:** Pedido do usuário: catálogo igual ao real, escolha rápida por grupos e liberdade do N1 para desfazer a escolha.
+
+### D-126 – Tela do ticket mais limpa e mais área para a conversa
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** Na tela do ticket (agente): sai a trilha empresa › solicitante › nº do topo (continua nas páginas de empresa e pessoa do ticket); o título fica fora do quadro da conversa, encostado nas abas, com urgência, status e Opções ao lado; saem a linha "Aberto por… para… em…", a "Orientação do serviço" e a barra "Visualizar" (ações públicas e internas aparecem sempre; o histórico de alterações liga e desliga por um botão de olho ao lado do expandir). A pílula Responder flutua sobre a conversa, sem faixa própria; aberta, a caixa cresce com o texto ou imagem até cerca de 85% da conversa. Os balões ocupam a largura toda. Coluna esquerda mais estreita (20rem), letras menores: um só cartão com solicitante, e-mail, telefone e "EMPRESA - CLASSIFICAÇÃO"; no bloco Atendimento, Serviço e Urgência vêm antes de Fila e agente; "Aberto em" e "Aberto por (nome · via canal)" ficam no fim do bloco e saem do primeiro balão. O assunto sai da coluna: é editado pelo lápis ao lado do título (envia só o assunto; a ação dos dados passa a tratar assunto ausente como "não altera"). A tela inteira usa zoom 0,9 (como o navegador em 90%); a animação de expandir desconta o zoom.
+- **Motivo:** Pedido do usuário: aproveitar o máximo da tela para ler e escrever, sem repetir informação e sem espaço em branco na coluna de dados.
+
 ### D-124 – Imagem dentro da conversa, com tamanho ajustável
 - **Data:** 04/12/2026 · **Situação:** Vigente
 - **Contexto:** Pedido: inserir imagem na caixa de resposta do ticket (colar, arrastar ou botão) e ajustar o tamanho com alças. O armazenamento de anexos (S3, D-021) só chega na Etapa 4; o usuário escolheu guardar no PostgreSQL por ora, com limites maiores que os propostos (04/12/2026).

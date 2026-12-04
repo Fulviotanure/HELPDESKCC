@@ -19,24 +19,30 @@ const FOLGA = 24; // px além da borda da tela, para a sombra também sair
 
 type Quadro = { top: number; right: number; bottom: number; left: number };
 
+/** Zoom efetivo do elemento (a tela do ticket usa zoom 0.9, D-126): as medidas da tela viram px do CSS dividindo por ele. */
+function zoomDe(el: Element): number {
+  return (el as Element & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+}
+
 /** Tira classes que brigariam com o modo expandido (posição e cantos). */
 function semClasses(classes: string, tirar: string[]): string {
   return classes.split(/\s+/).filter((c) => !tirar.includes(c)).join(" ");
 }
 
 /** Posição do quadro na tela (com os cantos do cartão); `null` = tela inteira. O conteúdo se acomoda dentro a cada momento. */
-function posicao(q: Quadro | null): Keyframe {
+function posicao(q: Quadro | null, z = 1): Keyframe {
   if (!q) return { top: "0px", right: "0px", bottom: "0px", left: "0px", borderRadius: "0px" };
-  return { top: `${q.top}px`, right: `${innerWidth - q.right}px`, bottom: `${innerHeight - q.bottom}px`, left: `${q.left}px`, borderRadius: "12px" };
+  return { top: `${q.top / z}px`, right: `${(innerWidth - q.right) / z}px`, bottom: `${(innerHeight - q.bottom) / z}px`, left: `${q.left / z}px`, borderRadius: "12px" };
 }
 
 /** Para onde empurrar o vizinho: pelo lado em que ele está em relação ao quadro da conversa, até sair da tela. */
 function empurrao(el: Element, q: Quadro): string {
   const r = el.getBoundingClientRect();
-  if (r.right <= q.left + 1) return `translateX(${-(r.right + FOLGA)}px)`;
-  if (r.left >= q.right - 1) return `translateX(${innerWidth - r.left + FOLGA}px)`;
-  if (r.bottom <= q.top + 1) return `translateY(${-(r.bottom + FOLGA)}px)`;
-  return `translateY(${innerHeight - r.top + FOLGA}px)`;
+  const z = zoomDe(el);
+  if (r.right <= q.left + 1) return `translateX(${-(r.right + FOLGA) / z}px)`;
+  if (r.left >= q.right - 1) return `translateX(${(innerWidth - r.left + FOLGA) / z}px)`;
+  if (r.bottom <= q.top + 1) return `translateY(${-(r.bottom + FOLGA) / z}px)`;
+  return `translateY(${(innerHeight - r.top + FOLGA) / z}px)`;
 }
 
 function vizinhos(): Element[] {
@@ -86,7 +92,7 @@ export function ConversaExpansivel({ className, children }: { className: string;
       if (semMovimento) return;
       setAnimando(true);
       const anims = saidas.map(([v, para]) => v.animate([{ transform: "none" }, { transform: para }], opcoes));
-      const cresce = el.animate([posicao(q), posicao(null)], opcoes);
+      const cresce = el.animate([posicao(q, zoomDe(el)), posicao(null)], opcoes);
       cresce.onfinish = () => {
         // A conversa já cobre a tela: os vizinhos voltam ao lugar por baixo dela, prontos para a volta.
         for (const a of anims) a.cancel();
@@ -104,7 +110,7 @@ export function ConversaExpansivel({ className, children }: { className: string;
     }
     setAnimando(true);
     const anims = vizinhos().map((v) => v.animate([{ transform: empurrao(v, q) }, { transform: "none" }], opcoes));
-    const encolhe = el.animate([posicao(null), posicao(q)], opcoes);
+    const encolhe = el.animate([posicao(null), posicao(q, zoomDe(el))], opcoes);
     encolhe.onfinish = () => {
       flushSync(() => setExpandida(false));
       for (const a of anims) a.cancel();
