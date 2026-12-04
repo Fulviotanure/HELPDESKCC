@@ -21,7 +21,7 @@ do portal do cliente (Etapa 3) e do SLA, anexos e e-mail (Etapa 4).
 | Catálogo de serviços em árvore, com orientação ao cliente e equipe responsável | Prazos e cronômetro de SLA, colunas de SLA, "Em risco de SLA" (Etapa 4) |
 | Ciclo de status (seção 4) com regras no servidor | Envio e recebimento de e-mail; a resposta pública fica registrada, sem envio (Etapa 4) |
 | Linha do tempo: resposta pública, nota interna, eventos automáticos imutáveis | Portal do cliente e página **Início do cliente** (Etapa 3) |
-| Abertura de chamado pelo agente (telefone, WhatsApp, e-mail, interno) | Pesquisa de satisfação, cobranças 2/4/6/30, fechamento automático, macros (Etapa 5) |
+| Abertura de chamado pelo agente no sistema (origem Sistema; interno se marcado, D-109) | Pesquisa de satisfação, cobranças 2/4/6/30, fechamento automático, macros (Etapa 5) |
 | **Lista de tickets** com visões definidas pelo administrador: filtros, colunas e ordem das colunas (seção 5) | Atribuição automática (rodízio/carga) e disponibilidade do agente (Etapa 5, D-038) |
 | Menu lateral novo: **Dashboard**, **Tickets** (grupo expansível com as visões), Configurações (grupo expansível) | Itens do Dashboard (o usuário vai definir) |
 | Ações em lote: assumir, transferir, alterar status, exportar CSV | Mesclar chamados (Etapa 5) |
@@ -54,14 +54,15 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 | `status` | `NOVO`, `EM_ATENDIMENTO`, `AGUARDANDO_CLIENTE`, `RESOLVIDO`, `FECHADO`, `CANCELADO` |
 | `assunto` | 10 a 150 caracteres |
 | `descricao` | Texto simples com quebras de linha, até 20.000 caracteres (editor com negrito e imagens depois, D-038) |
-| `origem` | `PORTAL`, `EMAIL`, `WHATSAPP`, `TELEFONE`, `API`, `INTERNO` |
+| `origem` | `PORTAL`, `EMAIL`, `WHATSAPP`, `INTERNO` (rótulo "Sistema"). Telefone e API saíram (D-109); WhatsApp só com a API oficial |
 | `interno` | Sim = aberto pela equipe, nunca aparece ao cliente |
 | `justificativa` | Texto visível ao cliente |
 | `novoNaFilaDesde` | Preenchido quando o chamado **chega a uma fila** (abertura ou encaminhamento para outra equipe, com ou sem responsável); limpo na primeira resposta pública de um agente depois da chegada, ou ao resolver/cancelar (D-039) |
 | `aguardandoAgenteDesde` | "Aguardando resposta do responsável": preenchido quando o **cliente** manda mensagem pública e quando o chamado ganha **novo responsável** em `NOVO`/`EM_ATENDIMENTO` (a última interação não é dele); limpo quando **o responsável** responde publicamente (D-039) |
-| `primeiraRespostaEm`, `resolvidoEm`, `fechadoEm`, `canceladoEm` | Preenchidos pelas regras do servidor |
+| `primeiraRespostaEm`, `resolvidoEm`, `fechadoEm` (`canceladoEm` saiu com a D-117) | Preenchidos pelas regras do servidor |
 | `versao` | Inteiro: edição com versão desatualizada é recusada ("alguém alterou este ticket, recarregue") |
 | `criadoEm`, `atualizadoEm`, `criadoPorId` | Auditoria |
+| `paiId` | Ticket pai (D-112): árvore de vários níveis, no máximo um pai, sem ciclo (servidor, sob trava única da transação; o banco recusa o próprio ticket), sem ligação de status |
 
 **`chamado_solicitante`** (chamado ↔ pessoa: solicitantes adicionais, D-067; `chamado_observador` ficou como tabela legada sem uso, D-060) · **`tag`** (`nome` único, minúsculo) e **`chamado_tag`**.
 
@@ -77,6 +78,37 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
   texto anterior em **`interacao_versao`**.
 - Leitura para o cliente passa por uma única função do servidor que só devolve `MENSAGEM_PUBLICA` de chamados não
   internos (e os eventos de status, com o rótulo do portal). Nota interna **nunca** sai dessa função.
+- `copiadaDeChamadoId` (D-112): interação copiada de outro ticket ao criar o pai ou o filho. Mantém autor, texto e data
+  originais. Mensagem pública só continua pública se os dois tickets forem da mesma empresa e nenhum for interno; senão
+  é gravada como `NOTA_INTERNA`. A descrição não é copiada como interação: o ticket criado pela janela já nasce com ela (D-115).
+
+### 3.3.1 Ticket pai e filho (D-112)
+
+- Menu **Opções ⋮** no cabeçalho do ticket (quem tem `chamados.editar`): **Ticket pai** e **Ticket filho**, cada um com
+  **Criar novo** e **Relacionar a um já existente** (número).
+  Ticket que já tem pai não oferece outro pai: desvincula antes, no bloco **Tickets relacionados** (lateral), que lista o
+  pai e os filhos diretos e desfaz a ligação de qualquer um dos dois lados.
+- **Criar novo** (D-115) abre uma janela por cima do ticket, que continua ao fundo: assunto (o do ticket, editável) e o que
+  levar — todas as interações, só a primeira, só a última, as selecionadas ou nenhuma (só mensagens públicas e ações
+  internas contam). Ao confirmar, `criarRelacionado` abre na hora um ticket com os mesmos solicitante, empresa, serviço,
+  campos adicionais (só os do serviço atual), urgência, interno e descrição, já ligado; a janela mostra o número, com
+  "Abrir" ou "Ficar neste ticket". Ticket de origem sem serviço precisa do serviço antes.
+- D-118: o ticket criado não passa pela fila de entrada: fica na fila e com o agente do de origem (Em atendimento), ou
+  nos escolhidos na janela, pela mesma seleção única de fila e agente do bloco Atendimento.
+
+### 3.3.2 Fila e agente numa seleção só (D-118, D-122)
+
+No bloco Atendimento do ticket (e na janela Criar novo e no lote), um único campo **Fila e agente** com busca, em árvore:
+cada fila ("Novos da fila") seguida dos seus agentes, recuados abaixo dela. Escolher a fila manda o ticket para os Novos
+daquela fila, sem agente (D-079); escolher um nome abaixo da fila manda o ticket para aquela pessoa naquela fila
+(`encaminhar`). A busca que acha um agente mantém a fila dele visível. Aparecem e podem receber tickets os agentes com
+acesso ATIVA, SEM_ACESSO ou CONVIDADA (D-123, `AGENTE_QUE_RECEBE` em `destinos.ts`, também conferido em `validarDestino`);
+bloqueados e excluídos nunca. Escolher a si mesmo num ticket de outro agente pede
+confirmação (D-108).
+- Ligar e desligar exigem `chamados.editar` e `chamados.ver_todos`; geram `PAI_DEFINIDO`/`PAI_REMOVIDO` no filho e
+  `FILHO_ADICIONADO`/`FILHO_REMOVIDO` no pai, e mudam a versão dos dois. Na tela, a versão conferida é a do ticket aberto.
+- Portal: em "Chamados relacionados", o cliente vê o pai e os filhos que ele também pode abrir (interno e de outra
+  empresa não aparecem); a mensagem copiada aparece como "trazida de outro chamado", sem o número de origem.
 
 ### 3.4 Visões da lista de tickets (D-037)
 
@@ -132,7 +164,7 @@ NOVO ──(assumir, atribuir ou responder)──► EM_ATENDIMENTO ◄──(cl
                                               └──(resolver)──► RESOLVIDO ──(reabrir)──► EM_ATENDIMENTO
                                                                    └──(aprovação do cliente: Etapa 3; pesquisa
                                                                        ou 30 dias: Etapa 5)──► FECHADO
-Qualquer status aberto ──(cancelar, com motivo)──► CANCELADO
+(Não existe CANCELADO, D-117: o ticket só é encerrado como FECHADO e fica arquivado.)
 ```
 
 - **Assumir** (responsável = eu) ou **atribuir** um chamado `NOVO` o passa a `EM_ATENDIMENTO`.
@@ -142,7 +174,7 @@ Qualquer status aberto ──(cancelar, com motivo)──► CANCELADO
   resolver".
 - **Mensagem do cliente** (função pronta e testada agora; usada pelo portal na Etapa 3 e pelo e-mail na Etapa 4):
   marca `aguardandoAgenteDesde`; em `AGUARDANDO_CLIENTE` volta a `EM_ATENDIMENTO`; em `RESOLVIDO` também reabre.
-- **Resolver** exige responsável. **Cancelar** exige motivo (vira evento). `FECHADO` e `CANCELADO` só aceitam nota
+- **Resolver** exige responsável. `FECHADO` só aceita nota
   interna; não voltam (caso novo = chamado novo).
 - **Entrada e encaminhamento:** todo chamado entra na fila **Suporte – N1** (o cliente não escolhe área). O N1
   define o serviço e encaminha para a área certa.
@@ -198,6 +230,10 @@ Sair
 > (Administradores veem todas); a configuração de filas do perfil não vale mais para isso. Ticket sem agente é sempre Novo: o
 > status só muda com agente, quem responde ticket sem agente o assume e encaminhar só para a fila volta o status a Novo. O
 > menu lateral mostra o total do Todos em Tickets e o total em Agendamentos. O texto abaixo é o desenho original.
+>
+> **D-099 (03/12/2026):** qualquer ação do agente num ticket Novo sem agente (nota interna, dados, solicitantes, agendamento,
+> resposta) atribui o ticket a ele e o passa para Em atendimento. Urgência só o agente marca. Abrir o ticket não conta: o ticket aberto
+> pelo agente entra Novo, sem agente, na fila de entrada.
 
 Visões criadas pela inicialização (editáveis pelo administrador; "restaurar padrão" volta à versão de fábrica):
 
@@ -241,7 +277,7 @@ Na configuração da visão (`/atendimento/configuracoes/visoes/<id>`), o admini
 `/atendimento/tickets?visao=<id>`: título da visão, campo de busca (número, assunto, solicitante, organização, sem
 diferenciar acento), tabela com as colunas da visão na ordem configurada, paginação. Clicar no cabeçalho ordena
 **só naquele momento** (não altera a visão). Linha clicável abre o ticket. Caixa de seleção por linha e no
-cabeçalho → barra de **ações em lote**: Assumir, Transferir (equipe/agente), Alterar status, Exportar CSV.
+cabeçalho → barra de **ações em lote**: Assumir, Transferir (equipe/agente), Alterar status, Exportar CSV. Cada ticket vai com a versão que a lista mostrou (D-107): o que outra pessoa alterou nesse meio-tempo volta nas falhas; Assumir tickets de outro agente pede confirmação (D-108, também no botão e na lista Agente da tela do ticket).
 Cada chamado do lote passa pelas mesmas regras da seção 4; o resultado diz quantos foram alterados e quais
 falharam e por quê. CSV com proteção contra fórmula (`=`, `+`, `-`, `@` no início são escapados).
 
@@ -252,8 +288,9 @@ falharam e por quê. CSV com proteção contra fórmula (`=`, `+`, `-`, `@` no i
 | `/atendimento` | Agentes | Redireciona para o Dashboard |
 | `/atendimento/dashboard` | Agentes | Página reservada para indicadores (vazia nesta etapa) |
 | `/atendimento/tickets?visao=` | `chamados.ver_todos` | Lista da seção 5.4 |
-| `/atendimento/tickets/novo` | `chamados.editar` | Abertura pelo agente: solicitante (busca), organização (dos vínculos do solicitante), serviço (árvore, mostra a orientação), campos adicionais do serviço, urgência, assunto, descrição, origem, interno (tags e observadores saíram da tela, D-059 e D-060) |
+| `/atendimento/tickets/novo` | `chamados.editar` | Abertura pelo agente (D-119): **Como agente** (solicitante = quem está logado, ticket interno) ou **Para um cliente** (empresa "CNPJ - nome", pesquisável por nome ou CNPJ, e depois o cliente dela, pesquisável), em menus flutuantes (D-120); depois só assunto e descrição. Sem serviço, campos, urgência (Normal) nem outros solicitantes na abertura; entra em Novos na fila de entrada e abre numa aba |
 | `/atendimento/tickets/<numero>` | `chamados.ver_todos` | Cabeçalho (#N, assunto, status); coluna lateral editável (status, equipe, responsável, serviço, urgência, campos adicionais, dados do solicitante e solicitantes adicionais, DB: e Nº; os outros tickets da empresa e da pessoa ficam só nas telas de Configurações, aba Tickets (D-061, D-073); layout atual em `05_implementacao_do_layout.md`); linha do tempo; editor com abas **Resposta pública** e **Nota interna** (fundo amarelo e cadeado, identidade visual seção 4) |
+| `/atendimento/tickets/<numero>/empresa` e `/pessoa/<id>` | `chamados.ver_todos` + `organizacoes.ver` / `pessoas.ver` | Ficha da empresa ou de uma pessoa do ticket (solicitante principal ou adicional) aberta na aba do ticket, com a trilha empresa › pessoa › #N no topo (D-111) |
 | `/atendimento/configuracoes/servicos` | `catalogo.gerenciar` | Árvore de serviços: criar, editar, mover, ordenar, desativar |
 | `/atendimento/configuracoes/campos` | `catalogo.gerenciar` | Campos adicionais e em quais serviços aparecem |
 | `/atendimento/configuracoes/visoes` (+ `/<id>`) | `visoes.gerenciar` | Lista e ordem das visões; edição de filtros, colunas e ordem das colunas |

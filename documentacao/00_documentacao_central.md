@@ -170,8 +170,9 @@ Campos que o cliente vê no chamado: Serviço, Responsável, Status, Justificati
 Novo ──► Em atendimento ──► Aguardando cliente ──► Em atendimento ──► Resolvido ──► Fechado
                  │                                                   │
                  └──► Aguardando terceiro (Proposto)                 └──► (cliente diz "não resolvido") ──► Em atendimento
-Qualquer status aberto ──► Cancelado
 ```
+
+Não existe Cancelado (D-117): um ticket nunca é cancelado nem apagado; é encerrado (Fechado) e fica arquivado.
 
 | Status | SLA | Rótulo no portal do cliente |
 | --- | --- | --- |
@@ -181,7 +182,6 @@ Qualquer status aberto ──► Cancelado
 | Aguardando terceiro (Proposto) | Em aberto | Aberto |
 | Resolvido | para | Resolvido |
 | Fechado | para | Fechado |
-| Cancelado | para | Cancelado |
 
 Regras automáticas:
 
@@ -383,7 +383,7 @@ Estrutura de pastas do repositório: ver `LEIA-ME.md` na raiz.
 - Chamados migrados **mantêm o número do Movidesk**; na virada a sequência passa a maior número + 1, e a abertura
   no sistema novo só é liberada depois da migração delta (D-017).
 - Mapeamento de status: Novo → Novo; Em atendimento → Em atendimento; Parado/Aguardando → Aguardando cliente;
-  Resolvido → Resolvido; Fechado → Fechado; Cancelado → Cancelado.
+  Resolvido → Resolvido; Fechado → Fechado; Cancelado → Fechado (D-117; a linha do tempo guarda que foi cancelado no Movidesk).
 - Virada: congelar abertura no Movidesk, migração delta dos recentes, apontar o e-mail de suporte para o sistema
   novo, comunicar os clientes.
 - Navegação no Movidesk de produção é **somente leitura** e registra só estrutura, nunca dados de clientes.

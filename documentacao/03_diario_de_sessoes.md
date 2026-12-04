@@ -3,6 +3,16 @@
 Uma linha por sessão, a mais recente no topo. Preenchido por `automacao/sessao.ps1 fim -Resumo "..."`.
 
 <!-- NOVAS SESSÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
+- **04/12/2026** – Pôr ao menos um agente ativo em cada fila (banco local): Seletor Fila e agente em árvore (D-122) e agentes sem o primeiro login podem receber tickets (D-123); Supervisão fica sem membros. (7 arquivos alterados)
+- **04/12/2026** – Ticket nunca e cancelado: tirar botao Cancelar e o status Cancelado (vira Fechado): Status Cancelado removido do sistema: sem botao, sem opcao no lote, sem filtro no portal; cancelados viraram Fechados por migracao (D-117). (80 arquivos alterados)
+- **04/12/2026** – Tirar campo Justificativa (o cliente ve) da tela do ticket: Campo Justificativa retirado da tela do ticket; salvar dados nao apaga a ja gravada (D-116). (7 arquivos alterados)
+- **04/12/2026** – Outros solicitantes: so botao + que abre modal: Outros solicitantes na tela do ticket: so botao + que abre janela para acrescentar ou avisa que nao ha outro cliente (D-114). (13 arquivos alterados)
+- **04/12/2026** – Ticket pai e filho (menu Opções): D-112: ticket pai e filho. Decisão e estado gravados antes de reabrir o registro da sessão. [encerrada com pendências: registrar decisão (sessao.ps1 decisao ...) ou confirmar com -SemDecisoes] (2 arquivos alterados)
+- **03/12/2026** – Abas superiores do atendimento encolhem ate so o numero; desfazer cartoes da fila: Abas de ticket do atendimento encolhem ate mostrar so o numero (D-098); cartoes da fila N1 (D-096) desfeitos por pedido mal entendido. (3 arquivos alterados)
+- **03/12/2026** – Aumentar tempo limite dos testes de integracao: Tempo limite dos testes de integracao subiu para 20 s; a falha intermitente era timeout de 5 s com a maquina carregada (D-097). (2 arquivos alterados)
+- **03/12/2026** – Cartoes da fila N1 no Inicio encolhem conforme acumulam, ate mostrar so o numero: Fila N1 do Inicio mostra a fila inteira com cartoes que encolhem: completo ate 3, compacto ate 8, so o numero acima (D-096). (10 arquivos alterados)
+- **03/12/2026** – Resumo da fila N1 contar como fora do prazo os chamados ainda esperando há mais de 7 minutos: Fora do prazo da fila N1 passa a contar quem ainda espera há mais de 7 min (D-095). (7 arquivos alterados)
+- **03/12/2026** – Recriar os chamados de teste nos tickets com banco de dados correto: Chamados de teste recriados: 65 antigos apagados, 50 novos nas empresas com DB (D-094). (3 arquivos alterados)
 - **03/12/2026** – Ajustar a tela Início do atendimento para ficar igual ao desenho Início: Início do agente igual ao desenho (D-093): 3 últimos da fila N1, meta de 20 por dia, gráfico do mês inteiro. (11 arquivos alterados)
 - **03/12/2026** – Ajustar a tela de login para ficar igual ao desenho Login do canvas: Tela de login ajustada ao desenho Login do canvas. (7 arquivos alterados)
 - **02/12/2026** – Filtros do Início do portal: Todos, Abertos, Respondidos, A avaliar e Finalizados: Empresa e pessoas do Cliente admin no portal (D-092), filtros e abas do portal (D-091); testes de isolamento passando. (65 arquivos alterados)

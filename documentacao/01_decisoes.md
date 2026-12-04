@@ -30,6 +30,151 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-123 – Agente sem o primeiro login pode receber tickets
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** Pode receber tickets (aparecer no seletor Fila e agente e ser responsável) o agente não excluído com acesso ATIVA, SEM_ACESSO ou CONVIDADA. BLOQUEADA nunca. Regra única em AGENTE_QUE_RECEBE (src/modulos/chamados/destinos.ts), usada pelo seletor e por validarDestino. Quem pode entrar no sistema e agir continua exigindo ATIVA. A fila Supervisão fica sem agentes por ora (decisão do usuário).
+- **Motivo:** Os agentes importados do Movidesk entram SEM_ACESSO até o primeiro login pelo Google (importação); exigir ATIVA deixava quase todas as filas sem nomes, embora sejam funcionários ativos.
+
+### D-122 – Seletor de fila e agente em árvore
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** Na seleção única de fila e agente (D-118), cada fila aparece seguida dos seus agentes, recuados abaixo dela. Escolher a fila manda o ticket para os Novos daquela fila, sem agente; escolher um nome abaixo da fila manda o ticket para aquela pessoa naquela fila. A busca que acha um agente mantém a fila dele visível. Só aparecem agentes com acesso ATIVO (quem está sem acesso ou bloqueado não pode atender). O componente SelecaoFlutuante ganhou a opção 'pai' para isso.
+- **Motivo:** A lista separada em 'Filas (sem agente)' e 'Agentes' confundia: parecia não haver agentes, e não deixava claro em que fila o agente receberia o ticket.
+
+### D-121 – Busca no próprio campo em todo menu de lista
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** Padrão de todo o sistema: o campo da seleção é a própria busca (combobox com lupa). Fechado, mostra a opção escolhida; ao clicar ou digitar, a lista flutua filtrada; setas, Enter e Esc funcionam. Sem caixa de busca separada dentro do menu. Componente único: src/componentes/SelecaoFlutuante.tsx (com seções opcionais); SeletorFilaAgente usa ele. As listas nativas (select) que restam devem migrar para ele.
+- **Motivo:** Pedido do usuário: todo menu de lista deve ter a barra de pesquisa no próprio campo, padrão a todo o site.
+
+### D-120 – Toda seleção em menu flutuante
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** Escolher um item de uma lista é sempre por menu flutuante com busca (SelecaoFlutuante, ou SeletorFilaAgente para fila e agente): botão com a opção atual que abre a lista sobre a tela. Nunca uma lista fixa aberta na página.
+- **Motivo:** Pedido do usuário ao ver a lista de empresas fixa na tela de Novo ticket.
+
+### D-119 – Novo ticket só com assunto e descrição; como agente ou para um cliente
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** A tela Novo ticket pede só assunto e descrição. Primeiro o agente escolhe: Como agente (o solicitante é quem está logado e o ticket é interno) ou Para um cliente (escolhe a empresa, mostrada como CNPJ - nome e pesquisável por nome ou CNPJ, e depois o cliente dela, pesquisável por nome ou e-mail). Saem da abertura serviço, campos adicionais, urgência (Normal), outros solicitantes e a marcação de interno; o serviço passa a ser opcional na abertura pelo agente e continua obrigatório para resolver. O ticket entra em Novos na fila de entrada (Suporte – N1) e, criado, abre numa aba para quem abriu, que a fecha quando quiser.
+- **Motivo:** Pedido do usuário: abertura simples, com os dados de empresa e cliente vindos da escolha ou de quem está logado.
+
+### D-118 – Relacionado mantém fila e agente; fila e agente numa seleção só
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** O ticket criado pela janela Criar novo (pai/filho) não vai para a fila de entrada: fica na fila e com o agente do ticket de origem (Em atendimento, com os eventos de atribuição), ou nos escolhidos na própria janela. Manter o agente de origem vale mesmo se ele estiver fora da fila. Fila e agente passam a ser uma seleção só (SeletorFilaAgente), na janela e no bloco Atendimento do ticket: lista com as filas em cima e os agentes embaixo (cada um com a fila dele), com busca por nome de fila ou de agente; escolher só a fila deixa o ticket sem agente; escolher um agente leva a fila dele junto.
+- **Motivo:** Pedido do usuário: não ir para Novo, manter fila e responsável, e evitar perder o agente ao trocar de fila (antes, trocar a fila tirava o agente).
+
+### D-117 – Ticket nunca é cancelado: só encerrado (Fechado) e arquivado
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** O status Cancelado deixa de existir. Saem o "Cancelar ticket…" da tela do ticket, a opção Cancelado da ação em lote, o filtro Cancelados do portal e o campo canceladoEm. O ticket só é encerrado pelo caminho normal (Resolvido → aprovação do cliente), sem atalho no lugar do botão. Migração 20261204150000_sem_status_cancelado: os que estavam Cancelados viram Fechados (fechadoEm = data do cancelamento) e o valor sai do enum. A linha do tempo, imutável, continua mostrando "Cancelado" nos eventos antigos (agente e portal), sem o motivo para o cliente. Visão salva com Cancelado no filtro ignora esse valor. Mapeamento do Movidesk: Cancelado → Fechado.
+- **Motivo:** Pedido do usuário: um ticket nunca é cancelado nem apagado, só encerrado e arquivado. Escolhas do usuário: só retirar o botão (sem "Encerrar ticket") e acabar com o status, convertendo os existentes.
+
+### D-116 – Justificativa sai da tela do ticket
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** O campo "Justificativa (o cliente vê)" saiu do bloco de dados do ticket no atendimento. A ação de salvar os dados deixou de enviar a justificativa, então a que já está gravada fica como está (não é apagada); onde já existe, ela continua aparecendo só para leitura (ticket sem edição e portal). O campo no banco não muda.
+- **Motivo:** Pedido do usuário: tirar o campo da tela.
+
+### D-115 – Criar novo pai/filho em janela sobre o ticket
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** Opções → Ticket pai/filho → Criar novo abre uma janela por cima do ticket (que continua ao fundo) com o assunto (o do ticket, editável) e as interações a levar: todas, só a primeira, só a última, selecionar ou nenhuma, contando só mensagens públicas e ações internas. Ao confirmar, o servidor (criarRelacionado) abre o ticket na hora com os mesmos solicitante, empresa, serviço, campos adicionais, urgência, interno e descrição, já ligado ao de origem, e a janela mostra o número com Abrir ou Ficar neste ticket. A descrição deixa de ser item da escolha (o novo ticket já nasce com ela). Sai o caminho pelo formulário de novo ticket (?filhoDe/?paiDe).
+- **Motivo:** Pedido do usuário: abrir como o ticket ao fundo, com uma janela pedindo o que levar, e ao confirmar o ticket ser aberto e relacionado na hora. Substitui só o item Criar novo da D-112.
+
+### D-114 – Outros solicitantes: só o botão + e uma janela
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** No bloco Solicitante da tela do ticket, Outros solicitantes mostra só o título, um botão + e a lista dos que já foram acrescentados (com Remover); saíram os textos "Nenhum além do solicitante principal", "Não há outras pessoas desta empresa para acrescentar" e a explicação. O + abre uma janela (`dialog`, como a de Criar novo) com a lista de pessoas da empresa e Adicionar; se a empresa não tem outro cliente, a janela avisa isso. A janela fecha sozinha quando o servidor confirma. Regras e ação no servidor não mudaram.
+- **Motivo:** Pedido do usuário: tirar os textos e deixar só um + que abre a janela para acrescentar solicitante ou avisa que a empresa não tem outro cliente.
+
+### D-112 – Ticket pai e filho
+- **Data:** 04/12/2026 · **Situação:** Vigente (o item "Criar novo" foi substituído pela D-115)
+- **Decisão:** Menu Opções do ticket: Ticket pai e Ticket filho, cada um com Criar novo e Relacionar a um já existente (pelo número). Árvore de vários níveis (chamado.paiId): um pai por ticket, sem ciclo (conferido sob trava única da transação), sem ligação de status. Desvincular pelo bloco Tickets relacionados, de qualquer lado. Criar novo abre o formulário já preenchido com os dados do ticket de origem e deixa levar todas as interações, só a primeira (descrição do pedido), só a última, as selecionadas ou nenhuma; as cópias mantêm autor, texto e data e levam a marca do ticket de origem (interacao.copiadaDeChamadoId). Mensagem pública só continua pública se os dois tickets forem da mesma empresa e nenhum for interno; senão entra como ação interna. Ligar exige chamados.editar e chamados.ver_todos. Eventos PAI_DEFINIDO, PAI_REMOVIDO, FILHO_ADICIONADO e FILHO_REMOVIDO nos dois tickets. Portal: o cliente vê pai e filhos que também pode abrir; a cópia aparece como trazida de outro chamado, sem número.
+- **Motivo:** Pedido do usuário (menu do Movidesk), com as respostas: vários níveis, nenhuma ligação de status, escolha das interações a levar e relação visível no portal. A regra da mensagem pública evita que o cliente de uma empresa leia a conversa de outra.
+
+### D-111 – Empresa e pessoa abertas de dentro do ticket ficam na aba dele
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Na tela do ticket, a trilha empresa › pessoa › #número e os nomes do solicitante e dos outros solicitantes abrem a ficha dentro do próprio ticket: /atendimento/tickets/<n>/empresa e /atendimento/tickets/<n>/pessoa/<id> (só o solicitante principal ou um adicional daquele ticket; outra pessoa dá 404). A aba do ticket continua ativa (numeroDaRota aceita esses sufixos), a barra lateral continua escondida, Configurações não é marcada, e a trilha fica no topo com o item atual marcado, para ir e voltar entre empresa, pessoa e ticket (o deslize segue a direção do clique). As fichas viraram componentes reaproveitados (organizacoes/FichaEmpresa.tsx e pessoas/FichaPessoa.tsx), usados também pelas telas de Configurações; abas, filtros e paginação ficam no endereço de dentro do ticket. Exige chamados.ver_todos mais a permissão da ficha (organizacoes.ver ou pessoas.ver). Links internos da ficha para outras pessoas ou empresas continuam indo para Configurações.
+- **Motivo:** Pedido do usuário em 03/12/2026: ao estar num chamado e clicar numa pessoa ou empresa, manter-se no chamado, com a trilha empresa, pessoa, chamado para navegar sem abrir Configurações.
+
+### D-110 – Ficha do agente: aba Atendimentos
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Na tela da pessoa do tipo agente, além de Cadastro e Tickets (tickets em que ela é solicitante, D-061/D-073), há a aba Atendimentos (?aba=atendimentos) com os tickets em que o agente é o responsável, com contagem, filtros Todos/Abertos/Concluídos, paginação e a mesma tabela (coluna Empresa). Mesma permissão das outras listas: chamados.ver_todos (ficha.ts: contarTicketsDoAgente e ticketsDoAgente). Cliente não tem a aba.
+- **Motivo:** Pedido do usuário (frente escolhida em 03/12/2026): ver na ficha do agente os tickets em que ele é o responsável; item do próximo passo 9.
+
+### D-109 – Origem do chamado: só sistema, e-mail ou WhatsApp (API oficial)
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Chamados só são abertos ou respondidos pelo sistema (portal ou atendimento) ou por e-mail; o WhatsApp entra como canal quando a API oficial for configurada. Telefone e API saem do enum OrigemChamado (migração 20261203160000_origem_sem_telefone: chamados com essas origens passam a INTERNO). INTERNO aparece como 'Sistema'. O formulário de novo ticket do agente não tem mais Origem: sempre Sistema; ticket interno só pela caixa 'Ticket interno' (a origem não decide mais). abrirChamado aceita origem só INTERNO, EMAIL ou WHATSAPP, reservada à entrada automática desses canais. O script de chamados de teste gera Sistema e E-mail. Na tela do ticket, o telefone do solicitante aparece logo abaixo do e-mail (o de WhatsApp primeiro; 'sem telefone' quando não há). A caixa de resposta ganha a aba WhatsApp desativada ('Em breve') ao lado de Ação pública e Ação interna, e Configurações ganha o item WhatsApp (esqueleto, permissão catalogo.gerenciar). A integração com a API oficial entra nos planos como fase própria.
+- **Motivo:** Pedido do usuário em 03/12/2026: chamados só por e-mail ou sistema, sem telefone; WhatsApp pela API oficial para responder e receber respostas, com o telefone do usuário à vista no ticket.
+
+### D-108 – Confirmar antes de se atribuir a ticket de outro agente
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Na tela do ticket, 'Atribuir para mim' e escolher o próprio nome em Agente, quando o ticket já tem outro agente, perguntam: '<nome> já está atribuído a este ticket. Tem certeza de que quer se atribuir a ele?'. Cancelar não altera nada (a lista volta ao agente atual). No lote, 'Assumir' com tickets de outros agentes lista '#número (nome)' e pede a mesma confirmação. Usa a caixa de confirmação do navegador, como os demais botões do sistema; a versão do ticket continua protegendo contra mudanças nesse meio-tempo.
+- **Motivo:** Pedido do usuário em 03/12/2026: tela de confirmação quando alguém se atribui a um chamado que já tem responsável.
+
+### D-107 – Ações em lote conferem a versão de cada ticket
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Resolve a auditoria B4. A lista envia, com o lote, a versão de cada ticket marcado (só os que ainda estão na lista). O servidor exige as versões (inteiro não negativo para cada ticket; senão recusa o lote inteiro sem alterar nada) e passa cada uma para assumir, encaminhar e alterar status. Ticket alterado por outra pessoa depois que a lista foi aberta não é tocado e volta nas falhas com a mensagem 'alterado por outra pessoa depois que a lista foi aberta; confira e tente de novo.'; os outros seguem. A lista se atualiza depois do lote.
+- **Motivo:** Pedido do usuário (frente escolhida em 03/12/2026): evitar que o lote sobrescreva alteração feita por outra pessoa entre abrir a lista e enviar.
+
+### D-106 – Troca de filtro desliza só a tabela
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Complementa a D-105. Mudar só parâmetros de filtro da mesma página (visao, busca, ordenar, desc, pagina) não desliza a página: título, busca e pílulas ficam parados. Na lista de tickets, só a tabela desliza ao trocar de visão (DeslizeLocal em TransicaoDePagina.tsx, mesma direção do clique). Busca, ordenação e paginação trocam a tabela sem deslize. Outros parâmetros (ex.: ?tipo= de Agentes/Clientes) continuam como troca de página.
+- **Motivo:** Pedido do usuário: ao clicar em filtros diferentes, só a tabela de dados deve mudar, sem a tela inteira se mexer.
+
+### D-105 – Transições entre páginas: só deslizamento lateral na direção do clique
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Substitui a parte de páginas da D-104 (o efeito gênio do ticket e o esmaecer saem; a animação dos menus suspensos continua). Toda troca de página, inclusive só de parâmetros do endereço (?visao=), é um deslize lateral de 320 ms: a página nova empurra a antiga, recortado na área do conteúdo. A direção segue o clique: link antes do item atual no mesmo grupo de navegação (nav, tablist, aside) entra pela esquerda e empurra para a direita; depois, o contrário. Fora de grupo (linha de tabela, botões) entra pela direita; o Voltar do navegador entra pela esquerda. Direção em html[data-direcao], lida pelo CSS no fim de globals.css. Reduzir movimento desliga.
+- **Motivo:** Pedido do usuário: os efeitos anteriores ficaram ruins; quer só deslizamentos, no sentido do clique (de Finalizados para Concluídos empurra da esquerda para a direita e vice-versa).
+
+### D-104 – Transições entre páginas e menus com animação
+- **Data:** 03/12/2026 · **Situação:** Substituída por D-105 (na parte das páginas; a animação dos menus suspensos continua valendo)
+- **Decisão:** Navegações usam o ViewTransition do React (sem dependência nova), num quadro em volta do conteúdo dos layouts do atendimento e do portal (TransicaoDePagina). Página comum: a que sai desliza um pouco e some, a que entra desliza e aparece; faixa de abas e barra lateral ficam paradas. Tela do ticket: abre crescendo a partir do ponto clicado e, ao sair dela, encolhe para dentro da aba do ticket (efeito gênio). Menus suspensos (pessoa; sino só ao abrir) abrem e fecham com escala e esmaecimento. Reduzir movimento desliga tudo. O usePathname fica dentro de Suspense para não travar a pré-renderização (Cache Components).
+- **Motivo:** Pedido do usuário: animações suaves em todas as transições, com empurrões, deslizamentos e abertura e fechamento como na Apple.
+
+### D-103 – Barra lateral desliza ao sumir e voltar
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Na tela do ticket a barra lateral não some de uma vez: desliza para fora com margem negativa do tamanho dela (sem espremer o conteúdo) e volta deslizando, em 300 ms; no fim fica invisível para o teclado. Com reduzir movimento, sem animação.
+- **Motivo:** Pedido do usuário: animação suave ao abrir a aba de um ticket ou voltar para Tickets.
+
+### D-102 – Expandir a conversa: o quadro cresce e os vizinhos são empurrados para fora
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Substitui o círculo da D-101. Ao expandir, o quadro da conversa cresce do lugar dele até a tela inteira em 1 s (posição e tamanho animados, o conteúdo se acomoda dentro), e os elementos marcados com data-empurrar (faixa de abas, trilha do ticket, coluna de dados) saem da tela pelo lado em que estão em relação à conversa. Minimizar faz o caminho inverso. Som só ao expandir (D-101). Com reduzir movimento, sem animação.
+- **Motivo:** Pedido do usuário: em vez do círculo, o quadrado da conversa expandindo e os itens sendo empurrados para fora da tela.
+
+### D-101 – Som e animação ao expandir a conversa do ticket
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Expandir a conversa do ticket toca aplicacao/public/sons/expansao-de-dominio.mp3 (arquivo fornecido pelo usuário); minimizar não toca som e corta o da expansão, se ainda estiver tocando. Expandir e minimizar animam em 1 s um círculo que cresce a partir do botão até cobrir a tela (e encolhe de volta a ele). Com reduzir movimento no sistema, sem animação; se o navegador bloquear o som, a tela funciona igual. Durante a animação o botão espera. **A animação do círculo foi substituída pela D-102; o som continua valendo.**
+- **Motivo:** Pedido do usuário: som e efeito de expansão sincronizados ao expandir e ao voltar.
+
+### D-100 – Dados do ticket salvam sozinhos; conversa do ticket pode ser expandida
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** O bloco de dados do ticket (serviço, urgência, assunto, justificativa, campos adicionais) não tem mais botão Salvar dados: lista, urgência e caixa de marcar salvam ao mudar; texto e data salvam ao sair do campo, se o valor mudou; enquanto salva, os campos ficam travados. A regra continua no servidor (alterarDados, com versão). A coluna da conversa ganha um botão de expandir no canto superior direito: expandida, ocupa a tela inteira por cima das abas e da coluna de dados; o mesmo botão ou Esc volta. A escolha não fica guardada.
+- **Motivo:** Pedido do usuário: toda modificação deve ser instantânea e a conversa precisa de mais espaço para leitura.
+
+### D-099 – Interação de agente com ticket Novo atribui o ticket; selo Novo em verde forte
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Qualquer ação de agente que mexe num ticket Novo e sem agente (nota interna, alterar dados como urgência ou serviço, acrescentar ou tirar solicitante, agendar retorno, além de responder, que já fazia isso pela D-079) atribui o ticket a quem agiu e o passa para Em atendimento, com os eventos no histórico. Ticket com agente não troca de agente; mudar status continua exigindo agente (D-079); encaminhar só para a fila continua deixando sem agente; ticket legado sem agente fora de Novo não é atribuído. Urgência só o agente marca: o portal não oferece o campo. Abrir o ticket não conta como interação: o ticket aberto pelo agente entra Novo, sem agente, na fila de entrada (confirmado pelo usuário). Selo Novo: fundo verde da marca #28db89 com texto índigo #1f0b5c.
+- **Motivo:** Pedido do usuário: ticket Novo parado na fila depois de um agente já ter mexido nele não faz sentido; verde forte destaca o que ainda não tem dono.
+
+### D-098 – Abas do atendimento encolhem até mostrar só o número
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Na faixa de abas do topo do atendimento (`AbasAtendimento.tsx`), cada aba de ticket tem até 15rem e encolhe junto com as outras conforme se abrem mais tickets: o assunto vai sendo cortado com reticências e some quando a aba fica com menos de 8,5rem (consulta de contêiner); o número e o X ficam sempre. O mínimo é 5,5rem; só depois disso a faixa rola de lado. A aba geral (Início, Tickets...) e o + não encolhem.
+- **Motivo:** Pedido do usuário: as abas de chamados devem ir diminuindo, conforme acumulam, até aparecer só o número.
+
+### D-097 – Tempo limite dos testes de integração: 20 s
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** O projeto `integracao` do Vitest (`aplicacao/vitest.config.mts`) usa `testTimeout` e `hookTimeout` de 20 s (antes, o padrão de 5 s).
+- **Motivo:** Três testes (pessoa excluída em cada fluxo; empresa dos agentes, dois) passavam sozinhos mas estouravam 5 s no encerramento da sessão, com a máquina carregada. Era tempo, não erro de lógica.
+
+### D-096 – Fila N1 do Início: cartões encolhem conforme acumulam
+- **Data:** 03/12/2026 · **Situação:** Revogada (pedido mal entendido: era a faixa de abas, ver D-098; a mudança na fila foi desfeita antes de ir para o código commitado)
+- **Decisão:** O Início mostra toda a fila Suporte – N1 (até 40, do mais novo ao mais antigo; acima disso, "+N na fila" leva a Tickets). O tamanho do cartão depende da quantidade: até 3, cartão completo (número, empresa, assunto, cronômetro grande, barra e etiqueta); de 4 a 8, compacto (número, cronômetro e barra, dividindo a linha); acima de 8, só o número, com a cor e a faixa do prazo e o resto na dica. Regra em `densidadeDaFila` (`metricas-regras.ts`); `painelN1` passa a devolver `totalNaFila`. Substitui o limite de 3 cartões da D-093.
+- **Motivo:** Pedido do usuário: a barra de chamados deve ir diminuindo até mostrar só o número conforme a fila acumula, sem esconder chamados.
+
+### D-095 – Fora do prazo da N1 inclui quem ainda espera
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** No resumo da fila Suporte – N1 (Início), Fora do prazo soma as primeiras respostas de hoje dadas depois de 7 minutos e os chamados que ainda esperam na fila há mais de 7 minutos; o percentual no prazo usa esse total. A tela mostra quantos ainda estão sem resposta.
+- **Motivo:** Pedido do usuário: o resumo mostrava 0 fora do prazo com chamados atrasados parados na fila.
+
+### D-094 – Chamados de teste recriados nas empresas com DB
+- **Data:** 03/12/2026 · **Situação:** Vigente
+- **Decisão:** Os 65 chamados de teste antigos (54 ligados a fictícios excluídos e #55 a #65 do portal) foram apagados, com a linha do tempo, e a numeração voltou para #1. O script local npm run banco:recriar-chamados-teste (-- --gravar, --quantidade=N) apaga todos os chamados e abre N chamados de teste pelo serviço nas empresas importadas que têm DB (padrão cont_), com os contatos de cliente que elas já têm (sem acesso), variando status, fila, urgência, origem, agendamento e avaliação, tag teste. As travas de imutabilidade da linha do tempo são desligadas só dentro da transação do script e religadas antes do fim; o script recusa banco que não seja local. Fechado com avaliação para contato sem acesso é gravado direto (evento + campos), como a aprovação faria.
+- **Motivo:** Pedido do usuário: chamados de teste nos tickets com banco de dados correto; escolhas do usuário: apagar todos os antigos, usar as empresas reais importadas, cerca de 50.
+
 ### D-093 – Início do agente igual ao desenho; meta de 20 por dia e gráfico do mês
 - **Data:** 03/12/2026 · **Situação:** Vigente
 - **Decisão:** O Início do agente segue o desenho Início: duas colunas; fila Suporte – N1 com só os 3 chamados que entraram por último na fila (do mais novo ao mais antigo), em cartões com cronômetro mm:ss (h:mm:ss até 24 h, depois dias e horas), barra até a meta de 7 min e etiqueta No prazo/Fora do prazo; Meu atendimento com Hoje, Esta semana e Este mês (atendidos e avaliados); Satisfação com CSAT e NPS por Dia/Semana/Mês (padrão Semana, ?periodo=); Atendidos por dia com o mês inteiro (dia 1 ao último, dias futuros vazios). A meta de atendidos passa a 20 por dia (substitui o exemplo de 15 da D-080). Base de conhecimento continua de fora até a Q-08.

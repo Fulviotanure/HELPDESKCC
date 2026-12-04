@@ -78,7 +78,7 @@ Nova função `abrirChamadoPeloCliente(clienteId, dados)` (não reutiliza `abrir
 ### 4.2 Resposta do cliente
 
 `registrarMensagemDoCliente` (já existe): marca "aguardando agente"; em Aguardando cliente ou Resolvido volta a Em
-atendimento; recusada em Fechado/Cancelado ("Este chamado já foi encerrado. Abra um novo chamado.").
+atendimento; recusada em Fechado ("Este chamado já foi encerrado. Abra um novo chamado.").
 
 ### 4.3 Aprovar solução e encerrar
 
@@ -126,7 +126,7 @@ interno, nota interna e campo interno.
 | 3 | **Vazamento:** nenhuma tela ou ação do portal devolve nota interna, evento interno, campo interno ou chamado interno | Segurança |
 | 4 | Abertura: origem Portal, solicitante = o cliente, entra em Suporte – N1 como Novo; tags, solicitantes adicionais, equipe, responsável, interno e empresa alheia enviados pelo cliente são ignorados ou recusados | Integração + segurança |
 | 5 | Abertura valida assunto 10–150, serviço folha ativo e campos adicionais obrigatórios; envio duplo em 10 s não cria dois chamados | Integração |
-| 6 | Resposta: solicitante (principal e adicional) e gestor respondem; Aguardando cliente/Resolvido → Em atendimento; Fechado/Cancelado recusa | Integração |
+| 6 | Resposta: solicitante (principal e adicional) e gestor respondem; Aguardando cliente/Resolvido → Em atendimento; Fechado recusa | Integração |
 | 7 | Aprovar: qualquer solicitante (principal ou adicional) e só em Resolvido → Fechado, com evento; gestor recusado; status mudado no meio recusado | Integração + segurança |
 | 8 | Não resolvido: só o solicitante, só em Resolvido, comentário obrigatório; vira mensagem pública + Em atendimento + aguardando agente | Integração |
 | 9 | Cliente não acessa rota nem ação de `/atendimento`; agente não usa as ações do portal | Segurança |

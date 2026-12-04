@@ -131,7 +131,8 @@ os tickets do próprio agente.
 ## Fase 5 – tickets nas telas da pessoa e da empresa (D-061, D-073) – 01/12/2026
 
 - **Telas** (`organizacoes/[id]` e `pessoas/[id]`): duas abas por link, **Cadastro** (o que já havia, continua a padrão) e **Tickets**
-  (`?aba=tickets`, com a contagem de Todos no rótulo). Só aparece para quem tem `chamados.ver_todos`. Componentes novos:
+  (`?aba=tickets`, com a contagem de Todos no rótulo); na ficha de agente, também **Atendimentos** (`?aba=atendimentos`, tickets em que
+  ele é o responsável, D-110). Só aparece para quem tem `chamados.ver_todos`. Componentes novos:
   `AbasDaFicha` e `TicketsDaFicha` (filtro Todos, Abertos e Concluídos por link, `?filtro=`, cada um com a contagem; tabela com Nº,
   Assunto, Solicitante (empresa) ou Empresa (pessoa), Status, Agente e Atualizado; urgente aberto em vermelho como na lista;
   25 por página com a `Paginacao` de sempre; no celular a tabela rola de lado).
@@ -308,3 +309,19 @@ foto de perfil).
 
 - `app/atendimento/page.tsx`: painéis Fila Suporte – N1 (`CartaoCronometroN1` em `componentes/inicio/CronometroN1.tsx`, `painelN1(agora, 3, true)`), Meu atendimento, Satisfação (`?periodo=dia|semana|mes`, padrão semana), Atendidos por dia (mês inteiro); coluna de 360px com Avisos e Links úteis (quebra em 1100px).
 - `metricasDaPessoa` ganhou `satisfacao.{dia,semana,mes}` e a série do mês inteiro com `futuro`; `METAS.atendidosPorDia` = 20. Ícone `relogio` novo.
+
+## Abas do atendimento que encolhem (D-098) – 03/12/2026
+
+- `componentes/atendimento/AbasAtendimento.tsx`: aba de ticket `@container ... min-w-[5.5rem] flex-[0_1_15rem]`; o link é `min-w-0 flex-1`, o número e o X são `shrink-0`, e o assunto é `hidden truncate @[8.5rem]:block`. A aba geral e o + seguem `shrink-0`; a `nav` continua com `overflow-x-auto` para quando todas chegam no mínimo.
+
+## Outros solicitantes com botão + (D-114) – 04/12/2026
+
+- `FormSolicitantes` (`app/atendimento/tickets/[numero]/FormulariosLaterais.tsx`): título com botão + (ícone `mais`) e a lista dos acrescentados com Remover. `JanelaSolicitante` é um `dialog` com `showModal()` (mesmo visual da janela Criar novo): select das pessoas da empresa e Adicionar, ou o aviso de que a empresa não tem outro cliente; fecha quando a ação devolve `ok`.
+
+## Justificativa fora da tela do ticket (D-116) – 04/12/2026
+
+- `FormDados` (`FormulariosLaterais.tsx`) não tem mais o `textarea` da justificativa, e `acaoAlterarDados` (`tickets/acoes.ts`) não envia o campo (`undefined` = não altera). A leitura (ticket sem edição, portal) continua mostrando a que já existir.
+
+## Sem Cancelar ticket (D-117) – 04/12/2026
+
+- Saíram `FormCancelar` (`FormulariosLaterais.tsx`), `acaoAlterarStatus` (`tickets/acoes.ts`), a opção Cancelado e o campo de motivo da `BarraLote.tsx`, o selo `CANCELADO` (`Selos.tsx`) e o filtro `cancelados` do portal. Rótulos de eventos antigos: `ROTULO_STATUS_HISTORICO` e `ROTULO_STATUS_PORTAL_HISTORICO` (`regras.ts`).

@@ -86,7 +86,7 @@ acima ≥ 4,5:1 (texto principal 17,2:1; botão primário 14,3:1; destaque 9,2:1
 
 | Elemento | Valores |
 | --- | --- |
-| Status | Novo: índigo · Em atendimento: info (azul) · Aguardando cliente: aviso (âmbar) · Resolvido: sucesso (verde) · Fechado: neutro · Cancelado: neutro tachado |
+| Status | Novo: verde forte da marca (fundo `#28db89`, texto índigo escuro `#1f0b5c`, pedido do usuário em 03/12/2026) · Em atendimento: info (azul) · Aguardando cliente: aviso (âmbar) · Resolvido: sucesso (verde) · Fechado: neutro · Cancelado: neutro tachado |
 | Urgência (faixa lateral) | Baixa: neutro `#9A96A8` · Média: info `#1D5FD1` · Alta: laranja `#EA580C` · Urgente: erro `#C81E1E` |
 | Agendamento de retorno (no lugar do SLA, D-054) | Futuro: texto principal · hoje: info · na hora: aviso · atrasado: erro com ponto pulsante; o horário vai sempre escrito, a cor nunca vai sozinha |
 | Nota interna | Fundo `#FFF8E1`, borda `#F5C451`, ícone de cadeado |
