@@ -242,6 +242,15 @@ Atualizado em 02/12/2026. Lido no **início** de toda sessão e reescrito no **f
   conferido no navegador. **Ainda no desenho e não no código:** Início do agente (métricas, cronômetro N1, Avisos, Links, Base de conhecimento, D-080),
   seletor Cargo no menu da pessoa e casca nova do portal do cliente (D-078).
 
+- 04/12/2026: **imagem dentro da conversa** (D-124, `modulos/02_chamados_e_painel.md` seção 3.3.0): na caixa de resposta do agente
+  a imagem entra colada, arrastada ou pelo botão Imagem e ganha alças nos cantos para ajustar a largura (proporção mantida). Fica na
+  tabela `imagem_mensagem` (migração 20261204170000; até 5 MB e 2400 px, JPEG/PNG/WebP pelos bytes) até o armazenamento da Etapa 4.
+  O HTML guarda só endereço, largura válida e texto alternativo; a linha do tempo e o portal respeitam a largura. Dependência nova:
+  `@tiptap/extension-image` 3.32.3. Testes: `texto-rico-imagem.test.ts` (unitário), `imagens.integracao.test.ts`, tela
+  `ticket-imagem` no `testes/telas/telas.json`; colar, redimensionar e enviar conferidos no Chrome (largura 340 px gravada e exibida).
+  Não conferido no navegador: a imagem no portal com um cliente de verdade (coberto pelo teste de integração). Pendente: apagar
+  imagens enviadas e não usadas.
+
 ## Próximo passo
 
 0. **Usuário:** dar uma passada no navegador (`npm run dev` ou o painel de preview) pelas fases 1 a 5 (só tema claro, D-083): lista de tickets
@@ -257,7 +266,7 @@ Atualizado em 02/12/2026. Lido no **início** de toda sessão e reescrito no **f
    ou a caixa de resposta some e só valem "Aprovar" e "Não resolvido"?
 6. **Usuário:** gerar um novo *client secret* no Google Cloud (o atual foi exposto no chat em 18/11/2026), trocar em
    `aplicacao/.env` e reiniciar o servidor. Conferir se o projeto do Google Cloud é o definitivo da empresa.
-7. **Etapa 4 (fase 7):** anexos, e-mail e o aviso por e-mail do retorno agendado. Antes: responder a **Q-03** (provedor da caixa de
+7. **Etapa 4 (fase 7):** anexos, e-mail e o aviso por e-mail do retorno agendado; levar as imagens da conversa (`imagem_mensagem`, D-124) para o armazenamento e apagar as não usadas. Antes: responder a **Q-03** (provedor da caixa de
    suporte, domínio do sistema e provedor de envio de e-mail).
 7b. **WhatsApp pela API oficial (D-109), fase própria:** responder ao cliente pelo WhatsApp de dentro do ticket (aba já reservada na
    caixa de resposta) e receber as respostas dele na conversa (origem WHATSAPP), com a tela de configuração em Configurações >

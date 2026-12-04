@@ -173,6 +173,52 @@ body {
 .conteudo-rico p:empty::before {
   content: "\00a0";
 }
+/* Imagem da conversa (D-124): a largura gravada vale, mas nunca passa da mensagem; a altura segue a proporção. */
+.conteudo-rico img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  border: 1px solid var(--borda);
+}
+/* No editor: alças de redimensionar (Tiptap, ResizableNodeView) nos quatro cantos, visíveis com a imagem selecionada
+   ou sob o mouse. Arrastar um canto mantém a proporção. */
+.conteudo-rico [data-resize-container] {
+  max-width: 100%;
+}
+.conteudo-rico [data-resize-wrapper] {
+  max-width: 100%;
+}
+.conteudo-rico [data-resize-wrapper] img {
+  border: 0;
+}
+.conteudo-rico [data-resize-handle] {
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border-radius: 2px;
+  border: 2px solid var(--superficie);
+  background: var(--primaria);
+  opacity: 0;
+  z-index: 1;
+}
+.conteudo-rico [data-resize-handle="top-left"],
+.conteudo-rico [data-resize-handle="bottom-right"] {
+  cursor: nwse-resize;
+}
+.conteudo-rico [data-resize-handle="top-right"],
+.conteudo-rico [data-resize-handle="bottom-left"] {
+  cursor: nesw-resize;
+}
+.conteudo-rico [data-resize-container]:hover [data-resize-handle],
+.conteudo-rico .ProseMirror-selectednode [data-resize-handle],
+.conteudo-rico [data-resize-state="true"] [data-resize-handle] {
+  opacity: 1;
+}
+.conteudo-rico .ProseMirror-selectednode [data-resize-wrapper],
+.conteudo-rico [data-resize-state="true"] [data-resize-wrapper] {
+  outline: 2px solid var(--primaria);
+}
 
 /* ─── Transições entre páginas (D-105, refaz a D-104; ver src/componentes/TransicaoDePagina.tsx) ─────────────────────
    Só deslizamento: o conteúdo novo empurra o antigo para o lado, na direção do clique (<html data-direcao>). O par fica

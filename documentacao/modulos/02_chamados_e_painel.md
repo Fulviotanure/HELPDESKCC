@@ -82,6 +82,22 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
   originais. Mensagem pública só continua pública se os dois tickets forem da mesma empresa e nenhum for interno; senão
   é gravada como `NOTA_INTERNA`. A descrição não é copiada como interação: o ticket criado pela janela já nasce com ela (D-115).
 
+### 3.3.0 Imagem dentro da conversa (D-124)
+
+- Na caixa de resposta do agente (ação pública ou interna), a imagem entra **colada** (print), **arrastada** para o texto ou
+  pelo botão **Imagem** da barra. O navegador reduz para no máximo 2400 px de lado e regrava (PNG continua PNG, o resto
+  vira WebP); a imagem vai na hora para `POST /atendimento/tickets/[numero]/imagens` (`chamados.editar`, mesma origem) e
+  entra no texto com até 640 px. Alças nos quatro cantos mudam a largura mantendo a proporção.
+- **`imagem_mensagem`** — `chamadoId`, `enviadaPorId`, `tipo` (JPEG, PNG ou WebP, pelos bytes), `dados` (bytea, até 5 MB),
+  `largura`, `altura` (até 2400 px), `criadaEm`. Fica no banco até o armazenamento da Etapa 4 (D-021).
+- O HTML da mensagem guarda só `<img src="/atendimento/imagens/<id>" width="N" alt="...">` (largura inteira de 16 a 2400);
+  o resto é descartado na gravação e na exibição (`texto-rico.ts`). Ao exibir, a largura vale sem passar da mensagem. O
+  texto puro marca `[imagem]`; mensagem só com imagem é aceita.
+- Quem vê: agente com `chamados.ver_todos` (`/atendimento/imagens/[id]`); cliente pelo portal (`/portal/imagens/[id]`, o
+  endereço é trocado na exibição) só se a imagem estiver numa mensagem pública de chamado que ele pode ver. Nota interna
+  nunca. Regras em `src/modulos/chamados/imagens.ts` e `imagens-regras.ts`.
+- Depois: apagar imagens enviadas e não usadas; levar ao armazenamento da Etapa 4; imagem no e-mail; imagem no portal.
+
 ### 3.3.1 Ticket pai e filho (D-112)
 
 - Menu **Opções ⋮** no cabeçalho do ticket (quem tem `chamados.editar`): **Ticket pai** e **Ticket filho**, cada um com

@@ -256,17 +256,18 @@ model Pessoa {
   historicoComoAlvo  HistoricoAcesso[]    @relation("HistoricoPessoaAlvo")
   filaAtual          Equipe?              @relation("FilaAtual", fields: [filaAtualId], references: [id], onDelete: SetNull)
 
-  chamadosSolicitados Chamado[]           @relation("ChamadoSolicitante")
-  chamadosResponsavel Chamado[]           @relation("ChamadoResponsavel")
-  chamadosCriados     Chamado[]           @relation("ChamadoCriadoPor")
-  chamadosObservados  ChamadoObservador[] @relation("ChamadoObservado")
+  chamadosSolicitados              Chamado[]            @relation("ChamadoSolicitante")
+  chamadosResponsavel              Chamado[]            @relation("ChamadoResponsavel")
+  chamadosCriados                  Chamado[]            @relation("ChamadoCriadoPor")
+  chamadosObservados               ChamadoObservador[]  @relation("ChamadoObservado")
   chamadosComoSolicitanteAdicional ChamadoSolicitante[] @relation("ChamadoSolicitanteAdicional")
-  foto FotoPessoa?
-  interacoes          Interacao[]         @relation("InteracaoAutor")
-  interacoesEditadas  InteracaoVersao[]   @relation("InteracaoVersaoAutor")
-  visoesCriadas       VisaoChamados[]     @relation("VisaoCriadaPor")
-  avisosCriados       Aviso[]             @relation("AvisoCriadoPor")
-  linksUteisCriados   LinkUtil[]          @relation("LinkUtilCriadoPor")
+  foto                             FotoPessoa?
+  imagensEnviadas                  ImagemMensagem[]
+  interacoes                       Interacao[]          @relation("InteracaoAutor")
+  interacoesEditadas               InteracaoVersao[]    @relation("InteracaoVersaoAutor")
+  visoesCriadas                    VisaoChamados[]      @relation("VisaoCriadaPor")
+  avisosCriados                    Aviso[]              @relation("AvisoCriadoPor")
+  linksUteisCriados                LinkUtil[]           @relation("LinkUtilCriadoPor")
 
   @@index([perfilAcessoId])
   @@index([situacaoAcesso])
@@ -576,10 +577,10 @@ model Chamado {
   aguardandoAgenteDesde DateTime?
   // Retorno agendado ao cliente (D-054, D-070): quando o agente responsável quer voltar a falar com ele. Vale só com agente
   // e ticket aberto; some ao resolver, fechar ou tirar o agente. O aviso é só para o agente responsável.
-  agendadoPara DateTime?
+  agendadoPara          DateTime?
   // Ticket pai (D-112): árvore de vários níveis, no máximo um pai por ticket, sem ciclo (conferido no servidor). Sem
   // ligação de status entre pai e filhos.
-  paiId        String?   @db.Uuid
+  paiId                 String?   @db.Uuid
 
   primeiraRespostaEm  DateTime?
   resolvidoEm         DateTime?
@@ -594,22 +595,23 @@ model Chamado {
   criadoEm            DateTime  @default(now())
   atualizadoEm        DateTime  @updatedAt
 
-  solicitante  Pessoa              @relation("ChamadoSolicitante", fields: [solicitanteId], references: [id])
-  organizacao  Organizacao?        @relation(fields: [organizacaoId], references: [id])
-  equipe       Equipe              @relation(fields: [equipeId], references: [id])
-  responsavel  Pessoa?             @relation("ChamadoResponsavel", fields: [responsavelId], references: [id])
-  servico      Servico?            @relation(fields: [servicoId], references: [id])
-  criadoPor    Pessoa?             @relation("ChamadoCriadoPor", fields: [criadoPorId], references: [id])
-  observadores ChamadoObservador[]
+  solicitante            Pessoa               @relation("ChamadoSolicitante", fields: [solicitanteId], references: [id])
+  organizacao            Organizacao?         @relation(fields: [organizacaoId], references: [id])
+  equipe                 Equipe               @relation(fields: [equipeId], references: [id])
+  responsavel            Pessoa?              @relation("ChamadoResponsavel", fields: [responsavelId], references: [id])
+  servico                Servico?             @relation(fields: [servicoId], references: [id])
+  criadoPor              Pessoa?              @relation("ChamadoCriadoPor", fields: [criadoPorId], references: [id])
+  observadores           ChamadoObservador[]
   // Solicitantes além do principal (`solicitanteId`), D-058 e D-060: todos veem, respondem e aprovam ou recusam a solução.
   solicitantesAdicionais ChamadoSolicitante[]
-  tags         ChamadoTag[]
-  interacoes   Interacao[]         @relation("InteracaoDoChamado")
-  valores      ChamadoValorCampo[]
-  pai          Chamado?            @relation("ChamadoPai", fields: [paiId], references: [id], onDelete: Restrict)
-  filhos       Chamado[]           @relation("ChamadoPai")
+  tags                   ChamadoTag[]
+  interacoes             Interacao[]          @relation("InteracaoDoChamado")
+  valores                ChamadoValorCampo[]
+  pai                    Chamado?             @relation("ChamadoPai", fields: [paiId], references: [id], onDelete: Restrict)
+  filhos                 Chamado[]            @relation("ChamadoPai")
+  imagens                ImagemMensagem[]
   // Interações de outros tickets copiadas a partir deste (D-112).
-  copiasDeInteracoes Interacao[]   @relation("InteracaoCopiadaDe")
+  copiasDeInteracoes     Interacao[]          @relation("InteracaoCopiadaDe")
 
   @@index([status])
   @@index([equipeId, status])
@@ -635,6 +637,26 @@ model FotoPessoa {
   pessoa Pessoa @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
 
   @@map("foto_pessoa")
+}
+
+// Imagem dentro da conversa (D-124): colada, arrastada ou escolhida na caixa de resposta do agente. Até 5 MB e 2400 px
+// de lado, só JPEG, PNG ou WebP (conferidos pelos bytes). Fica no banco até o armazenamento de arquivos da Etapa 4
+// (D-021), para onde será levada. O HTML da mensagem aponta para /atendimento/imagens/<id> com a largura escolhida.
+model ImagemMensagem {
+  id           String   @id @default(uuid()) @db.Uuid
+  chamadoId    String   @db.Uuid
+  enviadaPorId String   @db.Uuid
+  tipo         String
+  dados        Bytes
+  largura      Int
+  altura       Int
+  criadaEm     DateTime @default(now())
+
+  chamado    Chamado @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+  enviadaPor Pessoa  @relation(fields: [enviadaPorId], references: [id])
+
+  @@index([chamadoId])
+  @@map("imagem_mensagem")
 }
 
 // LEGADO (D-060): o papel de observador foi extinto e nada no código lê ou grava esta tabela. Os vínculos de clientes da
@@ -693,31 +715,31 @@ model ChamadoTag {
 // ─── Linha do tempo (gatilho: EVENTO e MENSAGEM_PUBLICA imutáveis; nada é apagado) ─
 
 model Interacao {
-  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  chamadoId String        @db.Uuid
-  tipo      TipoInteracao
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chamadoId          String         @db.Uuid
+  tipo               TipoInteracao
   // Vazio só em evento automático do sistema.
-  autorId   String?       @db.Uuid
-  texto     String?
+  autorId            String?        @db.Uuid
+  texto              String?
   // Versão formatada (D-052), já limpa no servidor; vazia em mensagens de texto puro. `texto` é sempre preenchido.
-  html      String?
+  html               String?
   // Para EVENTO: código (ex.: STATUS_ALTERADO) e valores antes/depois.
-  evento    String?
-  antes     Json?
-  depois    Json?
+  evento             String?
+  antes              Json?
+  depois             Json?
   // Canal da mensagem (D-064): o cliente pode responder pelo sistema (PORTAL) ou por e-mail (EMAIL, Etapa 4); o
   // agente escreve dentro do sistema (INTERNO). Vazio nos eventos e nas mensagens anteriores a esta coluna (= Sistema).
-  origem    OrigemChamado?
+  origem             OrigemChamado?
   // Copiada de outro ticket ao criar o pai ou o filho (D-112): guarda o ticket de origem; autor, texto e data são os da
   // interação original.
-  copiadaDeChamadoId String?  @db.Uuid
-  criadoEm  DateTime      @default(now())
-  editadoEm DateTime?
+  copiadaDeChamadoId String?        @db.Uuid
+  criadoEm           DateTime       @default(now())
+  editadoEm          DateTime?
 
-  chamado    Chamado          @relation("InteracaoDoChamado", fields: [chamadoId], references: [id])
-  copiadaDe  Chamado?         @relation("InteracaoCopiadaDe", fields: [copiadaDeChamadoId], references: [id], onDelete: Restrict)
-  autor   Pessoa?           @relation("InteracaoAutor", fields: [autorId], references: [id], onDelete: Restrict)
-  versoes InteracaoVersao[]
+  chamado   Chamado           @relation("InteracaoDoChamado", fields: [chamadoId], references: [id])
+  copiadaDe Chamado?          @relation("InteracaoCopiadaDe", fields: [copiadaDeChamadoId], references: [id], onDelete: Restrict)
+  autor     Pessoa?           @relation("InteracaoAutor", fields: [autorId], references: [id], onDelete: Restrict)
+  versoes   InteracaoVersao[]
 
   @@index([chamadoId, criadoEm])
   @@map("interacao")

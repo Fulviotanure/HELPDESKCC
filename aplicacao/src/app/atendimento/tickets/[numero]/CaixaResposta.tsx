@@ -1,11 +1,13 @@
 "use client";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import type { EditorView } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { useActionState, useRef, useState } from "react";
 import { type EstadoFormulario, MensagemEstado } from "@/componentes/formulario";
 import { Icone, type NomeIcone } from "@/componentes/Icones";
 import { SelecaoFlutuante } from "@/componentes/SelecaoFlutuante";
 import { type Armazenamento, criarArmazenamento } from "@/lib/armazenamento-local";
+import { ehImagem, enviarImagem, ImagemDaConversa } from "./imagem-no-editor";
 
 type Acao = (estado: EstadoFormulario, dados: FormData) => Promise<EstadoFormulario>;
 type Aba = "publica" | "interna";
@@ -43,7 +45,8 @@ function Ferramenta({ editor, icone, rotulo, ativo, aoClicar }: { editor: Editor
  * mais área de leitura, e só abre ao clicar (nunca sozinha). Aberta, mostra as abas Ação pública e Ação interna, o
  * editor com formatação, o seletor de status e "Adicionar ação"; o editor cresce com o texto, com rolagem interna
  * depois do limite. Recolhe de novo ao enviar. O HTML vai ao servidor, que limpa e decide (D-012). Ctrl+Enter envia.
- * Macros: só o botão esqueleto (D-064); a funcionalidade vem depois.
+ * Macros: só o botão esqueleto (D-064); a funcionalidade vem depois. Imagem dentro da conversa (D-124): colar, arrastar
+ * ou o botão Imagem; vai na hora ao servidor e entra no texto, com alças nos cantos para mudar o tamanho.
  */
 export function CaixaResposta({
   numero,
@@ -69,6 +72,27 @@ export function CaixaResposta({
   const [html, setHtml] = useState("");
   const [depoisDeEnviar, setDepoisDeEnviar] = useState("RESPONDER");
   const formulario = useRef<HTMLFormElement>(null);
+  const campoImagem = useRef<HTMLInputElement>(null);
+  const [enviandoImagens, setEnviandoImagens] = useState(0);
+  const [erroImagem, setErroImagem] = useState<string | null>(null);
+
+  /** D-124: envia cada imagem e a põe no texto (no cursor ou onde foi solta), pela própria vista do editor. */
+  const inserirImagens = (vista: EditorView, arquivos: File[], posicao?: number) => {
+    setErroImagem(null);
+    for (const arquivo of arquivos) {
+      setEnviandoImagens((n) => n + 1);
+      enviarImagem(numero, arquivo)
+        .then((attrs) => {
+          if (vista.isDestroyed) return;
+          const no = vista.state.schema.nodes.image.create(attrs);
+          const tr = posicao === undefined ? vista.state.tr.replaceSelectionWith(no) : vista.state.tr.replaceRangeWith(posicao, posicao, no);
+          vista.dispatch(tr.scrollIntoView());
+          vista.focus();
+        })
+        .catch((e: unknown) => setErroImagem(e instanceof Error ? e.message : "Não foi possível enviar a imagem."))
+        .finally(() => setEnviandoImagens((n) => n - 1));
+    }
+  };
 
   const editor = useEditor(
     {
@@ -80,6 +104,7 @@ export function CaixaResposta({
           horizontalRule: false,
           link: { openOnClick: false, autolink: true, defaultProtocol: "https", protocols: ["http", "https", "mailto"] },
         }),
+        ImagemDaConversa,
       ],
       content: rascunho.ler() ?? "",
       onCreate: ({ editor: e }) => setHtml(e.isEmpty ? "" : e.getHTML()),
@@ -94,6 +119,21 @@ export function CaixaResposta({
           "aria-label": aba === "publica" ? "Ação pública: resposta ao cliente" : "Ação interna: só a equipe vê",
           "aria-multiline": "true",
           role: "textbox",
+        },
+        // D-124: imagem colada (print) ou arrastada para o texto vai ao servidor e entra onde estava o cursor ou onde foi solta.
+        handlePaste: (view, evento) => {
+          const arquivos = Array.from(evento.clipboardData?.files ?? []).filter(ehImagem);
+          if (arquivos.length === 0) return false;
+          inserirImagens(view, arquivos);
+          return true;
+        },
+        handleDrop: (view, evento, _fatia, movida) => {
+          if (movida) return false;
+          const arquivos = Array.from(evento.dataTransfer?.files ?? []).filter(ehImagem);
+          if (arquivos.length === 0) return false;
+          evento.preventDefault();
+          inserirImagens(view, arquivos, view.posAtCoords({ left: evento.clientX, top: evento.clientY })?.pos);
+          return true;
         },
         handleKeyDown: (_view, evento) => {
           if (evento.key === "Enter" && (evento.ctrlKey || evento.metaKey)) {
@@ -216,6 +256,11 @@ export function CaixaResposta({
 
       <form ref={formulario} action={enviar} className="space-y-2 px-3 pb-3">
         <MensagemEstado estado={estado} />
+        {erroImagem && (
+          <p role="alert" className="rounded-campo border border-erro px-3 py-2 text-sm text-erro">
+            {erroImagem}
+          </p>
+        )}
         <input type="hidden" name="aba" value={aba} />
         <input type="hidden" name="html" value={html} />
         <input type="hidden" name="texto" value={editor?.getText() ?? ""} />
@@ -247,6 +292,25 @@ export function CaixaResposta({
             <Ferramenta editor={editor} icone="citacao" rotulo="Citação" ativo={marcas?.citacao} aoClicar={() => c()?.toggleBlockquote().run()} />
             <Ferramenta editor={editor} icone="link" rotulo="Link" ativo={marcas?.link} aoClicar={editarLink} />
             <Ferramenta editor={editor} icone="limpar" rotulo="Limpar formatação" aoClicar={() => c()?.unsetAllMarks().clearNodes().run()} />
+            <Ferramenta editor={editor} icone="imagem" rotulo="Imagem (também dá para colar ou arrastar)" aoClicar={() => campoImagem.current?.click()} />
+            <input
+              ref={campoImagem}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => {
+                if (editor) inserirImagens(editor.view, Array.from(e.currentTarget.files ?? []).filter(ehImagem));
+                e.currentTarget.value = "";
+              }}
+            />
+            {enviandoImagens > 0 && (
+              <span className="px-1 text-xs text-texto-secundario" role="status">
+                Enviando imagem…
+              </span>
+            )}
             <span className="mx-1 h-5 w-px bg-borda" aria-hidden="true" />
             <button type="button" disabled title="Anexos chegam com a Etapa 4 (armazenamento de arquivos)" aria-label="Anexar arquivo (disponível na Etapa 4)" className="rounded p-1.5 text-texto-secundario disabled:opacity-40">
               <Icone nome="anexo" className="h-4 w-4" />
@@ -270,7 +334,7 @@ export function CaixaResposta({
             )}
             <button
               type="submit"
-              disabled={enviando || !html}
+              disabled={enviando || !html || enviandoImagens > 0}
               className={`${botao} ${interna ? "border border-nota-borda bg-superficie hover:bg-selecao" : "bg-primaria text-primaria-texto hover:bg-primaria-hover"}`}
             >
               {enviando ? "Enviando…" : "Adicionar ação"}

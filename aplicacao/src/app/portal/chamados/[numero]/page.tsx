@@ -90,7 +90,7 @@ async function Conteudo({ params, searchParams }: PageProps<"/portal/chamados/[n
             {linha.map((item) =>
               item.tipo === "mensagem" ? (
                 <Bolha key={item.id} daEquipe={item.daEquipe} autor={item.autor} quando={item.criadoEm} copiada={item.copiada}>
-                  <ConteudoMensagem texto={item.texto} html={item.html} />
+                  <ConteudoMensagem texto={item.texto} html={item.html} area="portal" />
                 </Bolha>
               ) : (
                 <li key={item.id} className="text-center text-xs text-texto-secundario">
