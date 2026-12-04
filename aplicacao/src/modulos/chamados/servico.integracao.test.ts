@@ -16,6 +16,7 @@ import {
   agendarRetorno,
   alterarDados,
   alterarStatus,
+  alterarVisibilidade,
   assumir,
   editarNotaInterna,
   encaminhar,
@@ -385,5 +386,40 @@ describe("solicitantes adicionais (auditoria M1, D-060)", () => {
     await expect(adicionarSolicitante(n1, id, deFora.id)).rejects.toThrow(/não pode ser solicitante/);
     await expect(adicionarSolicitante(n1, id, n2.id)).rejects.toThrow(/não pode ser solicitante/);
     expect(await banco.chamadoSolicitante.count({ where: { chamadoId: id } })).toBe(0);
+  });
+});
+
+describe("público ou interno no bloco do Solicitante (D-129)", () => {
+  it("troca nos dois sentidos com evento; interno some do cliente e público volta a aparecer", async () => {
+    const { id } = await abrir();
+    const v1 = await alterarVisibilidade(n1, id, true);
+    expect((await ler(id)).interno).toBe(true);
+    expect(await chamadoParaCliente(clienteId, id)).toBeNull();
+    await alterarVisibilidade(n1, id, false, v1.versao);
+    expect((await ler(id)).interno).toBe(false);
+    expect(await chamadoParaCliente(clienteId, id)).not.toBeNull();
+    const eventos = await banco.interacao.findMany({ where: { chamadoId: id, evento: "VISIBILIDADE_ALTERADA" }, orderBy: { criadoEm: "asc" } });
+    expect(eventos.map((e) => e.depois)).toEqual([{ interno: true }, { interno: false }]);
+  });
+
+  it("a mesma escolha não gera evento; versão velha, ticket fechado e falta de permissão são recusados", async () => {
+    const { id } = await abrir();
+    await alterarVisibilidade(n1, id, false);
+    expect(await banco.interacao.count({ where: { chamadoId: id, evento: "VISIBILIDADE_ALTERADA" } })).toBe(0);
+    await expect(alterarVisibilidade(n1, id, true, 999)).rejects.toThrow(MENSAGEM_VERSAO);
+    const semEditar = { ...n1, permissoes: new Set([...n1.permissoes].filter((p) => p !== "chamados.editar")) } as PessoaLogada;
+    await expect(alterarVisibilidade(semEditar, id, true)).rejects.toThrow(ErroPermissao);
+    await banco.chamado.update({ where: { id }, data: { status: "FECHADO" } });
+    await expect(alterarVisibilidade(n1, id, true)).rejects.toThrow(/só aceita nota interna/);
+  });
+
+  it("ticket com agente como solicitante (principal ou adicional) não fica público", async () => {
+    const proprio = await abrirChamado(n1, { paraMim: true, solicitanteId: clienteId, assunto: "Pedido interno de agente", descricao: "x" });
+    if (!("id" in proprio)) throw new Error(JSON.stringify(proprio.erros));
+    await expect(alterarVisibilidade(n1, proprio.id, false)).rejects.toThrow(/só pode ser solicitante de ticket interno/);
+    const comAdicional = await abrir({ interno: true });
+    await adicionarSolicitante(n1, comAdicional.id, n2.id);
+    await expect(alterarVisibilidade(n1, comAdicional.id, false)).rejects.toThrow(/só pode ser solicitante de ticket interno/);
+    expect((await ler(comAdicional.id)).interno).toBe(true);
   });
 });

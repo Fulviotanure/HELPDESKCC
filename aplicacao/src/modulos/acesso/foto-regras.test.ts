@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dimensoesDaFoto, FOTO_MAX_BYTES, FOTO_MAX_LADO, problemaDaFoto, tipoDaFoto } from "./foto-regras";
+import { dimensoesDaFoto, enderecoDaFotoDe, FOTO_MAX_BYTES, FOTO_MAX_LADO, problemaDaFoto, tipoDaFoto } from "./foto-regras";
 
 const preenchido = (inicio: number[], total = 64) => Uint8Array.from([...inicio, ...new Array(Math.max(0, total - inicio.length)).fill(0)]);
 
@@ -78,5 +78,15 @@ describe("tamanho declarado da foto (B2)", () => {
       expect(problemaDaFoto(fazer(10, FOTO_MAX_LADO + 1))).toMatch(/1024 px/);
     }
     expect(problemaDaFoto(jpeg(30000, 30000))).toMatch(/1024 px/);
+  });
+});
+
+describe("enderecoDaFotoDe (D-130: foto na conversa)", () => {
+  const quando = new Date("2026-12-04T12:00:00Z");
+  it("agente com foto: endereço com a versão; sem foto, cliente ou ninguém: null (iniciais)", () => {
+    expect(enderecoDaFotoDe({ id: "p1", tipo: "AGENTE", foto: { atualizadaEm: quando } })).toBe(`/atendimento/perfil/foto/p1?v=${quando.getTime()}`);
+    expect(enderecoDaFotoDe({ id: "p1", tipo: "AGENTE", foto: null })).toBeNull();
+    expect(enderecoDaFotoDe({ id: "p2", tipo: "CLIENTE", foto: { atualizadaEm: quando } })).toBeNull();
+    expect(enderecoDaFotoDe(null)).toBeNull();
   });
 });

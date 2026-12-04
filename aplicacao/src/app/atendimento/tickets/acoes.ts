@@ -7,11 +7,13 @@ import { executarAcao, texto } from "@/lib/acao";
 import { ErroValidacao } from "@/lib/erros";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { deCampoLocal } from "@/modulos/chamados/agendamento";
+import { type PessoaVendo, presencaDoAgente } from "@/modulos/chamados/presenca";
 import type { AcaoResposta } from "@/modulos/chamados/regras";
 import {
   abrirChamado,
   adicionarFilho,
   adicionarSolicitante,
+  alterarVisibilidade,
   agendarRetorno,
   alterarDados,
   assumir,
@@ -118,6 +120,16 @@ export async function acaoRemoverSolicitante(chamadoId: string, _e: EstadoFormul
   return executarAcao("Solicitante removido.", () => removerSolicitante(autor, chamadoId, texto(dados, "pessoaId"), versao(dados)));
 }
 
+/** Público ou interno, no bloco do Solicitante (D-129). */
+export async function acaoAlterarVisibilidade(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const autor = await exigirPermissao("chamados.editar");
+  const escolha = texto(dados, "visibilidade");
+  if (escolha !== "publico" && escolha !== "interno") return { erro: "Escolha público ou interno." };
+  return executarAcao(escolha === "interno" ? "Ticket agora é interno." : "Ticket agora é público.", () =>
+    alterarVisibilidade(autor, chamadoId, escolha === "interno", versao(dados)),
+  );
+}
+
 /** "Opções → Ticket pai/filho → Relacionar a um já existente" (D-112). */
 export async function acaoRelacionar(chamadoId: string, _e: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
   const autor = await exigirPermissao("chamados.editar");
@@ -182,4 +194,14 @@ export async function acaoAlterarDados(chamadoId: string, _e: EstadoFormulario, 
   }
   refresh();
   return { ok: "Dados salvos." };
+}
+
+/** Olho da conversa (D-132): marca que o agente está vendo o ticket e devolve quem está vendo agora. Falha = lista vazia. */
+export async function acaoPresenca(chamadoId: string): Promise<PessoaVendo[]> {
+  const autor = await exigirPermissao("chamados.ver_todos");
+  try {
+    return await presencaDoAgente(autor, chamadoId);
+  } catch {
+    return [];
+  }
 }

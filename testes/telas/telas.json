@@ -30,6 +30,7 @@
     { "nome": "perfis-de-acesso", "caminho": "/atendimento/configuracoes/perfis" },
     { "nome": "portal-inicio", "caminho": "/portal", "deve": ["aside nav", "header", "main section"] },
     { "nome": "portal", "caminho": "/portal/chamados", "deve": ["aside nav", "header", "form input[role=combobox]"], "naoDeve": ["select"] },
+    { "nome": "portal-novo-servico", "caminho": "/portal/chamados/novo", "js": "document.querySelector('main button[aria-haspopup=dialog]')?.click()", "deve": ["dialog[open] input[type=search]", "dialog[open] button[aria-expanded]"] },
     { "nome": "lista-celular", "caminho": "/atendimento/tickets", "largura": 360 },
     { "nome": "ticket-celular", "caminho": "/atendimento/tickets/{ticket}", "largura": 360 },
     { "nome": "pessoa-tickets-celular", "caminho": "/atendimento/pessoas/{pessoa}?aba=tickets", "largura": 360 }

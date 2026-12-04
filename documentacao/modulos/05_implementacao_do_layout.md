@@ -331,14 +331,21 @@ foto de perfil).
 - `tickets/[numero]/page.tsx`: linha com duas colunas desde o topo; à direita, `header` (título, selos, Opções, marcadores interno/aguardando/novo) e a conversa; à esquerda, blocos Empresa, Solicitante, DB/Nº, Atendimento (com "Aberto em" e "Aberto por · via canal"), `lg:w-80`, títulos 11px e itens 13px. O contêiner usa `[zoom:0.9]`. `TrilhaDoTicket` só nas páginas de empresa e pessoa do ticket.
 - `layout.tsx` do atendimento: com `data-sem-barra`, `pt-2`/`pb-3` na área de conteúdo.
 - `FiltroConversa.tsx`: só o histórico (`[data-tipo=evento]`) liga e desliga, pelo botão de olho (`olho`/`olhoRiscado`, ícones novos) em `absolute right-14 top-3`; área de rolagem com `pt-14 pb-24`. A preferência antiga só aproveita `historico`.
-- `CaixaResposta.tsx`: pílula `lg:absolute lg:bottom-4 lg:right-6` (sem faixa); editor `max-h-[max(8rem,calc(85dvh-15rem))]`.
+- `CaixaResposta.tsx`: pílula `lg:absolute lg:bottom-4 lg:right-6` (sem faixa); editor `max-lg:max-h-[max(8rem,calc(85dvh-15rem))]` (no computador sem limite, D-133).
 - `LinhaDoTempo.tsx`: `BALAO` com `flex-1` (largura toda); o primeiro balão não mostra data, canal nem "registrado por".
 - `EditarTitulo.tsx`: título com botão lápis (ícone `lapis`, novo); editando, campo + Salvar/Cancelar (Enter/Esc) que envia `assunto` e `versao` para `acaoAlterarDados`. `FormDados` não tem mais o campo Assunto; `acaoAlterarDados` manda `assunto` só se ele vier no formulário.
 - Coluna: o cartão Solicitante traz a empresa e a classificação (link para a ficha da empresa do ticket); no bloco Atendimento, `FormDados` (ou a leitura) vem antes de `FormAtendimento`.
 - `ConversaExpansivel.tsx`: posições e empurrões divididos por `currentCSSZoom` para a animação acertar com o zoom.
 
-## Serviço em árvore (D-127) – 04/12/2026
+## Serviço numa janela (D-128) – 04/12/2026
 
-- `SelecaoFlutuante`: opção `ramo` (não é escolhida; com `recolher`, abre e fecha os filhos, setinha ▸), `nivel` (recuo) e `rotuloEscolhido` (texto do campo fechado). Busca: mostra o que acha, os ramos acima e tudo dentro de um ramo achado; Enter num ramo durante a busca escolhe o primeiro item abaixo. Ao abrir, os ramos acima do valor atual já vêm abertos.
-- `componentes/chamados/opcoes-servico.ts` (`opcoesDeServico`) monta a árvore pelo caminho "Grupo › Serviço"; usado em `FormDados` (vazio = "A definir", rótulo sem *) e no `FormularioAbertura` do portal.
-- Configuração de serviços sem o campo Equipe responsável.
+- `componentes/chamados/SeletorServico.tsx`: botão com o caminho escolhido (ou "A definir") e `dialog` com `showModal()`: busca (`type=search`, Enter escolhe o primeiro achado), grupos com setinha (`aria-expanded`), serviços com a orientação embaixo; clicar escolhe e fecha; `enviarAoEscolher` envia o formulário (salva ao mudar). O grupo do serviço atual já abre.
+- `componentes/chamados/arvore-servicos.ts`: `agruparServicos` (grupo = caminho até o pai) e `filtrarServicos` (sem acento; grupo achado mostra todos os serviços). Orientação dos grupos vem de `catalogoParaFormulario().orientacaoDosGrupos`.
+- Usado em `FormDados` (fieldset com `min-w-0` para o nome longo não esticar a coluna) e no `FormularioAbertura` do portal. A lista flutuante voltou a ser a de antes (sem ramos).
+- Configuração de serviços sem o campo Equipe responsável (D-127). `SeletorFilaAgente`: fila só com o nome.
+
+## Caixa de resposta até o topo (D-133) – 04/12/2026
+
+- `CaixaResposta.tsx`: a seção aberta é coluna flex `min-h-0` (encolhe dentro de `ConversaExpansivel`); cabeçalho, aviso e barra de ferramentas `shrink-0`; formulário, moldura do editor e `EditorContent` em `flex min-h-0 flex-col`; o ProseMirror rola (`overflow-y-auto`) e só tem teto no celular.
+- `FiltroConversa.tsx`: a área de rolagem tem `min-h-16` (sobra a faixa dos botões do topo) e, com a caixa aberta (`[&:has(~section)]`), folga de baixo `pb-4` em vez de `pb-24`.
+- Conferido com 60 linhas a 1400 e 1100 px de largura: a caixa vai até logo abaixo dos botões e a barra de formatação fica à vista.

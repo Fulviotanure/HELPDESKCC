@@ -197,8 +197,8 @@ Regras automáticas:
 Árvore de serviços/categorias com orientação exibida ao cliente na abertura e campos adicionais próprios, sem equipe
 responsável (o N1 define o serviço ao pegar o ticket; "a definir" até lá, e pode voltar a "a definir", menos em
 Resolvido). Catálogo real (D-127, `aplicacao/prisma/catalogo-servicos.ts`): Administrativo, Comercial - novos
-produtos/módulos, Layout, Open Finance, Sistema - diversos e Sucesso do cliente, cada um com seus serviços. Na
-seleção, os grupos abrem com setinha e a busca acha grupo ou serviço.
+produtos/módulos, Layout, Open Finance, Sistema - diversos e Sucesso do cliente, cada um com seus serviços. A
+escolha do serviço é numa janela, com grupos que abrem com setinha e a orientação de cada serviço (D-128).
 
 ---
 

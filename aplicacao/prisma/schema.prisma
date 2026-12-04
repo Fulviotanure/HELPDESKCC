@@ -263,6 +263,7 @@ model Pessoa {
   chamadosComoSolicitanteAdicional ChamadoSolicitante[] @relation("ChamadoSolicitanteAdicional")
   foto                             FotoPessoa?
   imagensEnviadas                  ImagemMensagem[]
+  presencas                        PresencaChamado[]
   interacoes                       Interacao[]          @relation("InteracaoAutor")
   interacoesEditadas               InteracaoVersao[]    @relation("InteracaoVersaoAutor")
   visoesCriadas                    VisaoChamados[]      @relation("VisaoCriadaPor")
@@ -610,6 +611,7 @@ model Chamado {
   pai                    Chamado?             @relation("ChamadoPai", fields: [paiId], references: [id], onDelete: Restrict)
   filhos                 Chamado[]            @relation("ChamadoPai")
   imagens                ImagemMensagem[]
+  presencas              PresencaChamado[]
   // Interações de outros tickets copiadas a partir deste (D-112).
   copiasDeInteracoes     Interacao[]          @relation("InteracaoCopiadaDe")
 
@@ -872,4 +874,20 @@ model LinkUtil {
   criadoPor Pessoa @relation("LinkUtilCriadoPor", fields: [criadoPorId], references: [id])
 
   @@map("link_util")
+}
+
+// Quem está com o ticket aberto agora (D-132): a tela avisa a cada 15 s enquanto está visível. Vale como "vendo" quem avisou
+// nos últimos 45 s; quem volta depois disso começa uma nova visualização (inicioEm), que vira evento no histórico.
+model PresencaChamado {
+  chamadoId String   @db.Uuid
+  pessoaId  String   @db.Uuid
+  inicioEm  DateTime @default(now())
+  vistoEm   DateTime @default(now())
+
+  chamado Chamado @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+  pessoa  Pessoa  @relation(fields: [pessoaId], references: [id], onDelete: Cascade)
+
+  @@id([chamadoId, pessoaId])
+  @@index([chamadoId, vistoEm])
+  @@map("presenca_chamado")
 }

@@ -6,17 +6,19 @@ import { RegistrarAba } from "@/componentes/atendimento/AbasAtendimento";
 import { BotaoCopiar } from "@/componentes/atendimento/BotaoCopiar";
 import { MarcaSemBarra } from "@/componentes/atendimento/EstruturaAtendimento";
 import { Agendamento } from "@/componentes/chamados/Agendamento";
+import { OlhoPresenca } from "@/componentes/chamados/Presenca";
 import { SeloStatus, SeloUrgencia } from "@/componentes/chamados/Selos";
 import { formatarData, formatarDataHora } from "@/lib/datas";
 import { iniciais } from "@/lib/iniciais";
 import { exigirPermissao } from "@/modulos/acesso/sessao";
 import { opcoesDeDestino } from "@/modulos/chamados/destinos";
 import { catalogoParaFormulario, obterChamadoParaAgente } from "@/modulos/chamados/leitura";
-import { ROTULO_URGENCIA, rotuloDoCanal, statusAberto, statusEncerrado } from "@/modulos/chamados/regras";
+import { ROTULO_URGENCIA, rotuloDoCanal, statusAberto, statusEncerrado, totalDeInteracoes } from "@/modulos/chamados/regras";
 import { paraCampoLocal } from "@/modulos/chamados/agendamento";
 import { candidatosASolicitante } from "@/modulos/chamados/solicitantes";
 import {
   acaoAdicionarSolicitante,
+  acaoAlterarVisibilidade,
   acaoAgendarRetorno,
   acaoAlterarDados,
   acaoAssumir,
@@ -24,6 +26,7 @@ import {
   acaoDesvincular,
   acaoEncaminhar,
   acaoNotaInterna,
+  acaoPresenca,
   acaoRelacionar,
   acaoRemoverSolicitante,
   acaoResponder,
@@ -33,7 +36,7 @@ import { CaixaResposta } from "./CaixaResposta";
 import { EditarTitulo } from "./EditarTitulo";
 import { FiltroConversa } from "./FiltroConversa";
 import { ConversaExpansivel } from "./ConversaExpansivel";
-import { FormAgendamento, FormAtendimento, FormDados, FormSolicitantes } from "./FormulariosLaterais";
+import { FormAgendamento, FormAtendimento, FormDados, FormSolicitantes, FormVisibilidade } from "./FormulariosLaterais";
 import { LinhaDoTempo } from "./LinhaDoTempo";
 
 export const metadata: Metadata = { title: "Ticket" };
@@ -157,7 +160,11 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
         <ConversaExpansivel
           className={`relative flex min-h-[60vh] min-w-0 flex-col overflow-hidden rounded-cartao border bg-superficie lg:min-h-0 lg:flex-1 ${urgente ? "border-erro" : "border-borda"}`}
         >
-          <FiltroConversa marcador={chamado.interacoes.length}>
+          <FiltroConversa
+            marcador={chamado.interacoes.length}
+            total={totalDeInteracoes(chamado.interacoes)}
+            extra={<OlhoPresenca avisar={acaoPresenca.bind(null, chamado.id)} meuId={autor.id} />}
+          >
             <LinhaDoTempo chamado={chamado} pessoaId={autor.id} podeEditar={podeEditar} podeEditarDeOutros={autor.permissoes.has("comentarios.editar_de_outros")} />
           </FiltroConversa>
           {podeEditar && (
@@ -175,6 +182,12 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
         {/* Coluna dos dados (à esquerda na tela larga, como no Movidesk) */}
         <aside data-empurrar="" className="space-y-3 lg:relative lg:order-1 lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:pr-1" aria-label="Dados do ticket">
           <Bloco titulo="Solicitante">
+            {/* D-129: público (o comum) ou interno. */}
+            {podeEditar && !encerrado ? (
+              <FormVisibilidade acao={acaoAlterarVisibilidade.bind(null, chamado.id)} versao={chamado.versao} interno={chamado.interno} />
+            ) : (
+              <p className="mb-2 text-xs font-semibold">{chamado.interno ? "Interno: o cliente não vê este ticket." : "Público"}</p>
+            )}
             <div className="flex items-center gap-2.5">
               <span aria-hidden="true" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-selecao text-[13px] font-bold text-link">
                 {iniciais(chamado.solicitante.nome)}
@@ -246,6 +259,7 @@ async function Conteudo({ params }: { params: PageProps<"/atendimento/tickets/[n
                     valores: Object.fromEntries(chamado.valores.map((v) => [v.campoId, v.valor])),
                   }}
                   servicos={catalogo.servicos}
+                  orientacaoDosGrupos={catalogo.orientacaoDosGrupos}
                   camposPorServico={catalogo.camposPorServico}
                 />
               </div>

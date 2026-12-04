@@ -2,8 +2,9 @@ import Link from "next/link";
 import { ConteudoMensagem } from "@/componentes/chamados/ConteudoMensagem";
 import { formatarDataHora } from "@/lib/datas";
 import { iniciais } from "@/lib/iniciais";
+import { enderecoDaFotoDe } from "@/modulos/acesso/foto-regras";
 import type { ChamadoDoAgente } from "@/modulos/chamados/leitura";
-import { ROTULO_STATUS_HISTORICO, ROTULO_URGENCIA_HISTORICO, rotuloDoCanal } from "@/modulos/chamados/regras";
+import { numerarInteracoes, ROTULO_STATUS_HISTORICO, ROTULO_URGENCIA_HISTORICO, rotuloDoCanal } from "@/modulos/chamados/regras";
 import { acaoEditarNota } from "../acoes";
 import { EditarNota } from "./EditarNota";
 
@@ -53,6 +54,10 @@ export function descreverEvento(evento: string | null, antes: Dados, depois: Dad
       return `ligou o ${ticket(depois)} como filho deste ticket`;
     case "FILHO_REMOVIDO":
       return `desligou o filho ${ticket(antes)}`;
+    case "CHAMADO_VISUALIZADO":
+      return "visualizou o ticket";
+    case "VISIBILIDADE_ALTERADA":
+      return depois?.interno ? "deixou o ticket interno (o cliente não vê)" : "deixou o ticket público";
     default:
       return "registrou um evento";
   }
@@ -72,8 +77,13 @@ function Canal({ origem }: { origem: Interacao["origem"] }) {
   return <span className="text-xs text-texto-secundario">· via {rotuloDoCanal(origem)}</span>;
 }
 
-/** Círculo com as iniciais ao lado da mensagem (D-068). */
-function Avatar({ nome }: { nome: string }) {
+/** Círculo ao lado da mensagem: a foto de perfil, se tiver (D-130), senão as iniciais (D-068). */
+function Avatar({ nome, foto = null }: { nome: string; foto?: string | null }) {
+  if (foto) {
+    // Foto privada, servida pela rota autenticada do Perfil: o otimizador de imagens do Next não se aplica.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={foto} alt="" className="size-[30px] shrink-0 rounded-full object-cover" />;
+  }
   return (
     <span aria-hidden="true" className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-full bg-selecao text-[11px] font-bold text-link">
       {iniciais(nome)}
@@ -82,7 +92,9 @@ function Avatar({ nome }: { nome: string }) {
 }
 
 /** Cabeçalho do balão: quem, em que papel, e quando (e por qual canal) à direita. */
-function CabecalhoBalao({ nome, papel, i, origem, criadoEm, classePapel = "text-texto-secundario" }: {
+function CabecalhoBalao({ numero, nome, papel, i, origem, criadoEm, classePapel = "text-texto-secundario" }: {
+  /** Número da interação no ticket (D-131): 1 = descrição do pedido. */
+  numero: number;
   nome: string;
   papel: string;
   i?: Interacao;
@@ -92,6 +104,9 @@ function CabecalhoBalao({ nome, papel, i, origem, criadoEm, classePapel = "text-
 }) {
   return (
     <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span data-numero="" className="rounded-full bg-fundo px-1.5 text-xs font-bold tabular-nums text-texto-secundario" title={`Interação nº ${numero}`}>
+        {numero}
+      </span>
       <strong className="font-semibold">{nome}</strong>
       <span className={`text-xs ${classePapel}`}>{papel}</span>
       <span className="ml-auto flex items-baseline gap-x-1">
@@ -115,6 +130,8 @@ function CabecalhoBalao({ nome, papel, i, origem, criadoEm, classePapel = "text-
 
 // D-126: o balão ocupa a largura toda da conversa (o lado do avatar mostra quem fala), para ler melhor texto e imagem grandes.
 const BALAO = "min-w-0 flex-1 rounded-cartao border px-3.5 py-3";
+// D-130: o que veio ou foi pelo WhatsApp fica verde, do cliente e da equipe, como numa conversa do WhatsApp.
+const VERDE = "border-bolha-whatsapp-borda bg-bolha-whatsapp";
 
 /**
  * Linha do tempo do agente, em ordem de chat (a mais recente embaixo, junto da caixa de resposta), no formato do
@@ -133,20 +150,19 @@ export function LinhaDoTempo({
   podeEditarDeOutros: boolean;
   podeEditar: boolean;
 }) {
+  const numeroDaInteracao = numerarInteracoes(chamado.interacoes);
   return (
     <ol className="space-y-3.5" aria-label="Linha do tempo">
       <li data-tipo="publica" className="flex items-start gap-2.5">
-        <Avatar nome={chamado.solicitante.nome} />
-        <div className={`${BALAO} rounded-tl-[4px] border-borda bg-superficie`}>
-          {/* D-126: quando, por quem e por qual canal o ticket foi aberto ficam na coluna de dados ("Aberto em" / "Aberto por"). */}
-          <div className="mb-1 flex flex-wrap items-center gap-x-2">
-            <strong className="font-semibold">{chamado.solicitante.nome}</strong>
-            <span className="text-xs text-texto-secundario">descrição do pedido</span>
-          </div>
+        <Avatar nome={chamado.solicitante.nome} foto={enderecoDaFotoDe(chamado.solicitante)} />
+        <div className={`${BALAO} rounded-tl-[4px] ${chamado.origem === "WHATSAPP" ? VERDE : "border-borda bg-superficie"}`}>
+          {/* D-130: a primeira mensagem volta a mostrar quando e por qual canal chegou (Sistema, E-mail, WhatsApp). */}
+          <CabecalhoBalao numero={1} nome={chamado.solicitante.nome} papel="descrição do pedido" origem={chamado.origem} criadoEm={chamado.criadoEm} />
           <ConteudoMensagem texto={chamado.descricao} />
         </div>
       </li>
       {chamado.interacoes.map((i) => {
+        const numero = numeroDaInteracao.get(i.id) ?? 0;
         if (i.tipo === "EVENTO") {
           return (
             <li key={i.id} data-tipo="evento" className="flex justify-center">
@@ -164,9 +180,10 @@ export function LinhaDoTempo({
           const podeMexer = podeEditar && (i.autorId === pessoaId || podeEditarDeOutros);
           return (
             <li key={i.id} data-tipo="interna" className="flex flex-row-reverse items-start gap-2.5">
-              <Avatar nome={nome} />
+              <Avatar nome={nome} foto={enderecoDaFotoDe(i.autor)} />
               <div className={`${BALAO} rounded-tr-[4px] border-nota-borda bg-nota-fundo`}>
                 <CabecalhoBalao
+                  numero={numero}
                   nome={nome}
                   papel="ação interna · o cliente não vê"
                   classePapel="font-semibold text-nota-texto"
@@ -186,9 +203,13 @@ export function LinhaDoTempo({
         const daEquipe = i.autor?.tipo === "AGENTE";
         return (
           <li key={i.id} data-tipo="publica" className={`flex items-start gap-2.5 ${daEquipe ? "flex-row-reverse" : ""}`}>
-            <Avatar nome={nome} />
-            <div className={`${BALAO} ${daEquipe ? "rounded-tr-[4px] border-transparent bg-bolha-agente" : "rounded-tl-[4px] border-borda bg-superficie"}`}>
-              <CabecalhoBalao nome={nome} papel={daEquipe ? "resposta pública" : "mensagem do cliente"} i={i} origem={i.origem} criadoEm={i.criadoEm} />
+            <Avatar nome={nome} foto={enderecoDaFotoDe(i.autor)} />
+            <div
+              className={`${BALAO} ${daEquipe ? "rounded-tr-[4px]" : "rounded-tl-[4px]"} ${
+                i.origem === "WHATSAPP" ? VERDE : daEquipe ? "border-transparent bg-bolha-agente" : "border-borda bg-superficie"
+              }`}
+            >
+              <CabecalhoBalao numero={numero} nome={nome} papel={daEquipe ? "resposta pública" : "mensagem do cliente"} i={i} origem={i.origem} criadoEm={i.criadoEm} />
               <ConteudoMensagem texto={i.texto} html={i.html} />
             </div>
           </li>

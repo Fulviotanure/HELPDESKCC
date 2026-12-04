@@ -4,8 +4,8 @@ import { Icone } from "@/componentes/Icones";
 import { CamposAdicionais } from "@/componentes/chamados/CamposAdicionais";
 import type { OpcaoFila } from "@/componentes/chamados/SeletorDestino";
 import { SeletorFilaAgente } from "@/componentes/chamados/SeletorFilaAgente";
-import { opcoesDeServico } from "@/componentes/chamados/opcoes-servico";
-import { type EstadoFormulario, MensagemEstado, Selecao } from "@/componentes/formulario";
+import { SeletorServico } from "@/componentes/chamados/SeletorServico";
+import { type EstadoFormulario, MensagemEstado } from "@/componentes/formulario";
 import { SelecaoCampo } from "@/componentes/SelecaoFlutuante";
 import type { CampoDoServico } from "@/modulos/chamados/leitura";
 import { ROTULO_URGENCIA } from "@/modulos/chamados/regras";
@@ -70,7 +70,7 @@ export function FormAtendimento({
         <SeletorFilaAgente
           filas={filas}
           valor={agenteAtual}
-          rotuloAtual={responsavelId ? `${responsavelNome ?? "Agente"} · ${filaNome} (fora da fila)` : `${filaNome} · sem agente`}
+          rotuloAtual={responsavelId ? `${responsavelNome ?? "Agente"} · ${filaNome} (fora da fila)` : filaNome}
           disabled={pendente}
           aoEscolher={(valor) => {
             if (deOutro && valor.endsWith(`:${meuId}`) && !confirmarTomarDeOutro(responsavelNome)) return; // desistiu
@@ -120,12 +120,14 @@ export function FormDados({
   versao,
   atual,
   servicos,
+  orientacaoDosGrupos,
   camposPorServico,
 }: {
   acao: Acao;
   versao: number;
   atual: { servicoId: string | null; urgencia: string; valores: Record<string, string> };
   servicos: { id: string; caminho: string; orientacao: string | null }[];
+  orientacaoDosGrupos?: Record<string, string | null>;
   camposPorServico: Record<string, CampoDoServico[]>;
 }) {
   const [estado, enviar, pendente] = useActionState(acao, {});
@@ -145,16 +147,17 @@ export function FormDados({
     >
       <MensagemEstado estado={estado} />
       <input type="hidden" name="versao" value={versao} />
-      <fieldset disabled={pendente} className="space-y-3">
-      <Selecao
+      <fieldset disabled={pendente} className="min-w-0 space-y-3">
+      {/* D-128: escolha do serviço numa janela, com os grupos e a orientação de cada serviço. */}
+      <SeletorServico
         rotulo="Serviço"
-        id="servicoId"
-        value={servicoId}
+        name="servicoId"
+        valor={servicoId}
         aoEscolher={setServicoId}
         enviarAoEscolher
         vazio="A definir"
-        opcoes={opcoesDeServico(opcoes.map((s) => ({ id: s.id, caminho: s.caminho })))}
-        recolher
+        servicos={opcoes}
+        orientacaoDosGrupos={orientacaoDosGrupos}
         erro={e.servicoId}
       />
       <fieldset className="text-sm">
@@ -180,6 +183,42 @@ export function FormDados({
       <p className="text-xs text-texto-secundario" aria-live="polite">
         {pendente ? "Salvando…" : "As mudanças são salvas sozinhas."}
       </p>
+    </form>
+  );
+}
+
+/**
+ * Público ou interno (D-129), no topo do bloco do Solicitante. Público (o comum): os solicitantes veem o ticket no portal.
+ * Interno: o cliente não vê. Salva ao escolher; o servidor recusa deixar público o ticket que tem agente como solicitante.
+ */
+export function FormVisibilidade({ acao, versao, interno }: { acao: Acao; versao: number; interno: boolean }) {
+  const [estado, enviar, pendente] = useActionState(acao, {});
+  const opcoes = [
+    ["publico", "Público"],
+    ["interno", "Interno"],
+  ] as const;
+  return (
+    // Remonta quando a página atualiza ou o servidor recusa, para voltar à opção gravada.
+    <form key={`${versao}-${estado.erro ?? ""}`} action={enviar} onChange={(ev) => ev.currentTarget.requestSubmit()} className="mb-3">
+      <input type="hidden" name="versao" value={versao} />
+      <fieldset disabled={pendente} className="text-sm">
+        <legend className="sr-only">Visibilidade do ticket</legend>
+        <div className="grid grid-cols-2 overflow-hidden rounded-campo border border-borda-forte">
+          {opcoes.map(([valor, rotulo]) => (
+            <label
+              key={valor}
+              className="cursor-pointer px-3 py-1.5 text-center font-semibold hover:bg-hover-linha has-checked:bg-selecao has-checked:text-texto has-focus-visible:outline-2 has-focus-visible:outline-foco not-first:border-l not-first:border-borda-forte"
+            >
+              <input type="radio" name="visibilidade" value={valor} defaultChecked={(valor === "interno") === interno} className="sr-only" />
+              {rotulo}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p className="mt-1 text-xs text-texto-secundario" aria-live="polite">
+        {pendente ? "Salvando…" : interno ? "Interno: o cliente não vê este ticket." : "Público: os solicitantes veem o ticket no portal."}
+      </p>
+      {estado.erro && <MensagemEstado estado={estado} />}
     </form>
   );
 }

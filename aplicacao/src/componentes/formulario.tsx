@@ -4,7 +4,7 @@ import type {
   ReactNode,
   TextareaHTMLAttributes,
 } from "react";
-import { type OpcaoFlutuante, SelecaoCampo } from "./SelecaoFlutuante";
+import { SelecaoCampo } from "./SelecaoFlutuante";
 
 /** Peças de formulário com os tokens da identidade visual. */
 
@@ -42,14 +42,11 @@ export function Selecao({
   aoEscolher,
   disabled,
   enviarAoEscolher,
-  recolher,
 }: {
   rotulo: string;
   id: string;
   erro?: string;
-  opcoes: OpcaoFlutuante[];
-  /** Árvore recolhível (D-127), com opções de `opcoesDeServico`. */
-  recolher?: boolean;
+  opcoes: { valor: string; rotulo: string; detalhe?: string }[];
   vazio?: string;
   defaultValue?: string;
   value?: string;
@@ -70,7 +67,6 @@ export function Selecao({
       aoEscolher={aoEscolher}
       erro={erro}
       disabled={disabled}
-      recolher={recolher}
     />
   );
 }

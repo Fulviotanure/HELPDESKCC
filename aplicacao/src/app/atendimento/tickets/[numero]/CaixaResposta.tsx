@@ -116,7 +116,7 @@ export function CaixaResposta({
       editorProps: {
         attributes: {
           // D-126: com texto ou imagem grande, a caixa cresce até perto de 85% da conversa antes de rolar por dentro.
-          class: "conteudo-rico min-h-20 max-h-[max(8rem,calc(85dvh-15rem))] overflow-y-auto px-3 py-2 text-sm focus:outline-none",
+          class: "conteudo-rico min-h-20 max-lg:max-h-[max(8rem,calc(85dvh-15rem))] overflow-y-auto px-3 py-2 text-sm focus:outline-none",
           "aria-label": aba === "publica" ? "Ação pública: resposta ao cliente" : "Ação interna: só a equipe vê",
           "aria-multiline": "true",
           role: "textbox",
@@ -213,10 +213,10 @@ export function CaixaResposta({
 
   return (
     <section
-      className={`sticky bottom-0 z-10 overflow-hidden rounded-b-cartao border-t-2 lg:static ${interna ? "border-nota-borda bg-nota-fundo" : "border-primaria bg-superficie"}`}
+      className={`sticky bottom-0 z-10 flex min-h-0 flex-col overflow-hidden rounded-b-cartao border-t-2 lg:static ${interna ? "border-nota-borda bg-nota-fundo" : "border-primaria bg-superficie"}`}
       aria-label="Caixa de resposta"
     >
-      <div className="flex items-center justify-between px-3 pt-2">
+      <div className="flex shrink-0 items-center justify-between px-3 pt-2">
         <div role="tablist" className="flex gap-1">
           <button
             type="button"
@@ -255,7 +255,7 @@ export function CaixaResposta({
         </button>
       </div>
 
-      <form ref={formulario} action={enviar} className="space-y-2 px-3 pb-3">
+      <form ref={formulario} action={enviar} className="flex min-h-0 flex-col gap-2 px-3 pb-3">
         <MensagemEstado estado={estado} />
         {erroImagem && (
           <p role="alert" className="rounded-campo border border-erro px-3 py-2 text-sm text-erro">
@@ -266,13 +266,13 @@ export function CaixaResposta({
         <input type="hidden" name="html" value={html} />
         <input type="hidden" name="texto" value={editor?.getText() ?? ""} />
         <input type="hidden" name="versao" value={versao} />
-        <div className={`rounded-campo border bg-superficie focus-within:outline-2 focus-within:outline-foco ${interna ? "border-nota-borda" : "border-borda"}`}>
-          <EditorContent editor={editor} />
+        <div className={`flex min-h-0 flex-col rounded-campo border bg-superficie focus-within:outline-2 focus-within:outline-foco ${interna ? "border-nota-borda" : "border-borda"}`}>
+          <EditorContent editor={editor} className="flex min-h-0 flex-col" />
         </div>
-        <p className="text-xs text-texto-secundario">
+        <p className="shrink-0 text-xs text-texto-secundario">
           {interna ? "Só a equipe vê. Nunca chega ao cliente." : "Fica na conversa do cliente. O envio por e-mail chega na Etapa 4."}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Formatação">
             <button
               type="button"

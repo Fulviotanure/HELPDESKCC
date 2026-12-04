@@ -59,7 +59,8 @@ export type CodigoEvento =
   | "PAI_DEFINIDO"
   | "PAI_REMOVIDO"
   | "FILHO_ADICIONADO"
-  | "FILHO_REMOVIDO";
+  | "FILHO_REMOVIDO"
+  | "VISIBILIDADE_ALTERADA";
 
 function exigirUuid(id: string, mensagem = "Ticket não encontrado."): void {
   if (typeof id !== "string" || !UUID.test(id)) throw new ErroValidacao(mensagem);
@@ -856,6 +857,31 @@ export async function removerSolicitante(autor: AutorDaAcao, chamadoId: string, 
     await tx.chamadoSolicitante.delete({ where: { chamadoId_pessoaId: { chamadoId: c.id, pessoaId } } });
     await registrarEvento(tx, c.id, autor.id, "SOLICITANTE_REMOVIDO", { solicitante: vinculo.pessoa.nome }, null);
     return { versao: await salvar(tx, c.id, await assumirNaInteracao(tx, c, autor.id)) };
+  });
+}
+
+/**
+ * Público ou interno (D-129), escolhido no bloco do Solicitante. Público: os solicitantes veem o ticket no portal. Interno: o
+ * cliente não vê. Agente só é solicitante de ticket interno, então o ticket com agente entre os solicitantes não fica público.
+ * Gera evento no histórico.
+ */
+export async function alterarVisibilidade(autor: AutorDaAcao, chamadoId: string, interno: boolean, versao?: number): Promise<{ versao: number }> {
+  garantirPermissao(autor, "chamados.editar");
+  garantirPermissao(autor, "chamados.ver_todos"); // tornar público dá acesso de cliente ao ticket
+  if (typeof interno !== "boolean") throw new ErroValidacao("Escolha público ou interno.");
+  return banco.$transaction(async (tx) => {
+    const c = await carregarParaAlterar(tx, chamadoId, versao);
+    if (statusEncerrado(c.status)) throw new ErroValidacao(MENSAGEM_ENCERRADO);
+    if (c.interno === interno) return { versao: c.versao };
+    if (!interno) {
+      const agente = await tx.pessoa.findFirst({
+        where: { tipo: "AGENTE", OR: [{ id: c.solicitanteId }, { chamadosComoSolicitanteAdicional: { some: { chamadoId: c.id } } }] },
+        select: { nome: true },
+      });
+      if (agente) throw new ErroValidacao(`${agente.nome} é agente e só pode ser solicitante de ticket interno. Troque o solicitante antes de deixar o ticket público.`);
+    }
+    await registrarEvento(tx, c.id, autor.id, "VISIBILIDADE_ALTERADA", { interno: c.interno }, { interno });
+    return { versao: await salvar(tx, c.id, { interno, ...(await assumirNaInteracao(tx, c, autor.id)) }) };
   });
 }
 

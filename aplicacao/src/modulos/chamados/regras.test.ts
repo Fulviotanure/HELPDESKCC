@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  numerarInteracoes,
+  totalDeInteracoes,
   normalizarAssunto,
   normalizarTags,
   normalizarTexto,
@@ -76,5 +78,20 @@ describe("validações de texto", () => {
     expect(normalizarValorCampo("DATA", "2026-11-19", [])).toBe("2026-11-19");
     expect(normalizarValorCampo("LISTA", "B", ["A", "B"])).toBe("B");
     expect(normalizarValorCampo("LISTA", "C", ["A", "B"])).toBeNull();
+  });
+});
+
+describe("numeração das interações (D-131)", () => {
+  it("descrição é a 1; mensagens e notas seguem em ordem; eventos não contam", () => {
+    const lista = [
+      { id: "a", tipo: "EVENTO" },
+      { id: "b", tipo: "MENSAGEM_PUBLICA" },
+      { id: "c", tipo: "EVENTO" },
+      { id: "d", tipo: "NOTA_INTERNA" },
+      { id: "e", tipo: "MENSAGEM_PUBLICA" },
+    ];
+    expect([...numerarInteracoes(lista)]).toEqual([["b", 2], ["d", 3], ["e", 4]]);
+    expect(totalDeInteracoes(lista)).toBe(4);
+    expect(totalDeInteracoes([])).toBe(1);
   });
 });

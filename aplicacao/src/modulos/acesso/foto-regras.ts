@@ -86,3 +86,12 @@ export function problemaDaFoto(bytes: Uint8Array): string | null {
   if (lados && (lados.largura > FOTO_MAX_LADO || lados.altura > FOTO_MAX_LADO)) return `A imagem passa de ${FOTO_MAX_LADO} px de lado. Escolha uma menor.`;
   return null;
 }
+
+/**
+ * Endereço da foto de perfil (com a versão, para o navegador trocar a imagem na hora). Só agente tem foto servida (lerFoto);
+ * para quem não é agente ou não tem foto, null (aparecem as iniciais).
+ */
+export function enderecoDaFotoDe(pessoa: { id: string; tipo: string | null; foto: { atualizadaEm: Date } | null } | null | undefined): string | null {
+  if (!pessoa?.foto || pessoa.tipo !== "AGENTE") return null;
+  return `/atendimento/perfil/foto/${pessoa.id}?v=${pessoa.foto.atualizadaEm.getTime()}`;
+}

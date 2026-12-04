@@ -72,6 +72,8 @@ Nomes em português, prontos para virar variáveis CSS / tema do Tailwind na Eta
 | `--destaque-hover` | `#1FBF76` | Botão de destaque (verde) ao passar o mouse |
 | `--nota-texto` | `#6B4A00` | Texto de apoio da ação interna (balão amarelo) |
 | `--bolha-agente` | `#EDE9FA` | Balão da resposta da equipe na conversa |
+| `--bolha-whatsapp` | `#DCF8C6` | Balão de mensagem que veio ou foi pelo WhatsApp, dos dois lados (D-130) |
+| `--bolha-whatsapp-borda` | `#A8DC8A` | Borda do balão do WhatsApp (D-130) |
 | `--hover-linha` | `#F3F0FB` | Fundo ao passar o mouse em linhas, itens e botões secundários (D-064) |
 | `--urgente-fundo` / `--urgente-hover` | `#FBEFEF` / `#F7E2E2` | Fundo da linha urgente na lista, com a faixa de 4 px em `--erro` (D-064) |
 

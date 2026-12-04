@@ -27,6 +27,7 @@ async function Conteudo() {
       acao={acaoAbrirChamadoCliente}
       empresas={vinculos.map((v) => ({ id: v.organizacao.id, nome: v.organizacao.nomeFantasia }))}
       servicos={catalogo.servicos}
+      orientacaoDosGrupos={catalogo.orientacaoDosGrupos}
       camposPorServico={camposPorServico}
     />
   );

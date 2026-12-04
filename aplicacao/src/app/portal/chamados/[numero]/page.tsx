@@ -3,6 +3,7 @@ import { RegistrarAbaPortal } from "@/componentes/portal/AbasPortal";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
+import { AvisoPresencaCliente } from "@/componentes/chamados/Presenca";
 import { SeloStatus } from "@/componentes/chamados/Selos";
 import { DecisaoSolucao, ResponderChamado } from "@/componentes/portal/FormulariosChamado";
 import { ConteudoMensagem } from "@/componentes/chamados/ConteudoMensagem";
@@ -10,7 +11,7 @@ import { formatarDataHora } from "@/lib/datas";
 import { exigirPortal } from "@/modulos/acesso/sessao";
 import { chamadoDoClientePorNumero, chamadoParaCliente, linhaDoTempoDoCliente } from "@/modulos/chamados/cliente";
 import { statusEncerrado } from "@/modulos/chamados/regras";
-import { acaoAprovarSolucao, acaoRecusarSolucao, acaoResponderCliente } from "../../acoes";
+import { acaoAprovarSolucao, acaoPresencaCliente, acaoRecusarSolucao, acaoResponderCliente } from "../../acoes";
 
 export const metadata: Metadata = { title: "Chamado" };
 
@@ -57,6 +58,8 @@ async function Conteudo({ params, searchParams }: PageProps<"/portal/chamados/[n
 
   return (
     <>
+      {/* D-132: avisa que o cliente está vendo (aparece no olho do agente e no histórico); nada aparece aqui. */}
+      <AvisoPresencaCliente avisar={acaoPresencaCliente.bind(null, id)} />
       <nav className="mb-2 text-sm">
         <Link href="/portal/chamados" className="text-link hover:underline">
           ← Meus chamados

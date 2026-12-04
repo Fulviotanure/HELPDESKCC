@@ -5,6 +5,7 @@ import { executarAcao, texto } from "@/lib/acao";
 import { exigirPortal } from "@/modulos/acesso/sessao";
 import { refresh } from "next/cache";
 import { escolherVisaoDoPortal } from "@/modulos/chamados/cliente";
+import { presencaDoCliente } from "@/modulos/chamados/presenca";
 import { abrirChamadoPeloCliente, aprovarSolucao, recusarSolucao, registrarMensagemDoCliente } from "@/modulos/chamados/servico";
 
 // Ações do portal do cliente (especificação 03, seção 4). A posse e as regras ficam no serviço (D-012, D-047):
@@ -55,4 +56,10 @@ export async function acaoEscolherVisaoPortal(comoSolicitante: boolean): Promise
   const cliente = await exigirPortal();
   await escolherVisaoDoPortal(cliente.id, comoSolicitante);
   refresh();
+}
+
+/** O portal avisa que o cliente está vendo o chamado (D-132). Não devolve nada: o cliente não sabe quem mais está vendo. */
+export async function acaoPresencaCliente(chamadoId: string): Promise<void> {
+  const cliente = await exigirPortal();
+  await presencaDoCliente(cliente.id, chamadoId).catch(() => {});
 }

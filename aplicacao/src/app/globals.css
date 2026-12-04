@@ -40,6 +40,9 @@
   --nota-texto: #6b4a00;
   /* Balão da resposta do agente na conversa (desenho de Design, D-068). */
   --bolha-agente: #ede9fa;
+  /* Mensagem que veio ou foi pelo WhatsApp (D-130): balão verde, dos dois lados. */
+  --bolha-whatsapp: #dcf8c6;
+  --bolha-whatsapp-borda: #a8dc8a;
 
   /* Ajustes de contraste aprovados (D-064) */
   /* Borda de campos e botões secundários: 3,5:1; --borda fica só como divisória. */
@@ -96,6 +99,8 @@
   --color-nota-borda: var(--nota-borda);
   --color-nota-texto: var(--nota-texto);
   --color-bolha-agente: var(--bolha-agente);
+  --color-bolha-whatsapp: var(--bolha-whatsapp);
+  --color-bolha-whatsapp-borda: var(--bolha-whatsapp-borda);
   --color-borda-forte: var(--borda-forte);
   --color-hover-linha: var(--hover-linha);
   --color-erro-texto: var(--erro-texto);

@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { CamposAdicionais } from "@/componentes/chamados/CamposAdicionais";
-import { opcoesDeServico } from "@/componentes/chamados/opcoes-servico";
+import { SeletorServico } from "@/componentes/chamados/SeletorServico";
 import { AreaTexto, BotaoPrimario, Campo, type EstadoFormulario, MensagemEstado, Selecao } from "@/componentes/formulario";
 import type { CampoDoServico } from "@/modulos/chamados/leitura";
 
@@ -14,11 +14,13 @@ export function FormularioAbertura({
   acao,
   empresas,
   servicos,
+  orientacaoDosGrupos,
   camposPorServico,
 }: {
   acao: (estado: EstadoFormulario, dados: FormData) => Promise<EstadoFormulario>;
   empresas: { id: string; nome: string }[];
   servicos: { id: string; caminho: string; orientacao: string | null }[];
+  orientacaoDosGrupos?: Record<string, string | null>;
   camposPorServico: Record<string, CampoDoServico[]>;
 }) {
   const [estado, enviar, enviando] = useActionState(acao, {});
@@ -48,14 +50,13 @@ export function FormularioAbertura({
         />
       )}
 
-      <Selecao
+      <SeletorServico
         rotulo="Sobre o que é o chamado? *"
-        id="servicoId"
-        value={servicoId}
+        name="servicoId"
+        valor={servicoId}
         aoEscolher={setServicoId}
-        vazio="— escolha o serviço —"
-        opcoes={opcoesDeServico(servicos)}
-        recolher
+        servicos={servicos}
+        orientacaoDosGrupos={orientacaoDosGrupos}
         erro={e.servicoId}
       />
       {servico?.orientacao && (

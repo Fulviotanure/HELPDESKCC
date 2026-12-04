@@ -55,7 +55,7 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 | `assunto` | 10 a 150 caracteres |
 | `descricao` | Texto simples com quebras de linha, até 20.000 caracteres (editor com negrito e imagens depois, D-038) |
 | `origem` | `PORTAL`, `EMAIL`, `WHATSAPP`, `INTERNO` (rótulo "Sistema"). Telefone e API saíram (D-109); WhatsApp só com a API oficial |
-| `interno` | Sim = aberto pela equipe, nunca aparece ao cliente |
+| `interno` | Sim = nunca aparece ao cliente. Público é o comum; "abrir como agente" nasce interno. Trocado no topo do bloco Solicitante (Público \| Interno, D-129), com evento `VISIBILIDADE_ALTERADA`; ticket com agente entre os solicitantes não pode ficar público |
 | `justificativa` | Texto visível ao cliente |
 | `novoNaFilaDesde` | Preenchido quando o chamado **chega a uma fila** (abertura ou encaminhamento para outra equipe, com ou sem responsável); limpo na primeira resposta pública de um agente depois da chegada, ou ao resolver/cancelar (D-039) |
 | `aguardandoAgenteDesde` | "Aguardando resposta do responsável": preenchido quando o **cliente** manda mensagem pública e quando o chamado ganha **novo responsável** em `NOVO`/`EM_ATENDIMENTO` (a última interação não é dele); limpo quando **o responsável** responde publicamente (D-039) |
@@ -96,6 +96,16 @@ Só serviço **folha** (sem filhos) pode ser escolhido no chamado. Gerenciado co
 - Quem vê: agente com `chamados.ver_todos` (`/atendimento/imagens/[id]`); cliente pelo portal (`/portal/imagens/[id]`, o
   endereço é trocado na exibição) só se a imagem estiver numa mensagem pública de chamado que ele pode ver. Nota interna
   nunca. Regras em `src/modulos/chamados/imagens.ts` e `imagens-regras.ts`.
+- Conversa do agente (D-130): a primeira mensagem mostra data e canal; mensagem que veio ou foi pelo WhatsApp fica em
+  balão verde, dos dois lados; o círculo de cada mensagem mostra a foto de perfil (hoje só de agente), senão as iniciais.
+- Interações numeradas (D-131): número simples no balão (1 = descrição do pedido; depois mensagens públicas e ações
+  internas, em ordem; eventos não contam). Na barra da conversa, um botão mostra o total e liga ou desliga os números.
+- Quem está vendo (D-132): a tela do ticket e a do portal avisam a cada 15 s enquanto visíveis (tabela `presenca_chamado`);
+  conta como vendo quem avisou nos últimos 45 s. Na barra da conversa, à esquerda do total, um olho fica verde quando mais
+  alguém (agente ou cliente) está vendo; o clique lista "Só você" ou você e os demais. Cada visualização nova (primeira vez,
+  ou volta depois de 45 s sem ver) vira o evento `CHAMADO_VISUALIZADO` ("visualizou o ticket"), só para o agente. O cliente
+  não sabe quem mais está vendo. O histórico de alterações passou ao ícone de relógio com seta.
+- Mudar entre público e interno (D-129) gera o evento `VISIBILIDADE_ALTERADA`.
 - Clicar numa imagem da conversa (linha do tempo e portal) amplia no tamanho real, sem passar da janela; fecha com Esc,
   X ou clique (D-125, `AmpliarImagens`).
 - Depois: apagar imagens enviadas e não usadas; levar ao armazenamento da Etapa 4; imagem no e-mail; imagem no portal.

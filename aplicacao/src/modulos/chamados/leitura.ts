@@ -33,7 +33,7 @@ export async function obterChamadoParaAgente(autor: AutorDaAcao, numeroBruto: st
     where: { numero: Number(numeroBruto) },
     include: {
       solicitante: {
-        select: { id: true, nome: true, email: true, tipo: true, telefones: { select: { numero: true, tipo: true } }, classificacao: { select: { nome: true } } },
+        select: { id: true, nome: true, email: true, tipo: true, telefones: { select: { numero: true, tipo: true } }, classificacao: { select: { nome: true } }, foto: { select: { atualizadaEm: true } } },
       },
       // bancoDados e bancoDados2 só saem aqui, na leitura do agente (D-055): o portal do cliente nunca os recebe.
       organizacao: { select: { id: true, nomeFantasia: true, bancoDados: true, bancoDados2: true, classificacao: { select: { nome: true } } } },
@@ -64,7 +64,7 @@ export async function obterChamadoParaAgente(autor: AutorDaAcao, numeroBruto: st
           editadoEm: true,
           origem: true,
           autorId: true,
-          autor: { select: { nome: true, tipo: true } },
+          autor: { select: { id: true, nome: true, tipo: true, foto: { select: { atualizadaEm: true } } } },
           copiadaDe: { select: { numero: true } },
           _count: { select: { versoes: true } },
         },
@@ -115,6 +115,8 @@ export async function catalogoParaFormulario() {
   return {
     servicos: folhasEscolhiveis(servicos).map((s) => ({ id: s.id, caminho: s.caminho, orientacao: s.orientacao })),
     todos: montarArvore(servicos).map((s) => ({ id: s.id, caminho: s.caminho })),
+    // D-128: orientação de cada grupo (serviço com filhos), pelo caminho, para a janela de escolha do serviço.
+    orientacaoDosGrupos: Object.fromEntries(montarArvore(servicos).filter((s) => s.temFilhos && s.ativo).map((s) => [s.caminho, s.orientacao])),
     camposPorServico,
   };
 }

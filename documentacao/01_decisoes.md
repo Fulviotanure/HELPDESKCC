@@ -30,14 +30,44 @@ Modelo:
 
 <!-- NOVAS DECISÕES ENTRAM LOGO ABAIXO DESTA LINHA -->
 
+### D-133 – Caixa de resposta cresce até o topo da conversa
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** Na tela do ticket (computador), a caixa de resposta aberta cresce com o texto ou a imagem sem o limite de ~85% (D-126): ocupa a conversa até a faixa dos botões do topo (quem está vendo, total, histórico, expandir); dali em diante o texto rola dentro do editor e a barra de formatação e o botão de envio continuam à vista. A conversa encolhe até essa faixa e segue rolando. No celular continua o limite antigo. Altera só esse ponto da D-126.
+- **Motivo:** Pedido do usuário: respostas longas e prints grandes precisam de espaço até o topo, junto às abas.
+
+### D-132 – Quem está vendo o ticket e evento visualizou no histórico
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** A tela do ticket (agente) e a do portal (cliente) avisam o servidor a cada 15 s enquanto a aba está visível (tabela presenca_chamado). Conta como vendo quem avisou nos últimos 45 s. Na barra da conversa, à esquerda do total de interações, um olho fica verde quando mais alguém, agente ou cliente, está vendo; o clique mostra Só você ou você e os demais (nome e se é agente ou cliente). Cada visualização nova (primeira vez, ou volta depois de 45 s sem ver) grava o evento CHAMADO_VISUALIZADO (visualizou o ticket) no histórico, que o cliente não vê; duas abas juntas geram um evento só (linha travada na transação). O cliente não recebe quem mais está vendo. O botão do histórico de alterações passa do olho para o ícone de relógio com seta.
+- **Motivo:** Pedido do usuário: saber se outra pessoa está no mesmo ticket e registrar quem viu e quando.
+
+### D-131 – Interações numeradas e total na barra da conversa
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** Cada interação do ticket tem um número, mostrado como número simples (sem '#', para não confundir com o número do ticket) no início do cabeçalho do balão: a descrição do pedido é a 1, depois as mensagens públicas e as ações internas na ordem em que aconteceram; mudanças automáticas (eventos) não contam. Na barra da conversa, ao lado do olho e do expandir, um botão mostra o total e liga ou desliga os números (escolha guardada no navegador, números à mostra por padrão). Contagem em regras.ts (numerarInteracoes, totalDeInteracoes).
+- **Motivo:** Pedido do usuário: poder citar e localizar interações pelo número e ver de relance quantas há.
+
+### D-130 – Conversa como no WhatsApp: canal na primeira mensagem, balão verde e fotos
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** A primeira mensagem (descrição do pedido) volta a mostrar data e canal (Sistema, E-mail, WhatsApp), revertendo nesse ponto a D-126. Mensagem que veio ou foi pelo WhatsApp fica num balão verde (tokens bolha-whatsapp e bolha-whatsapp-borda), do cliente e da equipe; o canal WhatsApp em si continua para depois (D-109). O círculo ao lado de cada mensagem mostra a foto de perfil da pessoa, senão as iniciais. Hoje só agente tem foto servida (lerFoto); a foto do cliente depende de ele poder enviar uma pelo portal, o que ainda não existe.
+- **Motivo:** Pedido do usuário: ver por onde o pedido chegou e ter uma conversa com cara de WhatsApp, com as fotos de quem fala.
+
+### D-129 – Ticket público ou interno escolhido no bloco do Solicitante
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** No topo do bloco Solicitante do ticket há a escolha Público | Interno, que salva ao escolher e vira evento VISIBILIDADE_ALTERADA no histórico. Público é o comum; 'abrir como agente' nasce interno (D-119). O servidor (alterarVisibilidade) exige chamados.editar e chamados.ver_todos, recusa ticket fechado e recusa deixar público o ticket que tem agente como solicitante principal ou adicional (agente só é solicitante de ticket interno).
+- **Motivo:** Pedido do usuário: quase todo ticket é público; o agente precisa poder marcar ou desmarcar interno no próprio ticket, sem expor ao portal ticket de agente.
+
+### D-128 – Serviço escolhido numa janela; fila sem "Novos da fila"
+- **Data:** 04/12/2026 · **Situação:** Vigente
+- **Decisão:** O campo Serviço (ticket e abertura no portal) abre uma janela: busca no topo, grupos com setinha para expandir e recolher (com a orientação do grupo, se houver) e cada serviço com a orientação embaixo; clicar no serviço escolhe e fecha. No ticket há também "A definir". Substitui a lista flutuante em árvore da D-127 (o resto da D-127 continua). Na seleção Fila e agente, a fila aparece só com o nome, sem "Novos da fila".
+- **Motivo:** Pedido do usuário: ler os serviços com calma e escolher com um clique; nomes de fila limpos.
+
 ### D-127 – Catálogo real de serviços, seletor em árvore e serviço "a definir"
 - **Data:** 04/12/2026 · **Situação:** Vigente
-- **Decisão:** O catálogo passa a ser a lista real do usuário (6 grupos na raiz, 25 serviços dentro; `prisma/catalogo-servicos.ts`), com nome, lugar na árvore e orientação ("Categoria usada para…"); o asterisco de alguns itens não muda nada. Serviço não tem mais equipe responsável na configuração (não direcionava nada): quem define o serviço é o N1 ao pegar o ticket. No banco local, chamados e serviços de teste foram apagados e recriados (`banco:recriar-chamados-teste -- --gravar --catalogo`): os Novos ficam "a definir" e os demais com o serviço do assunto. Na seleção de serviço (ticket e portal) os grupos aparecem com setinha e abrem os subitens; a busca acha pelo grupo ou pelo item, mostrando o grupo acima. O serviço pode voltar para "A definir" a qualquer momento (os campos adicionais dele saem junto), menos em ticket Resolvido; Fechado continua sem alteração.
+- **Decisão:** O catálogo passa a ser a lista real do usuário (6 grupos na raiz, 25 serviços dentro; `prisma/catalogo-servicos.ts`), com nome, lugar na árvore e orientação ("Categoria usada para…"); o asterisco de alguns itens não muda nada. Serviço não tem mais equipe responsável na configuração (não direcionava nada): quem define o serviço é o N1 ao pegar o ticket. No banco local, chamados e serviços de teste foram apagados e recriados (`banco:recriar-chamados-teste -- --gravar --catalogo`): os Novos ficam "a definir" e os demais com o serviço do assunto. A seleção de serviço virou janela (D-128). O serviço pode voltar para "A definir" a qualquer momento (os campos adicionais dele saem junto), menos em ticket Resolvido; Fechado continua sem alteração.
 - **Motivo:** Pedido do usuário: catálogo igual ao real, escolha rápida por grupos e liberdade do N1 para desfazer a escolha.
 
 ### D-126 – Tela do ticket mais limpa e mais área para a conversa
-- **Data:** 04/12/2026 · **Situação:** Vigente
-- **Decisão:** Na tela do ticket (agente): sai a trilha empresa › solicitante › nº do topo (continua nas páginas de empresa e pessoa do ticket); o título fica fora do quadro da conversa, encostado nas abas, com urgência, status e Opções ao lado; saem a linha "Aberto por… para… em…", a "Orientação do serviço" e a barra "Visualizar" (ações públicas e internas aparecem sempre; o histórico de alterações liga e desliga por um botão de olho ao lado do expandir). A pílula Responder flutua sobre a conversa, sem faixa própria; aberta, a caixa cresce com o texto ou imagem até cerca de 85% da conversa. Os balões ocupam a largura toda. Coluna esquerda mais estreita (20rem), letras menores: um só cartão com solicitante, e-mail, telefone e "EMPRESA - CLASSIFICAÇÃO"; no bloco Atendimento, Serviço e Urgência vêm antes de Fila e agente; "Aberto em" e "Aberto por (nome · via canal)" ficam no fim do bloco e saem do primeiro balão. O assunto sai da coluna: é editado pelo lápis ao lado do título (envia só o assunto; a ação dos dados passa a tratar assunto ausente como "não altera"). A tela inteira usa zoom 0,9 (como o navegador em 90%); a animação de expandir desconta o zoom.
+- **Data:** 04/12/2026 · **Situação:** Vigente (data e canal do primeiro balão: substituída pela D-130)
+- **Decisão:** Na tela do ticket (agente): sai a trilha empresa › solicitante › nº do topo (continua nas páginas de empresa e pessoa do ticket); o título fica fora do quadro da conversa, encostado nas abas, com urgência, status e Opções ao lado; saem a linha "Aberto por… para… em…", a "Orientação do serviço" e a barra "Visualizar" (ações públicas e internas aparecem sempre; o histórico de alterações liga e desliga por um botão de olho ao lado do expandir). A pílula Responder flutua sobre a conversa, sem faixa própria; aberta, a caixa cresce com o texto ou imagem até cerca de 85% da conversa (no computador, substituído pela D-133: cresce até o topo da conversa). Os balões ocupam a largura toda. Coluna esquerda mais estreita (20rem), letras menores: um só cartão com solicitante, e-mail, telefone e "EMPRESA - CLASSIFICAÇÃO"; no bloco Atendimento, Serviço e Urgência vêm antes de Fila e agente; "Aberto em" e "Aberto por (nome · via canal)" ficam no fim do bloco e saem do primeiro balão. O assunto sai da coluna: é editado pelo lápis ao lado do título (envia só o assunto; a ação dos dados passa a tratar assunto ausente como "não altera"). A tela inteira usa zoom 0,9 (como o navegador em 90%); a animação de expandir desconta o zoom.
 - **Motivo:** Pedido do usuário: aproveitar o máximo da tela para ler e escrever, sem repetir informação e sem espaço em branco na coluna de dados.
 
 ### D-124 – Imagem dentro da conversa, com tamanho ajustável

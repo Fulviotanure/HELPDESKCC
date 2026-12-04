@@ -181,3 +181,22 @@ export function validarAvaliacao(notaBruta: unknown, comentarioBruto: string | n
   if (nota <= NOTA_BAIXA_MAX && !comentario) throw new ErroValidacao("Para notas de 0 a 6, conte o que poderia ter sido melhor.");
   return { nota, comentario };
 }
+
+/**
+ * Número de cada interação (D-131), na ordem em que aconteceu: a descrição do pedido é a 1; depois vêm as mensagens públicas e
+ * as ações internas. Mudanças automáticas (eventos) não contam.
+ */
+export function numerarInteracoes(interacoes: readonly { id: string; tipo: string }[]): Map<string, number> {
+  const mapa = new Map<string, number>();
+  for (const i of interacoes) if (i.tipo !== "EVENTO") mapa.set(i.id, mapa.size + 2);
+  return mapa;
+}
+
+/** Total de interações do ticket (D-131): a descrição do pedido mais as mensagens públicas e ações internas. */
+export function totalDeInteracoes(interacoes: readonly { tipo: string }[]): number {
+  return 1 + interacoes.filter((i) => i.tipo !== "EVENTO").length;
+}
+
+/** Presença no ticket (D-132): a tela avisa a cada 15 s; conta como "vendo" quem avisou nos últimos 45 s. */
+export const PRESENCA_AVISO_MS = 15_000;
+export const PRESENCA_VENDO_MS = 45_000;
